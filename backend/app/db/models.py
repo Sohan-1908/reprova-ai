@@ -32,6 +32,7 @@ class PaperSource(StrEnum):
 
 class PaperStatus(StrEnum):
     PENDING = "pending"
+    DOWNLOADING = "downloading"
     PARSING = "parsing"
     INDEXING = "indexing"
     READY = "ready"
@@ -89,6 +90,7 @@ class Base(DeclarativeBase):
         datetime: DateTime(timezone=True),
         dict[str, Any]: JSONB,
         list[str]: JSONB,
+        list[dict[str, Any]]: JSONB,
     }
 
 
@@ -108,8 +110,9 @@ class Paper(Base):
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
     source: Mapped[PaperSource] = mapped_column(str_enum(PaperSource, "source"))
     source_url: Mapped[str | None] = mapped_column(Text)
-    file_path: Mapped[str] = mapped_column(Text)
-    content_hash: Mapped[str] = mapped_column(String(64))
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    file_name: Mapped[str | None] = mapped_column(Text)  # as uploaded, for display only
+    content_hash: Mapped[str | None] = mapped_column(String(64))  # unknown until downloaded
     status: Mapped[PaperStatus] = mapped_column(
         str_enum(PaperStatus, "status"), default=PaperStatus.PENDING
     )
@@ -158,6 +161,8 @@ class PaperChunk(Base):
     text: Mapped[str] = mapped_column(Text)
     page_start: Mapped[int]
     page_end: Mapped[int]
+    # [{page, x0, y0, x1, y1}], as fractions of the page from its top left corner
+    regions: Mapped[list[dict[str, Any]]]
     embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIM))
 
 

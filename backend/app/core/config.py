@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     job_lease_seconds: int = 60
     storage_dir: Path = REPO_ROOT / "storage"
 
+    max_pdf_mb: int = 50
+    pdf_parse_timeout_seconds: int = 120
+
     # Upper bounds for any run, whatever its plan asks for.
     sandbox_max_cpus: float = 4
     sandbox_max_memory_mb: int = 4096

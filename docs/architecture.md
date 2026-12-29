@@ -42,6 +42,22 @@ result was reproduced.
 If the worker dies, its lease expires and the run is marked failed. The container also has its own
 timer, so it stops even if no worker returns.
 
+## Paper ingestion
+
+1. The API stores an uploaded PDF under `storage/papers/<id>/` or records an arXiv ID, then queues
+   a job. A file or arXiv ID already in the workspace returns the existing paper.
+2. For arXiv, the worker gets the metadata from the official API, then the PDF.
+3. `app/ingestion/pdf.py` parses the PDF in a separate process with a timeout.
+4. Sections and chunks replace anything an earlier attempt stored, so the job is safe to repeat.
+
+A chunk belongs to one section and has the regions of the page it came from, as fractions of the
+page. The viewer draws them as highlights, and `/papers/<id>?chunk=<id>` links to a passage.
+Chunks are at most about 1,600 characters, because the embedding model reads 512 tokens. They do not
+overlap. Tables are kept apart from prose, joined to their caption, with cells separated by `|`.
+
+Sections are found from numbering, font size and weight. The rules were written against LaTeX
+papers, and `evals/ingestion/check_locations.py` measures them on any PDF.
+
 ## Workflows *(planned)*
 
 Two LangGraph graphs, with checkpoints in Postgres:

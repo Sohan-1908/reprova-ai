@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.db.models import Job
 from app.db.session import get_sessionmaker
 from app.experiments.service import execute_run, fail_lost_runs
+from app.ingestion.service import fail_lost_papers, ingest_paper
 from app.jobs import queue
 
 log = logging.getLogger("reprova.worker")
@@ -23,7 +24,11 @@ def ping(payload: dict[str, Any]) -> None:
     """No-op job used by the smoke test."""
 
 
-HANDLERS: dict[str, Handler] = {"ping": ping, "experiment_run": execute_run}
+HANDLERS: dict[str, Handler] = {
+    "ping": ping,
+    "experiment_run": execute_run,
+    "ingest_paper": ingest_paper,
+}
 
 
 def _renew_lease(
@@ -94,6 +99,7 @@ def main() -> None:
             try:
                 worked = run_one(sessions, settings.job_lease_seconds)
                 fail_lost_runs()
+                fail_lost_papers()
             except OperationalError:
                 log.exception("database unavailable")
                 worked = False

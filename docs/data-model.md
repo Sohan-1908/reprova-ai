@@ -5,9 +5,9 @@
 | Table | Holds |
 |---|---|
 | `workspaces` | A named research project |
-| `papers` | Source, file path, content hash, parse status and metadata. A file is unique per workspace |
+| `papers` | Source, content hash, parse status and metadata. A file is unique per workspace |
 | `paper_sections` | Section tree with 1-based page ranges |
-| `paper_chunks` | Text, section, pages, content type and a 384-dimension embedding |
+| `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding (empty until Milestone 3) |
 | `jobs` | Background work: status, attempts, lease and error |
 | `experiment_runs` | Status, code hash, config, limits, environment, exit code and times |
 | `run_metrics` | Name, value, unit and split. One value per name and split |

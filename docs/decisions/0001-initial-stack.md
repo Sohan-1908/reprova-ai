@@ -12,7 +12,8 @@ Date: 2026-12-29. Status: accepted.
 | Groq behind an adapter for the runtime LLM | A 4 GB GPU only fits small local models. Free-tier limits still need checking |
 | Tolerance fixed at plan approval | Prevents choosing it after seeing the result |
 | Sandbox proven before RAG | It is the riskiest part |
-| Vite 6 and happy-dom | Newer Vite and jsdom versions need Node 20.19+ |
+| Vite 6, happy-dom and react-pdf 10 | Newer versions need a newer Node than 20.17 |
+| No chunk overlap; 1,600 character limit | Fits the 512 token embedding model. Milestone 3 measures whether overlap helps |
 
 **Demo experiment:** *Bag of Tricks for Efficient Text Classification* on AG News. Its settings and
 target value must be read from the PDF, not from memory.

@@ -1,7 +1,8 @@
+import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,3 +25,11 @@ def create_workspace(body: WorkspaceCreate, db: Db) -> Workspace:
 @router.get("", response_model=list[WorkspaceRead])
 def list_workspaces(db: Db) -> Sequence[Workspace]:
     return db.scalars(select(Workspace).order_by(Workspace.created_at.desc())).all()
+
+
+@router.get("/{workspace_id}", response_model=WorkspaceRead)
+def get_workspace(workspace_id: uuid.UUID, db: Db) -> Workspace:
+    workspace = db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise HTTPException(404, "Workspace not found")
+    return workspace

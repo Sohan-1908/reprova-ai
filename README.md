@@ -4,7 +4,8 @@ Turns machine-learning papers into traceable, reviewable reproduction experiment
 plans that separate reported facts from assumptions, approved sandboxed runs, and a comparison
 with the paper's reported result.
 
-**Status:** early development. The foundation and the experiment sandbox exist so far; see
+**Status:** early development. You can add papers and read them with
+located passages, and run a sample experiment in the sandbox; see
 [implementation status](docs/IMPLEMENTATION_STATUS.md) for what works today.
 
 ## Run it
@@ -34,7 +35,7 @@ The first run also builds the sandbox image, which needs internet access.
 ```
 cd backend
 uv run pytest
-uv run ruff check . ../scripts ../sandbox
+uv run ruff check . ../scripts ../sandbox ../evals
 
 cd ../frontend
 npm test

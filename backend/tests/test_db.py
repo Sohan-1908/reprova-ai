@@ -10,7 +10,6 @@ def add_paper(db, workspace, content_hash="a" * 64):
     paper = Paper(
         workspace_id=workspace.id,
         source=PaperSource.UPLOAD,
-        file_path="p.pdf",
         content_hash=content_hash,
     )
     db.add(paper)
@@ -37,6 +36,7 @@ def test_vector_search_orders_by_distance(sessions):
                     text=f"chunk {position}",
                     page_start=1,
                     page_end=1,
+                    regions=[],
                     embedding=[value, 1.0] + [0.0] * 382,
                 )
             )
