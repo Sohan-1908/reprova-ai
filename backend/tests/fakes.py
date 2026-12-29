@@ -31,6 +31,6 @@ class FakeLlm:
     def complete(self, model, system, user, output, max_tokens, max_wait):
         self.prompts.append(user)
         answer = self.answers.pop(0)
-        if isinstance(answer, Exception):
+        if isinstance(answer, BaseException):
             raise answer
         return output.model_validate(answer(user) if callable(answer) else answer)

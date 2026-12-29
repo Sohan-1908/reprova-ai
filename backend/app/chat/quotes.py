@@ -15,7 +15,9 @@ def fold(text: str) -> str:
     text = re.sub("[\u2010-\u2015\u2212]", "-", text)
     text = re.sub("[\u2018\u2019\u02bc]", "'", text)
     text = re.sub("[\u201c\u201d]", '"', text)
-    return re.sub(r"[\s|\u00ad]", "", text)
+    text = re.sub(r"[\s|\u00ad]", "", text)
+    # A word broken over two lines may have kept or lost its hyphen in the PDF.
+    return re.sub(r"(?<=[^\W\d_])-(?=[^\W\d_])", "", text)
 
 
 def locate(passage: str, quote: str) -> int | None:

@@ -18,6 +18,9 @@ Date: 2026-12-29. Status: accepted.
 | BM25 in Python, not Postgres full-text search | A paper has a few hundred chunks, and Postgres ranking is not BM25 |
 | Citations checked by exact quote, not by a second LLM | Free, repeatable and cannot be talked round |
 | Q&A in the API, not the worker | A long experiment in the worker must not block questions |
+| The user chooses the target before settings are extracted | A paper describes several experiments, and settings only make sense for one |
+| Unknown settings stay empty, with a suggestion beside them | A default that fills itself in is easily mistaken for a fact |
+| LangGraph's checkpoints hold the place in the workflow, the app's tables hold decisions | The API can show and change plans without running the graph, and repeated jobs are harmless |
 | Conversations about one paper | Comparing papers comes after the MVP |
 
 **Demo experiment:** *Bag of Tricks for Efficient Text Classification* on AG News. Its settings and

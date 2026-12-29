@@ -57,6 +57,21 @@ class RunStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class PlanStatus(StrEnum):
+    FINDING = "finding"  # the worker looks for the reported result
+    CHOOSING = "choosing"  # waits for the user to choose the target
+    DRAFTING = "drafting"  # the worker extracts settings and writes the plan
+    REVIEW = "review"  # waits for the user to edit, approve or reject
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    FAILED = "failed"
+
+
+class Decision(StrEnum):
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -195,6 +210,91 @@ class Exchange(Base):
     removed: Mapped[int]  # statements dropped because no quote could be confirmed
     passages: Mapped[list[str]]  # chunk IDs given to the model, best first
     model: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
+class ExperimentPlan(Base):
+    """A plan to reproduce one reported result. `spec` and `draft` are ExperimentSpec JSON."""
+
+    __tablename__ = "experiment_plans"
+    __table_args__ = (Index("ix_experiment_plans_paper_id", "paper_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    paper_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    goal: Mapped[str] = mapped_column(Text)  # the result to reproduce, in the user's words
+    status: Mapped[PlanStatus] = mapped_column(
+        str_enum(PlanStatus, "status"), default=PlanStatus.FINDING
+    )
+    error: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(200))
+    draft: Mapped[dict[str, Any] | None]  # as extracted; tells later edits from paper values
+    spec: Mapped[dict[str, Any] | None]  # as edited by the user
+    content_hash: Mapped[str | None] = mapped_column(String(64))  # of `spec`
+    # {path: {value, rationale}} proposed by the model for values the paper does not give
+    suggestions: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Evidence(Base):
+    """A quote that was found in the paper by code. Never changed, so plans can refer to it."""
+
+    __tablename__ = "evidence"
+    __table_args__ = (Index("ix_evidence_plan_id", "plan_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("experiment_plans.id", ondelete="CASCADE")
+    )
+    # Lost if the paper is processed again; the quote and page remain.
+    chunk_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("paper_chunks.id", ondelete="SET NULL")
+    )
+    page: Mapped[int]
+    section: Mapped[str | None] = mapped_column(Text)
+    quote: Mapped[str] = mapped_column(Text)
+
+
+class ReportedResult(Base):
+    """A number the paper reports that matches the goal of a plan."""
+
+    __tablename__ = "reported_results"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "position"),
+        Index(
+            "uq_reported_results_chosen", "plan_id", unique=True, postgresql_where=text("chosen")
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("experiment_plans.id", ondelete="CASCADE")
+    )
+    position: Mapped[int]
+    method: Mapped[str] = mapped_column(Text)
+    dataset: Mapped[str] = mapped_column(Text)
+    metric: Mapped[str] = mapped_column(Text)
+    unit: Mapped[str] = mapped_column(Text)
+    higher_is_better: Mapped[bool]
+    value: Mapped[float]
+    table_column: Mapped[str | None] = mapped_column(Text)  # header above the value, read by code
+    evidence_ids: Mapped[list[str]]
+    chosen: Mapped[bool] = mapped_column(default=False)
+
+
+class Approval(Base):
+    """A decision about one exact plan. It does not apply to a plan with another hash."""
+
+    __tablename__ = "approvals"
+    __table_args__ = (Index("ix_approvals_plan_id", "plan_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("experiment_plans.id", ondelete="CASCADE")
+    )
+    decision: Mapped[Decision] = mapped_column(str_enum(Decision, "decision"))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    spec: Mapped[dict[str, Any]]  # what was decided on, kept when the plan is edited later
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 
 

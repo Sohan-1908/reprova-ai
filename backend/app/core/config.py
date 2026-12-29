@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None  # only ever sent to Groq
     llm_model: str = "openai/gpt-oss-120b"
     llm_small_model: str = "openai/gpt-oss-20b"  # rewrites follow-up questions
+    # Largest request, counting the prompt and the reserved answer. Groq's free plan allows 8,000.
+    llm_request_tokens: int = 8000
 
     max_pdf_mb: int = 50
     pdf_parse_timeout_seconds: int = 120

@@ -85,18 +85,51 @@ tokens a minute per model. `app/core/llm.py` waits up to 30 seconds for a limit 
 anything longer. Any server with an OpenAI-style API and JSON schema output can replace Groq. Only
 finished answers are stored; a failed question stays in the text box.
 
-## Workflows *(planned)*
+## Planning a reproduction
 
-Two LangGraph graphs. The second keeps checkpoints in Postgres:
+`app/planning/workflow.py` is a second LangGraph graph. It runs in the worker and saves every
+finished step to Postgres:
 
-- **Q&A:** built, see above. It runs inside one request and keeps no checkpoints
-- **Reproduction:** extract, plan, validate, **plan approval**, generate, test in sandbox,
-  **run approval**, run, compare, report
+```text
+find results -> [user chooses the target] -> extract facts -> draft plan -> [user approves]
+```
 
+1. **Find results:** the user describes a result in their own words. The LLM lists matching numbers
+   from the paper, each with a quote.
+2. **Choose:** the user picks one number as the target. Everything after this is about that number.
+3. **Extract facts:** the LLM reads about 10,000 characters of the paper. They come from searches
+   about the target and from passages that name many kinds of settings, because search alone misses
+   tables of hyperparameters. The amount is counted in estimated tokens, because Groq's free plan
+   refuses requests over 8,000. `REPROVA_LLM_REQUEST_TOKENS` raises it for another provider.
+4. **Draft:** a second prompt proposes steps, risks, limits, and a value for each setting that was
+   not found. Extraction must not use outside knowledge and planning has to, so they are separate.
+5. **Approve:** the user edits the plan, then approves or rejects it.
+
+**What counts as reported** (`app/planning/extract.py`) is decided by code. The quote must be in the
+paper and must contain every number in the value. A value that fails is asked for once more and then
+becomes *unknown*, with no value. A proposed value is stored next to the plan as a suggestion and
+only enters it, as an assumption, when the user accepts it. For a table, code also reads the column
+header above the number, and shows it only when the table's shape leaves no doubt.
+
+**Edits** can change any choice, but the API refuses a value marked as reported that differs from
+what was extracted, and refuses changes to the target number.
+
+**Approval** covers one content hash. The browser sends the hash of the plan on the screen, so a plan
+changed in another tab cannot be approved by accident. The approval keeps a copy of the plan. Any
+later edit puts the plan back in review, and `is_approved` checks the hash again before acting.
+
+**Restarts:** at a decision the graph stops and its job ends, so nothing has to keep running while
+the user thinks. The decision is written to the tables and queues a job that continues from the last
+checkpoint. Steps read decisions from the tables, not from the job, so a repeated job changes
+nothing. After a crash or a usage limit, finished LLM calls are not made again.
+
+One plan takes three or four LLM calls and about 15,000 tokens. On Groq's free plan that is about a
+minute, mostly waiting, and 12 plans a day at most.
+
+**Next *(planned)*:** generate code, test in sandbox, **run approval**, run, compare, report.
 Generated tests are generated code too, so they run in the sandbox. Plan approval authorises
-generating the code and testing it there; the full experiment needs the second approval.
-
-An approval stores the hash of the exact plan or code it covers. Editing either invalidates it.
+generating the code and testing it there; the full experiment needs the second approval, which
+stores the hash of the exact code.
 
 ## Reproduction status *(planned)*
 

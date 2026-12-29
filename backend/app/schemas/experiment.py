@@ -19,7 +19,7 @@ class SpecModel(BaseModel):
 class Provenance(StrEnum):
     REPORTED = "reported"  # stated in the paper, with evidence
     ASSUMED = "assumed"  # chosen by us, with a rationale
-    UNKNOWN = "unknown"  # not found; no value may be given
+    UNKNOWN = "unknown"  # not found; no value may be given, but `rationale` can say what was
 
 
 class Sourced(SpecModel, Generic[T]):
@@ -100,6 +100,34 @@ class ExperimentSpec(SpecModel):
         return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def sourced_fields(spec: ExperimentSpec) -> dict[str, Sourced]:
+    """Every value that says where it came from, by its path in the plan."""
+    dataset, training = spec.dataset, spec.training
+    return {
+        "dataset.name": dataset.name,
+        "dataset.version": dataset.version,
+        "dataset.split": dataset.split,
+        "dataset.preprocessing": dataset.preprocessing,
+        "architecture": spec.architecture,
+        "training.optimizer": training.optimizer,
+        "training.learning_rate": training.learning_rate,
+        "training.batch_size": training.batch_size,
+        "training.epochs": training.epochs,
+        "training.seed": training.seed,
+        **{f"training.other.{name}": field for name, field in training.other.items()},
+        "target.protocol": spec.target.protocol,
+    }
+
+
+def _label(path: str) -> str:
+    """training.batch_size is shown as "batch size", dataset.split as "dataset split"."""
+    if path.startswith("training."):
+        path = path.removeprefix("training.").removeprefix("other.")
+    else:
+        path = path.replace(".", " ")
+    return path.replace("_", " ")
+
+
 def approval_blockers(spec: ExperimentSpec) -> list[str]:
     """Reasons the plan cannot be approved yet. An empty list means it can."""
     blockers = []
@@ -107,24 +135,9 @@ def approval_blockers(spec: ExperimentSpec) -> list[str]:
         blockers.append("Set a tolerance for the target result.")
     if not spec.implementation_steps:
         blockers.append("Add at least one implementation step.")
-
-    fields: dict[str, Sourced] = {
-        "dataset.name": spec.dataset.name,
-        "dataset.version": spec.dataset.version,
-        "dataset.split": spec.dataset.split,
-        "dataset.preprocessing": spec.dataset.preprocessing,
-        "architecture": spec.architecture,
-        "training.optimizer": spec.training.optimizer,
-        "training.learning_rate": spec.training.learning_rate,
-        "training.batch_size": spec.training.batch_size,
-        "training.epochs": spec.training.epochs,
-        "training.seed": spec.training.seed,
-        "target.protocol": spec.target.protocol,
-        **{f"training.other.{name}": field for name, field in spec.training.other.items()},
-    }
     blockers += [
-        f"Resolve {name}: the paper does not report it."
-        for name, field in fields.items()
+        f"Decide the {_label(path)}: it was not found in the paper."
+        for path, field in sourced_fields(spec).items()
         if field.provenance is Provenance.UNKNOWN
     ]
     return blockers

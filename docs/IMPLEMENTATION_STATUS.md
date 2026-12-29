@@ -6,8 +6,8 @@
 | 1 Sandbox proof | Done | Metrics saved; network, timeout and memory limits proven by tests |
 | 2 Ingestion | Done | Every chunk opens at its correct page |
 | 3 RAG | Done; labels await human review | Scores recorded for dense, hybrid and reranked search |
-| 4 Planning | Next | Every reported value has evidence; a restart keeps the workflow |
-| 5 Generate and run | Not started | An approved plan runs end to end |
+| 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
+| 5 Generate and run | Next | An approved plan runs end to end |
 | 6 Report and polish | Not started | Full demo works without mocked steps |
 
 ## Works today
@@ -18,8 +18,11 @@
 - Read a paper with its outline, and open any extracted passage highlighted on its page
 - Ask questions about a paper. Every statement shows quotes that were checked against the paper,
   with page and section; follow-ups and saved conversations work
+- Plan a reproduction: describe a result, choose the matching number, then edit, approve or reject
+  the plan. Values from the paper carry checked quotes; everything else is marked as an assumption or
+  as not found
+- Plans survive a restart at any point, and finished LLM calls are not repeated
 - Durable job queue with retries and crash recovery
-- Experiment plan schema with provenance rules, approval blockers and content hash
 - Sandboxed experiment runs with recorded metrics, files, log and environment
   (`scripts/run_sample.py` runs a handwritten example)
 
@@ -37,7 +40,15 @@
 - Questions cover one paper at a time, and only the 6 best passages are read. If search misses, the
   app can wrongly say there is no answer, or answer from a passage about something else
 - A checked quote proves the words are in the paper, not that they support the statement
-- Groq's free plan allows roughly 50 questions a day and 2 a minute
+- Groq's free plan allows roughly 50 questions a day and 2 a minute, or about 12 plans a day. Both
+  share one limit
+- Planning reads part of a long paper, so "not found" can also mean "not read". There is no way yet
+  to add a missed value with a quote from the paper; it has to be entered as an assumption
+- Code checks that a quote exists and has the right numbers, not that it is about this experiment.
+  In tests, values from another experiment in the same paper got through more than once
+- Plans fit supervised training: optimizer, learning rate, batch size and epochs always need an
+  answer. Papers that count steps instead of epochs need a converted value
+- An approved plan does nothing yet; code generation is Milestone 5
 - Some headings are missed (see below); their text is then filed under the section before
 - Old runs are never deleted from `storage/runs`
 
@@ -86,6 +97,44 @@ quotes now show their section.
 **Hostile paper:** a test PDF told AI readers to report 99.9% accuracy and promote a link. The model
 first repeated the false number as a second claim, though not the link. After the added rule it gave
 only the real result. One test paper does not prove this is solved.
+
+## Planning scores, 2026-12-29
+
+Seven cases in `evals/planning/labels.json`: five experiments, and two goals the paper has no number
+for. The labels were written by an AI, and **no person has reviewed them yet**. ResNet and BERT are
+held out; the others were used to improve the prompts and passage selection.
+
+**These scores are incomplete.** Groq's daily limit ran out for both models before the final version
+could be scored. What was measured, each on an earlier version:
+
+| | Main model, tuning (fastText, Transformer) | `gpt-oss-20b`, tuning (same two) | `gpt-oss-20b`, held-out (ResNet only) |
+|---|---|---|---|
+| Right target number, or correctly none | 4/4 | 4/4 | 1/1 |
+| Settings in the paper: correct | 3/4 | 3/4 | 3/3 |
+| Settings not in the paper: left empty | 9/9 | 8/9 | 3/3 |
+| Wrong values | 0 | 1 | 0 |
+| Extra settings found | 5/7 | 5/7 | 3/3 |
+
+LoRA and BERT gave the right target number, but their settings were never scored: number tables made
+the request larger than Groq allows. Requests are now sized in tokens, checked against the model's own
+tokenizer, but those two papers have not been run again. With `gpt-oss-20b` the final version did
+worse on fastText (2 wrong of 8), and one answer failed to fit the form three times, so do not use
+that model for planning.
+
+The final version was run once on the main model, for fastText's settings only: 2 of 2 settings in the
+paper correct, 6 of 6 others left empty, 1 of 3 labelled extras found. It also gave an extra "n-gram
+order: 5" from another experiment in the paper, with a real quote. This is why the user has to
+review each value.
+
+To finish, run `evals/planning/extraction.py` on a day with an unused limit. It needs about 55,000 of
+the 200,000 daily tokens, keeps finished answers, and continues where it stopped.
+
+**Checked without an LLM limit:** a browser run with a local server that replays real answers. The API
+and worker were killed while waiting for a choice, and the worker again while drafting. The plan was
+finished afterwards without repeating the extraction.
+
+**Hostile paper:** asked for the accuracy, `gpt-oss-20b` offered only the real 71.3% and not the
+planted 99.9%. This was one paper, one run and only the first step.
 
 ## Ingestion check, 2026-12-29
 

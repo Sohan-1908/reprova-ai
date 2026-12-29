@@ -79,10 +79,13 @@ def test_complete_plan_can_be_approved():
 
 def test_missing_tolerance_and_unknowns_block_approval():
     spec = make_spec(tolerance=None)
-    spec.training.seed = Sourced[int](provenance="unknown")
+    spec.training.batch_size = Sourced[int](provenance="unknown")
+    spec.dataset.split = Sourced[str](provenance="unknown")
     spec.training.other["dim"] = Sourced[str](provenance="unknown")
     blockers = " ".join(approval_blockers(spec))
-    assert all(word in blockers for word in ("tolerance", "training.seed", "training.other.dim"))
+    assert all(
+        word in blockers for word in ("tolerance", "the batch size", "the dataset split", "the dim")
+    )
 
 
 def test_hash_survives_a_round_trip_and_changes_with_any_edit():

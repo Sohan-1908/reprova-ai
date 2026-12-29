@@ -97,11 +97,96 @@ export interface Exchange {
   passages: string[];
 }
 
+export type PlanStatus =
+  | "finding"
+  | "choosing"
+  | "drafting"
+  | "review"
+  | "approved"
+  | "rejected"
+  | "failed";
+
+export interface PlanSummary {
+  id: string;
+  paper_id: string;
+  goal: string;
+  status: PlanStatus;
+  error: string | null;
+  created_at: string;
+}
+
+/** A quote that was found in the paper by code. */
+export interface Evidence {
+  id: string;
+  chunk_id: string | null;
+  page: number;
+  section: string | null;
+  quote: string;
+}
+
+export interface ReportedResult {
+  id: string;
+  method: string;
+  dataset: string;
+  metric: string;
+  unit: string;
+  value: number;
+  table_column: string | null;
+  evidence_ids: string[];
+  chosen: boolean;
+}
+
+export type FieldValue = string | number | string[];
+
+/** A value with its origin. An unknown field has no value; its rationale says what was found. */
+export interface Sourced {
+  provenance: "reported" | "assumed" | "unknown";
+  value: FieldValue | null;
+  evidence_ids: string[];
+  rationale: string | null;
+}
+
+export interface ExperimentSpec {
+  paper_id: string;
+  name: string;
+  objective: string;
+  dataset: Record<"name" | "version" | "split" | "preprocessing", Sourced>;
+  architecture: Sourced;
+  implementation_steps: string[];
+  training: Record<"optimizer" | "learning_rate" | "batch_size" | "epochs" | "seed", Sourced> & {
+    other: Record<string, Sourced>;
+  };
+  target: {
+    metric: string;
+    unit: string;
+    higher_is_better: boolean;
+    reported_value: number;
+    evidence_ids: string[];
+    protocol: Sourced;
+    tolerance: number | null;
+  };
+  limits: { cpus: number; memory_mb: number; timeout_seconds: number };
+  risks: string[];
+}
+
+export interface Plan extends PlanSummary {
+  model: string | null;
+  results: ReportedResult[];
+  evidence: Evidence[];
+  draft: ExperimentSpec | null;
+  spec: ExperimentSpec | null;
+  content_hash: string | null;
+  suggestions: Record<string, { value: FieldValue; rationale: string }>;
+  blockers: string[];
+  approvals: { decision: "approved" | "rejected"; content_hash: string; created_at: string }[];
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, init);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    const detail = typeof body?.detail === "string" ? body.detail : null;
+    // FastAPI gives a list when the request itself does not fit the schema.
+    const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg : body?.detail;
     throw new Error(detail ?? `Request failed (${response.status})`);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
@@ -146,6 +231,25 @@ export const askQuestion = (paperId: string, question: string, conversationId: s
     postJson({ question, conversation_id: conversationId }),
   );
 
+export const listPlans = (paperId: string) =>
+  request<PlanSummary[]>(`/papers/${paperId}/reproduction-plans`);
+export const createPlan = (paperId: string, goal: string) =>
+  request<PlanSummary>(`/papers/${paperId}/reproduction-plans`, postJson({ goal }));
+export const getPlan = (id: string) => request<Plan>(`/plans/${id}`);
+export const choosePlanTarget = (id: string, resultId: string) =>
+  request<Plan>(`/plans/${id}/target`, postJson({ result_id: resultId }));
+export const editPlan = (id: string, contentHash: string, spec: ExperimentSpec) =>
+  request<Plan>(`/plans/${id}`, {
+    ...postJson({ content_hash: contentHash, spec }),
+    method: "PATCH",
+  });
+export const decidePlan = (id: string, decision: "approve" | "reject", contentHash: string) =>
+  request<Plan>(`/plans/${id}/${decision}`, postJson({ content_hash: contentHash }));
+export const retryPlan = (id: string) => request<Plan>(`/plans/${id}/retry`, { method: "POST" });
+export const deletePlan = (id: string) => request<void>(`/plans/${id}`, { method: "DELETE" });
+
+export const isPlanning = (plan: PlanSummary) =>
+  plan.status === "finding" || plan.status === "drafting";
 export const isProcessing = (paper: Paper) =>
   paper.status !== "ready" && paper.status !== "failed";
 export const paperName = (paper: Paper) =>

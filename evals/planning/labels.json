@@ -1,0 +1,90 @@
+{
+  "note": "Written by an AI from the text of the papers; no person has reviewed it yet. A setting is null when the paper does not give one value for this target. Settings that are open to argument are left out. In expected text, | separates alternatives.",
+  "cases": [
+    {
+      "id": "fasttext-ag", "paper": "fasttext", "split": "dev",
+      "goal": "test accuracy of fastText with bigrams on AG News",
+      "target": {"value": 92.5, "page": 3},
+      "settings": {
+        "dataset.version": null, "dataset.split": null, "dataset.preprocessing": null,
+        "training.optimizer": {"expect": "stochastic gradient|sgd", "pages": [2]},
+        "training.learning_rate": null, "training.batch_size": null,
+        "training.epochs": {"expect": 5, "pages": [3]}, "training.seed": null
+      },
+      "other": {
+        "hidden units": {"expect": "10", "pages": [3]},
+        "learning rate schedule": {"expect": "linear", "pages": [2]},
+        "hash bins": {"expect": "10M", "pages": [2]}
+      }
+    },
+    {
+      "id": "transformer-ende", "paper": "transformer", "split": "dev",
+      "goal": "BLEU of the base Transformer on English to German translation, WMT 2014",
+      "target": {"value": 27.3, "page": 8},
+      "settings": {
+        "dataset.preprocessing": {"expect": "byte-pair|byte pair|bpe", "pages": [7]},
+        "training.optimizer": {"expect": "adam", "pages": [7]},
+        "training.learning_rate": null, "training.epochs": null, "training.seed": null
+      },
+      "other": {
+        "training steps": {"expect": "100,000|100000|100K", "pages": [7, 9]},
+        "warmup steps": {"expect": "4000", "pages": [7]},
+        "dropout": {"expect": "0.1", "pages": [8, 9]},
+        "label smoothing": {"expect": "0.1", "pages": [8, 9]}
+      }
+    },
+    {
+      "id": "adam-none", "paper": "adam", "split": "dev",
+      "goal": "final test accuracy in percent of Adam on MNIST logistic regression",
+      "target": null, "settings": {}, "other": {}
+    },
+    {
+      "id": "fasttext-none", "paper": "fasttext", "split": "dev",
+      "goal": "top-1 accuracy on ImageNet",
+      "target": null, "settings": {}, "other": {}
+    },
+    {
+      "id": "resnet-cifar", "paper": "resnet", "split": "test",
+      "goal": "CIFAR-10 test error of the 56-layer ResNet",
+      "target": {"value": 6.97, "page": 7},
+      "settings": {
+        "dataset.version": null,
+        "dataset.preprocessing": {"expect": "4 pixels|4-pixel|padded|padding|pad", "pages": [7]},
+        "training.learning_rate": {"expect": 0.1, "pages": [7]},
+        "training.batch_size": {"expect": 128, "pages": [7]},
+        "training.epochs": null, "training.seed": null
+      },
+      "other": {
+        "weight decay": {"expect": "0.0001|1e-4", "pages": [7]},
+        "momentum": {"expect": "0.9", "pages": [7]},
+        "iterations": {"expect": "64k|64000|64,000", "pages": [7]}
+      }
+    },
+    {
+      "id": "bert-swag", "paper": "bert", "split": "test",
+      "goal": "test accuracy of BERT large on SWAG",
+      "target": {"value": 86.3, "page": 7},
+      "settings": {
+        "dataset.version": null,
+        "training.learning_rate": {"expect": 0.00002, "pages": [7]},
+        "training.batch_size": {"expect": 16, "pages": [7]},
+        "training.epochs": {"expect": 3, "pages": [7]}, "training.seed": null
+      },
+      "other": {}
+    },
+    {
+      "id": "lora-mnli", "paper": "lora", "split": "dev",
+      "goal": "MNLI accuracy of RoBERTa base with LoRA",
+      "target": {"value": 87.5, "page": 6},
+      "settings": {
+        "training.optimizer": {"expect": "adamw", "pages": [18, 19]},
+        "training.learning_rate": {"expect": 0.0005, "pages": [19]},
+        "training.batch_size": {"expect": 16, "pages": [19]},
+        "training.epochs": {"expect": 30, "pages": [19]}, "training.seed": null
+      },
+      "other": {
+        "learning rate schedule": {"expect": "linear", "pages": [18, 19]}
+      }
+    }
+  ]
+}

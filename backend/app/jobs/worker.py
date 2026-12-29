@@ -14,6 +14,8 @@ from app.db.session import get_sessionmaker
 from app.experiments.service import execute_run, fail_lost_runs
 from app.ingestion.service import fail_lost_papers, ingest_paper
 from app.jobs import queue
+from app.planning.service import fail_lost_plans
+from app.planning.workflow import advance_plan
 
 log = logging.getLogger("reprova.worker")
 
@@ -28,6 +30,7 @@ HANDLERS: dict[str, Handler] = {
     "ping": ping,
     "experiment_run": execute_run,
     "ingest_paper": ingest_paper,
+    "advance_plan": advance_plan,
 }
 
 
@@ -100,6 +103,7 @@ def main() -> None:
                 worked = run_one(sessions, settings.job_lease_seconds)
                 fail_lost_runs()
                 fail_lost_papers()
+                fail_lost_plans()
             except OperationalError:
                 log.exception("database unavailable")
                 worked = False

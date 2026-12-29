@@ -100,6 +100,26 @@ def test_bad_output_is_retried_then_reported(server):
         ask()
 
 
+def test_retry_after_unusable_output_asks_for_less_reasoning(server):
+    server.replies += [httpx.Response(400, json={}), ok('{"text": "hi"}')]
+    llm.complete("openai/gpt-oss-120b", "rules", "question", Answer, max_tokens=10)
+    first, second = (json.loads(request.content) for request in server.requests)
+    assert "reasoning_effort" not in first
+    assert second["reasoning_effort"] == "low"
+
+
+def test_request_that_is_too_large_is_not_repeated(server):
+    server.replies.append(httpx.Response(413, json={}))
+    with pytest.raises(llm.LlmError, match="REPROVA_LLM_REQUEST_TOKENS"):
+        ask()
+
+
+def test_numbers_cost_more_tokens_than_words():
+    words, numbers = "a sentence about training", "87.5 | 95.1 | 89.7 | 63.4"
+    assert len(words) == len(numbers)
+    assert llm.estimate_tokens(numbers) > 2 * llm.estimate_tokens(words)
+
+
 def test_refused_key_does_not_leak_it(server):
     server.replies.append(httpx.Response(401, json={"error": "secret-key"}))
     with pytest.raises(llm.LlmError) as error:

@@ -14,8 +14,9 @@ import {
 } from "./api";
 import { Chat } from "./Chat";
 import { PdfViewer } from "./PdfViewer";
+import { Reproduce } from "./Reproduce";
 
-const TABS = { overview: "Overview", ask: "Ask", text: "Extracted text" };
+const TABS = { overview: "Overview", ask: "Ask", reproduce: "Reproduce", text: "Extracted text" };
 
 function pagesLabel(chunk: Chunk) {
   return chunk.page_start === chunk.page_end
@@ -183,7 +184,7 @@ export default function PaperPage() {
               role="tab"
               aria-selected={tab === name}
               onClick={() => setTab(name)}
-              className={`flex-1 border-b-2 px-4 py-2 ${
+              className={`flex-1 border-b-2 px-2 py-2 ${
                 tab === name ? "border-indigo-700 text-indigo-700" : "border-transparent"
               }`}
             >
@@ -201,6 +202,7 @@ export default function PaperPage() {
               onOpen={(chunk, page) => setParams({ chunk, page: String(page) }, { replace: true })}
             />
           </div>
+          {tab === "reproduce" && <Reproduce paperId={paperId} />}
           {tab === "text" && content.isPending && <p className="p-4">Loading text…</p>}
           {tab === "text" && content.isError && (
             <p role="alert" className="p-4 text-red-700">

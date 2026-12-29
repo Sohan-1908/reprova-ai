@@ -49,6 +49,8 @@ def ask(client, paper_id, question="Which learning rate was used?", **body):
         ("a learning rate of 0.5", False),
         ("five epochs ... learning", False),  # wrong order
         ("for 60 × 10⁴ steps", True),
+        ("a source-target vocabulary", True),
+        ("a sourcetarget vocabulary", True),
         ("for 60 × 104 steps", False),  # a lost power is a different number
         ("0.25", False),  # too short to mean anything
         ("", False),
@@ -58,7 +60,7 @@ def ask(client, paper_id, question="Which learning rate was used?", **body):
 def test_quote_check(quote, expected):
     passage = (
         "We used a learning rate of 0.25 for \ufb01ve epochs.\n"
-        "fastText, bigram | 92.5 | 96.8 for 60 × 10^4 steps"
+        "fastText, bigram | 92.5 | 96.8 for 60 × 10^4 steps\na sourcetarget vocabulary"
     )
     assert contains(passage, quote) is expected
 

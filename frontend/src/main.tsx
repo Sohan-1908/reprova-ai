@@ -7,6 +7,7 @@ import { Dashboard } from "./Dashboard";
 import "./index.css";
 import { Layout } from "./Layout";
 import { Library } from "./Library";
+import { PlanPage } from "./PlanPage";
 
 // The PDF viewer is large, so it is only loaded when a paper is opened.
 const PaperPage = lazy(() => import("./PaperPage"));
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
           </Suspense>
         ),
       },
+      { path: "/plans/:planId", element: <PlanPage /> },
       { path: "*", element: <p className="p-6">This page does not exist.</p> },
     ],
   },

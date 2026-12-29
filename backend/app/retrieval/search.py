@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.db.models import PaperChunk, PaperSection
@@ -68,16 +68,24 @@ def fuse(rankings: Sequence[Sequence[int]]) -> list[int]:
     return sorted(scores, key=lambda item: -scores[item])
 
 
+def _passages() -> Select:
+    return (
+        select(PaperChunk.id, PaperSection.heading, PaperChunk.text, PaperChunk.regions)
+        .outerjoin(PaperSection, PaperChunk.section_id == PaperSection.id)
+        .order_by(PaperChunk.position)
+    )
+
+
+def load(db: Session, chunk_ids: Sequence[uuid.UUID]) -> list[Passage]:
+    """Passages by ID, in the order of the paper."""
+    return [Passage(*row) for row in db.execute(_passages().where(PaperChunk.id.in_(chunk_ids)))]
+
+
 def search(
     db: Session, paper_id: uuid.UUID, query: str, limit: int, mode: Mode = Mode.RERANKED
 ) -> list[Passage]:
     """The best passages of the paper, most relevant first."""
-    rows = db.execute(
-        select(PaperChunk.id, PaperSection.heading, PaperChunk.text, PaperChunk.regions)
-        .outerjoin(PaperSection, PaperChunk.section_id == PaperSection.id)
-        .where(PaperChunk.paper_id == paper_id)
-        .order_by(PaperChunk.position)
-    ).all()
+    rows = db.execute(_passages().where(PaperChunk.paper_id == paper_id))
     passages = [Passage(*row) for row in rows]
     position = {passage.chunk_id: i for i, passage in enumerate(passages)}
     texts = index_texts([(p.heading, p.text) for p in passages])

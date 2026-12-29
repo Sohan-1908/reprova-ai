@@ -3,7 +3,10 @@
 Works with any server that has an OpenAI-style chat API and JSON schema output. Groq by default.
 """
 
+import json
 import logging
+import math
+import re
 import time
 from dataclasses import dataclass
 from typing import TypeVar
@@ -45,7 +48,12 @@ def strict_schema(model: type[BaseModel]) -> dict:
 
     def visit(node):
         if isinstance(node, dict):
-            node = {key: visit(value) for key, value in node.items() if key != "default"}
+            node = {
+                key: visit(value)
+                for key, value in node.items()
+                # Titles repeat the names and cost tokens. A property called "title" is a dict.
+                if key != "default" and not (key == "title" and isinstance(value, str))
+            }
             if node.get("type") == "object":
                 node["required"] = list(node.get("properties", {}))
                 node["additionalProperties"] = False
@@ -54,6 +62,23 @@ def strict_schema(model: type[BaseModel]) -> dict:
         return node
 
     return visit(model.model_json_schema())
+
+
+def estimate_tokens(text: str) -> int:
+    """Rough and a little high. Tables of numbers need far more tokens than prose."""
+    pieces = re.findall(r"[^\W\d_]+|\d+|[^\w\s]|_", text)
+    size = {True: 6, False: 3}  # characters per token, for words and for digits
+    count = sum(
+        math.ceil(len(piece) / size[piece[0].isalpha()]) if piece[0].isalnum() else 1
+        for piece in pieces
+    )
+    return math.ceil(count * 1.1)
+
+
+def room_for_prompt(system: str, output: type[BaseModel], max_tokens: int) -> int:
+    """Tokens left in one request after the rules, the output form and the answer."""
+    form = math.ceil(len(json.dumps(strict_schema(output))) / 3.3)  # measured: 3.6 per token
+    return get_settings().llm_request_tokens - estimate_tokens(system) - form - max_tokens
 
 
 def _wait_text(seconds: float) -> str:
@@ -126,12 +151,18 @@ def complete(
             if response.status_code >= 500 and not last:
                 time.sleep(attempt)
                 continue
+            if response.status_code == 413:
+                log.error("LLM request too large: %s", response.text[:500])
+                raise LlmError(
+                    f"The request is larger than {source.name} allows. "
+                    "Lower REPROVA_LLM_REQUEST_TOKENS in .env."
+                )
             if response.status_code in (401, 403):
                 raise LlmError(
                     f"{source.name} refused the key. Check REPROVA_GROQ_API_KEY in .env."
                 )
             # Groq answers 400 when the model's own output did not fit the schema.
-            if response.status_code != 200 and not (response.status_code == 400 and not last):
+            if response.status_code not in (200, 400):
                 log.error("LLM call failed (%s): %s", response.status_code, response.text[:500])
                 raise LlmError(f"{source.name} could not answer. See the API log.")
             try:
@@ -140,4 +171,7 @@ def complete(
                     return output.model_validate_json(content)
             except (ValidationError, KeyError, IndexError, ValueError):
                 log.warning("LLM output did not fit the schema (attempt %s)", attempt)
+            # Often the model used up its tokens on reasoning. Asking the same again would not help.
+            if source.name == "Groq" and "gpt-oss" in model:
+                body["reasoning_effort"] = "low"
     raise LlmError(f"{source.name} did not give a usable answer. Try again.")
