@@ -1,0 +1,58 @@
+import os
+from collections.abc import Iterator
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import make_url, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import REPO_ROOT, get_settings
+from app.db.models import Base
+from app.db.session import get_engine, get_sessionmaker
+
+
+@pytest.fixture(scope="session")
+def alembic_config() -> Config:
+    return Config(REPO_ROOT / "backend" / "alembic.ini")
+
+
+@pytest.fixture(scope="session")
+def database(tmp_path_factory, alembic_config) -> Iterator[None]:
+    """A migrated throwaway database: TEST_DATABASE_URL if set, otherwise embedded Postgres."""
+    server = None
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        # Tests truncate every table, so refuse anything not clearly meant for them.
+        if "test" not in (make_url(url).database or ""):
+            pytest.exit("TEST_DATABASE_URL must name a database containing 'test'", returncode=2)
+    else:
+        import pgserver
+
+        server = pgserver.get_server(tmp_path_factory.mktemp("pg"), cleanup_mode="stop")
+        url = server.get_uri()
+
+    os.environ["REPROVA_DATABASE_URL"] = url
+    get_settings.cache_clear()
+    command.upgrade(alembic_config, "head")
+    yield
+    get_engine().dispose()
+    if server is not None:
+        server.cleanup()
+
+
+@pytest.fixture
+def sessions(database) -> Iterator[sessionmaker[Session]]:
+    yield get_sessionmaker()
+    tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+    with get_engine().begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables} CASCADE"))
+
+
+@pytest.fixture
+def client(sessions) -> Iterator[TestClient]:
+    from app.main import app
+
+    with TestClient(app) as test_client:
+        yield test_client
