@@ -2,7 +2,45 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
-import { createWorkspace, listWorkspaces } from "./api";
+import { createWorkspace, isActive, listRecentRuns, listWorkspaces } from "./api";
+import { Card, RunBadge, when } from "./ui";
+
+function RecentRuns() {
+  const runs = useQuery({
+    queryKey: ["recent-runs"],
+    queryFn: listRecentRuns,
+    refetchInterval: ({ state }) => (state.data?.some(isActive) ? 3000 : false),
+  });
+  if (runs.isError)
+    return (
+      <p role="alert" className="mt-6 text-red-700">
+        Could not load recent runs. {runs.error.message}
+      </p>
+    );
+  if (!runs.data?.length) return null;
+  return (
+    <Card title="Recent runs">
+      <ul className="divide-y divide-slate-200">
+        {runs.data.map((run) => (
+          <li key={run.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <div className="min-w-0 flex-1 basis-60">
+              <Link
+                to={`/runs/${run.id}${isActive(run) ? "" : "/report"}`}
+                className="break-words font-medium text-indigo-700 hover:underline"
+              >
+                {run.name}
+              </Link>
+              <p className="break-words text-sm text-slate-600">
+                {run.paper_title ?? "Untitled paper"} · {when(run.created_at)}
+              </p>
+            </div>
+            <RunBadge run={run} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 export function Dashboard() {
   const queryClient = useQueryClient();
@@ -76,6 +114,7 @@ export function Dashboard() {
           </ul>
         )}
       </div>
+      <RecentRuns />
     </main>
   );
 }

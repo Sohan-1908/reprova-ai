@@ -1,10 +1,12 @@
 """Score the answers the app gives, using the configured LLM.
 
     uv run --project backend python evals/rag/answers.py [--split dev|test] [--only ID ...]
+    uv run --project backend python evals/rag/answers.py --rescore FILE [--save]
 
 Uses one LLM call per question (two if a quote had to be corrected). Groq's free limit is 8,000
 tokens a minute and 200,000 a day per model, so all 40 questions take about 25 minutes. Results are
-saved to storage/evals/answers.json after each question, for reading by hand.
+saved to storage/evals/answers.json after each question, for reading by hand. --rescore scores such
+a file again without the LLM, and --save puts the scores in evals/results.json.
 
 correct      the answer has every expected fact (answerable questions)
 cited        at least one quote comes from a labelled passage (answerable questions)
@@ -16,8 +18,13 @@ odd numbers  statements with a number that is not in the passages they cite
 import argparse
 import json
 import re
+import sys
 import time
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import results as published
 from common import PDFS, QUESTIONS, cache_model_outputs, paper_database
 
 
@@ -42,11 +49,67 @@ def numbers(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
 
 
+def is_correct(question: dict, statements: list[dict]) -> bool:
+    answer = " ".join(s["text"] for s in statements)
+    return all(has(answer, expected) for expected in question["must_include"])
+
+
+def report(results: list[dict]) -> list[list[str]]:
+    columns = []
+    for split in ("dev", "test"):
+        rows = [r for r in results if r["split"] == split]
+        asked = [r for r in rows if r["expected"]]
+        none = [r for r in rows if not r["expected"]]
+        statements = sum(len(r["statements"]) for r in rows)
+        scores = {
+            "Correct": f"{sum(r['correct'] for r in asked)}/{len(asked)}",
+            "Cites a labelled passage": f"{sum(r['cited'] for r in asked)}/{len(asked)}",
+            "Gives no answer when the paper has none": (
+                f"{sum(r['abstained'] for r in none)}/{len(none)}"
+            ),
+            "Statements removed because a quote was not found": (
+                f"{sum(r['unconfirmed'] for r in rows)}, {statements} kept"
+            ),
+        }
+        columns.append(scores)
+        flagged = sum(r["abstained"] or r["flagged"] for r in none)
+        odd = sum(len(r["odd_numbers"]) for r in rows)
+        print(f"{split}: {scores}")
+        print(f"  no answer or gap stated {flagged}/{len(none)}, odd numbers {odd}")
+    return [[name, *(column[name] for column in columns)] for name in columns[0]]
+
+
+def rescore(path: Path, save: bool) -> None:
+    results = json.loads(path.read_text(encoding="utf-8"))
+    questions = {q["id"]: q for q in QUESTIONS}
+    for r in results:
+        if r["expected"]:
+            r["correct"] = is_correct(questions[r["id"]], r["statements"])
+    rows = report(results)
+    print("not correct:", [r["id"] for r in results if r["expected"] and not r["correct"]])
+    if not save:
+        return
+    if {r["id"] for r in results} != set(questions):
+        raise SystemExit("not saved: the file does not have every question")
+    asked = [r for r in results if r["expected"]]
+    measured_on = re.search(r"\d{4}-\d\d-\d\d", path.name)
+    correct = sum(r["correct"] for r in asked)
+    published.save(
+        "answers", f"{correct} of {len(asked)}", rows, measured_on[0] if measured_on else ""
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=["dev", "test"])
     parser.add_argument("--only", nargs="*")
+    parser.add_argument("--rescore", type=Path)
+    parser.add_argument("--save", action="store_true")
     arguments = parser.parse_args()
+    if arguments.rescore:
+        return rescore(arguments.rescore, arguments.save)
+    if arguments.save:
+        parser.error("--save needs --rescore")
     questions = [
         q
         for q in QUESTIONS
@@ -69,7 +132,6 @@ def main() -> None:
             started = time.perf_counter()
             state = graph.ask(papers[q["paper"]], titles[q["paper"]], q["question"], max_wait=120)
             texts = {p.chunk_id: p.text for p in state["passages"]}
-            answer = " ".join(s.text for s in state["statements"])
             odd = [
                 s.text
                 for s in state["statements"]
@@ -96,7 +158,7 @@ def main() -> None:
                 cited = {c.chunk_id for s in state["statements"] for c in s.citations}
                 result["found"] = bool(labelled)
                 result["cited"] = bool(labelled & cited)
-                result["correct"] = all(has(answer, e) for e in q["must_include"])
+                result["correct"] = is_correct(q, result["statements"])
             else:
                 result["abstained"] = not state["statements"]
                 result["flagged"] = bool(state["reply"].missing)
@@ -105,20 +167,7 @@ def main() -> None:
             keys = ("found", "cited", "correct", "abstained", "flagged", "answers", "seconds")
             print(q["id"], {k: result[k] for k in keys if k in result}, flush=True)
 
-    for split in ("dev", "test"):
-        rows = [r for r in results if r["split"] == split]
-        asked = [r for r in rows if r["expected"]]
-        none = [r for r in rows if not r["expected"]]
-        print(
-            f"{split}: correct {sum(r['correct'] for r in asked)}/{len(asked)}"
-            f"  cited {sum(r['cited'] for r in asked)}/{len(asked)}"
-            f"  no answer given {sum(r['abstained'] for r in none)}/{len(none)}"
-            f"  no answer or gap stated {sum(r['abstained'] or r['flagged'] for r in none)}"
-            f"/{len(none)}"
-            f"  unconfirmed {sum(r['unconfirmed'] for r in rows)}"
-            f"  odd numbers {sum(len(r['odd_numbers']) for r in rows)}"
-            f"  statements {sum(len(r['statements']) for r in rows)}"
-        )
+    report(results)
 
 
 if __name__ == "__main__":

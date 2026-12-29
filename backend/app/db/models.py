@@ -85,6 +85,15 @@ class ProjectStatus(StrEnum):
     FAILED = "failed"
 
 
+class Verdict(StrEnum):
+    """Set by the rules in app/experiments/report.py, never by an LLM."""
+
+    REPRODUCED = "reproduced"  # within the tolerance, under the conditions the report lists
+    PARTIALLY_REPRODUCED = "partially_reproduced"  # within it, but part of the plan is unaccounted
+    NOT_REPRODUCED = "not_reproduced"
+    INCONCLUSIVE = "inconclusive"  # nothing was measured, or it cannot be trusted
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -350,6 +359,9 @@ class GeneratedProject(Base):
     # {passed, problem, log, estimated_seconds} of the latest files; null until they are checked
     check_result: Mapped[dict[str, Any] | None]
     repairs_left: Mapped[int]
+    edited_files: Mapped[list[str]] = mapped_column(
+        default=list, server_default="[]"
+    )  # by the user
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -396,6 +408,7 @@ class ExperimentRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
     exit_code: Mapped[int | None]
     code_hash: Mapped[str] = mapped_column(String(64))
+    edited_files: Mapped[list[str]] = mapped_column(default=list, server_default="[]")
     config: Mapped[dict[str, Any]]
     limits: Mapped[dict[str, Any]]
     data: Mapped[dict[str, Any] | None]  # {id, name, content_hash, files} of the dataset
@@ -403,6 +416,20 @@ class ExperimentRun(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+
+
+class RunReport(Base):
+    """The verdict on a finished run and what it is based on. Written once, when the run ends."""
+
+    __tablename__ = "run_reports"
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("experiment_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    verdict: Mapped[Verdict] = mapped_column(str_enum(Verdict, "verdict"))
+    content: Mapped[dict[str, Any]]  # app.schemas.report.Report as JSON
+    explanation: Mapped[dict[str, Any] | None]  # possible reasons from an LLM, if asked for
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 
 
 class RunMetric(Base):

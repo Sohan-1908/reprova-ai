@@ -13,8 +13,11 @@ listen on localhost only. Do not expose them to a network.
 | A web request reaches Docker | Only the worker uses Docker; its socket is never mounted into a container | In place |
 | Code or data changes after the approval | One hash covers both; the snapshot and the data files are re-hashed just before the run | Tested |
 | Code runs that the user did not approve | Approval names the hash on the screen; edited code and code for a changed plan are refused. Before that, code only runs in the sandbox on a small part of the data | Tested |
-| Generated code returns the paper's number instead of measuring it | The number is not given to the LLM or the code; the page warns if it appears in the code | Tested |
+| Generated code returns the paper's number instead of measuring it | The number is not given to the LLM or the code; the page warns if it appears in the code, and the verdict is then "inconclusive" | Tested |
 | Generated code changes how it is run or judged | The LLM can only write three files; names and unit of the metric come from the plan | Tested |
+| The tolerance is raised after seeing a result | The strictest tolerance that was in force when an earlier run showed a result counts | Tested |
+| An LLM talks up a result | It cannot set the verdict; reasons that name no recorded fact are removed; the rest is labelled as guesses | Tested |
+| Text in a report breaks out of the downloaded file | Markdown and HTML signs are escaped; the browser only saves the file | Tested |
 | A downloaded dataset was replaced | Fixed commit, size and SHA-256; other content is discarded | Tested |
 | Uploaded data with hostile names or size | Text files only, safe names, count and size limits | Tested |
 | Output of generated code attacks the browser | Logs shown as plain text; files only served as downloads | Tested |
@@ -24,7 +27,7 @@ listen on localhost only. Do not expose them to a network.
 | Malicious or huge PDF | Type, size and page limits; server-chosen file names; parsing in a separate process with a timeout | Tested |
 | arXiv link used to reach other hosts | Accept arXiv IDs and build the URL ourselves; redirects only to arXiv over HTTPS | Tested |
 | A website reaches the local API by pointing its name at this machine | Only `localhost` and `127.0.0.1` host names are accepted | Tested |
-| Paper text sent to an LLM provider | Shown next to the question box; only the question, title and 6 passages are sent, plus earlier turns for a follow-up. Planning sends the goal, title and more passages, which can be all of a short paper; another server can be set in `.env`. Writing code sends the plan and two rows of each data file, and the end of the log when a check fails | In place |
+| Paper text sent to an LLM provider | Shown next to the question box; only the question, title and 6 passages are sent, plus earlier turns for a follow-up. Planning sends the goal, title and more passages, which can be all of a short paper; another server can be set in `.env`. Writing code sends the plan and two rows of each data file, and the end of the log when a check fails. Asking for possible reasons sends the settings and limitations in the report | In place |
 | LLM key leaks | Kept in `.env`, sent only to Groq, never logged or returned by the API | Tested |
 | Search models are replaced upstream | Downloaded at a pinned revision as ONNX files, which hold no Python code | In place |
 
@@ -36,6 +39,11 @@ listen on localhost only. Do not expose them to a network.
   user reviews them before approval, and the code only runs in the sandbox.
 - The generated code runs in the same process as `main.py`, so hostile code can report false numbers
   or skip its tests. Code review before approval is the control for that.
+- The search for the paper's number finds it only when written plainly in the code. A rounded number
+  such as 90 is not searched for, because it often has another meaning.
+- "The code never reads this setting" is a search for the name of the setting. Code can read a setting
+  and ignore it, or follow it without reading it.
+- A user can delete an unwelcome run, and its tolerance and result are then forgotten.
 - Two containers can run at once, a check and a run, each with its own limits.
 - The PDF parser is separated from the worker process but not sandboxed: a flaw in the PDF library
   could run code as the current user. Keep PyMuPDF up to date.

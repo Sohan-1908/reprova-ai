@@ -1,13 +1,59 @@
 # Reprova AI
 
-Turns machine-learning papers into traceable, reviewable reproduction experiments: cited answers,
-plans that separate reported facts from assumptions, approved sandboxed runs, and a comparison
-with the paper's reported result.
+Reprova takes a machine-learning paper and one of its reported results, and helps you try to reproduce
+it. It finds the settings in the paper, shows what the paper leaves open, has an AI write the code, runs
+it in a sandbox after your approval, and compares the result with the paper.
 
-**Status:** early development. You can add papers, read them with located passages, ask questions
-answered with checked quotes, plan how to reproduce a reported result, let an AI write the code for the
-approved plan, and run it in a sandbox after a second approval; see
-[implementation status](docs/IMPLEMENTATION_STATUS.md) for what works today.
+![A reproducibility report: 92.408 percent measured against 92.5 percent in the paper](docs/images/report.png)
+
+**What makes it more than a chat about a PDF**
+
+- **Quotes are checked by code.** Every statement and every setting "from the paper" carries a quote that
+  was found in the PDF. Anything else is marked as an assumption or as not found.
+- **You approve twice:** the plan, and then the exact code and data of each run. Any change needs a new
+  approval.
+- **Generated code runs in a locked container:** no network, no host files, fixed limits.
+- **Fixed rules set the verdict, not an AI.** The tolerance is chosen before the result, and raising it
+  later has no effect.
+
+## Results so far
+
+| What was measured | Result |
+|---|---|
+| fastText on AG News, code written by an AI | 92.41% accuracy; the paper reports 92.5% |
+| Search: a labelled passage is among the 6 the AI reads | 28 of 30 questions |
+| Answers have every expected fact | 27 of 30 (tuning papers 15/15, held-out papers 12/15) |
+| Says so when the paper has no answer | 10 of 10 questions |
+| Extracted passages open at the right place | 820 of 820, on 11 papers |
+
+The report calls the fastText run *partially reproduced*, because the code never reads two settings of
+the plan. The test sets are small and were written by an AI without human review, and only this one
+experiment has been reproduced. The scores for planning are incomplete. The Evaluation page of the app
+and [evals/results.json](evals/results.json) give the method and limits of each number.
+
+## How it works
+
+```text
+PDF -> sections and passages -> questions with checked quotes
+                             -> plan -> [you approve] -> code and tests, checked in the sandbox
+                                     -> [you approve] -> run -> verdict and report
+```
+
+FastAPI, a separate worker, Postgres with pgvector, LangGraph and a React frontend. Search combines
+embeddings and BM25 with a reranker, all on the CPU. The language model is `gpt-oss-120b` on Groq; any
+server with an OpenAI-style API can replace it. [Architecture](docs/architecture.md) explains the design,
+and the [threat model](docs/threat-model.md) covers what could go wrong.
+
+## Limitations
+
+- For small experiments only: supervised training on a CPU with NumPy, SciPy or scikit-learn.
+- One seed per run, so the variation between seeds is unknown.
+- The AI can take a value from another experiment in the same paper. Review each value before approving.
+- Tests written by the same AI can share the mistakes of its code.
+- For one user on their own computer. There is no login.
+- CI is written but has not run yet, because the project has no GitHub repository.
+
+[Implementation status](docs/IMPLEMENTATION_STATUS.md) has the full list.
 
 ## Run it
 
@@ -37,6 +83,8 @@ uv run --project backend python scripts/run_sample.py
 
 The first run or code check also builds the sandbox image, which needs internet access.
 
+[A demo in five minutes](docs/demo.md) shows the whole path.
+
 ## Test it
 
 ```
@@ -62,7 +110,12 @@ uv run --project backend python evals/planning/extraction.py   # about 8 minutes
 ```
 
 The questions, with the quotes that answer them, are in `evals/rag/questions.json`, and the expected
-settings of five experiments in `evals/planning/labels.json`. Scores are in the [implementation status](docs/IMPLEMENTATION_STATUS.md).
+settings of five experiments in `evals/planning/labels.json`. Add `--save` to the first command to
+publish its scores in `evals/results.json`. To score the saved answers again without an LLM:
+
+```
+uv run --project backend python evals/rag/answers.py --rescore evals/rag/answers-2026-12-29.json
+```
 
 ## Documentation
 

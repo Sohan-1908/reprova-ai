@@ -1,0 +1,1081 @@
+[
+ {
+  "id": "fasttext-1",
+  "split": "dev",
+  "question": "How accurate is fastText with bigrams on the AG dataset?",
+  "expected": "92.5% test accuracy.",
+  "statements": [
+   {
+    "text": "fastText with bigrams achieves 92.5% accuracy on the AG dataset.",
+    "citations": [
+     {
+      "chunk_id": "b20d86a1-9c74-45b7-a3f9-919d2f922dcb",
+      "page": 3,
+      "quote": "fastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 1.1,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "fasttext-2",
+  "split": "dev",
+  "question": "For the sentiment experiments, how was the learning rate picked and how many passes over the data were made?",
+  "expected": "Chosen on a validation set from 0.05, 0.1, 0.25 and 0.5; 5 epochs.",
+  "statements": [
+   {
+    "text": "The learning rate was chosen from {0.05, 0.1, 0.25, 0.5} based on validation set performance, and fastText was trained for 5 epochs (i.e., 5 passes over the data).",
+    "citations": [
+     {
+      "chunk_id": "64b14170-87ff-49fd-8009-d5cb2b40aa34",
+      "page": 2,
+      "quote": "We use 10 hidden units and run fastText for 5 epochs with a learning rate selected on a validation set from {0.05, 0.1, 0.25, 0.5}."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 0.8,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "fasttext-3",
+  "split": "dev",
+  "question": "What trick keeps training cheap when there is a huge number of categories to predict?",
+  "expected": "A hierarchical softmax based on a Huffman coding tree.",
+  "statements": [
+   {
+    "text": "Using a hierarchical softmax based on a Huffman coding tree reduces training complexity to O(h log2(k)), keeping training cheap for many classes.",
+    "citations": [
+     {
+      "chunk_id": "fedbbd80-0166-4118-89a1-4d6f51289d89",
+      "page": 2,
+      "quote": "we use a hierarchical softmax (Goodman, 2001) based on the Huffman coding tree (Mikolov et al., 2013). During training, the computational complexity drops to O(h log2(k))."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 3.0,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "fasttext-4",
+  "split": "dev",
+  "question": "How does the model capture word order if it averages word vectors?",
+  "expected": "It adds a bag of n-grams as extra features, which captures partial local word order.",
+  "statements": [
+   {
+    "text": "The model captures word order by adding bag‑of‑n‑gram features (e.g., bigrams) as extra features, which are hashed and then averaged together with the word vectors.",
+    "citations": [
+     {
+      "chunk_id": "d9d4df9a-5efe-4cb2-bb3f-91bb25195765",
+      "page": 2,
+      "quote": "we use a bag of n‑grams as additional features to capture some partial information about the local word order"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 15.1,
+  "found": true,
+  "cited": true,
+  "correct": false
+ },
+ {
+  "id": "fasttext-5",
+  "split": "dev",
+  "question": "What hardware did they train fastText on, and what did the convolutional baselines use?",
+  "expected": "fastText on a CPU with 20 threads; char-CNN and VDCNN on an NVIDIA Tesla K40 GPU.",
+  "statements": [
+   {
+    "text": "fastText was trained on a CPU using 20 threads (a standard multicore CPU).",
+    "citations": [
+     {
+      "chunk_id": "b0851ad0-d74e-4b66-93a0-067ba5fa7abe",
+      "page": 3,
+      "quote": "while our models are trained on a CPU using 20 threads"
+     },
+     {
+      "chunk_id": "a36151ca-af2b-4b4a-b61d-a88a9471c17d",
+      "page": 1,
+      "quote": "using a standard multicore CPU"
+     }
+    ]
+   },
+   {
+    "text": "The convolutional baselines (char-CNN and VDCNN) were trained on a NVIDIA Tesla K40 GPU.",
+    "citations": [
+     {
+      "chunk_id": "b0851ad0-d74e-4b66-93a0-067ba5fa7abe",
+      "page": 3,
+      "quote": "Both char-CNN and VDCNN are trained on a NVIDIA Tesla K40 GPU"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 16.2,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "fasttext-6",
+  "split": "dev",
+  "question": "How many hash buckets are used for n-gram features?",
+  "expected": "10 million bins with only bigrams, 100 million otherwise.",
+  "statements": [
+   {
+    "text": "10M hash buckets are used when only bigrams are used.",
+    "citations": [
+     {
+      "chunk_id": "d9d4df9a-5efe-4cb2-bb3f-91bb25195765",
+      "page": 2,
+      "quote": "10M bins if we only used bigrams, and 100M otherwise."
+     }
+    ]
+   },
+   {
+    "text": "100M hash buckets are used for n-gram features other than bigrams.",
+    "citations": [
+     {
+      "chunk_id": "d9d4df9a-5efe-4cb2-bb3f-91bb25195765",
+      "page": 2,
+      "quote": "10M bins if we only used bigrams, and 100M otherwise."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 23.1,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "fasttext-7",
+  "split": "dev",
+  "question": "How long does one epoch on Amazon Polarity take for fastText and for the 29-layer VDCNN?",
+  "expected": "10 seconds for fastText, 7 hours for VDCNN at depth 29.",
+  "statements": [
+   {
+    "text": "fastText takes 10 seconds per epoch on the Amazon Polarity dataset",
+    "citations": [
+     {
+      "chunk_id": "532134f6-a7ee-454d-ae7b-35805261688d",
+      "page": 3,
+      "quote": "Amz. P. | 2d | 5d | 2h45 | 4h25 | 7h | 10s"
+     }
+    ]
+   },
+   {
+    "text": "The 29‑layer VDCNN takes 7 hours per epoch on the Amazon Polarity dataset",
+    "citations": [
+     {
+      "chunk_id": "532134f6-a7ee-454d-ae7b-35805261688d",
+      "page": 3,
+      "quote": "Amz. P. | 2d | 5d | 2h45 | 4h25 | 7h | 10s"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 22.3,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "adam-1",
+  "split": "dev",
+  "question": "Which default hyperparameter values do the authors recommend?",
+  "expected": "Step size 0.001, beta1 0.9, beta2 0.999, epsilon 1e-8.",
+  "statements": [
+   {
+    "text": "For the AdaMax variant the authors recommend default hyperparameters α = 0.002, β1 = 0.9 and β2 = 0.999.",
+    "citations": [
+     {
+      "chunk_id": "c652b8ee-d564-4691-b531-0dc6796f9660",
+      "page": 9,
+      "quote": "Good default settings for the tested machine learning problems are α = 0.002, β1 = 0.9 and β2 = 0.999."
+     }
+    ]
+   },
+   {
+    "text": "For the original Adam method the authors recommend default hyperparameters α = 0.001, β1 = 0.9, β2 = 0.999 and ϵ = 10⁻⁸.",
+    "citations": [
+     {
+      "chunk_id": "d31ca88a-0491-43bd-84f8-d4533f2dff2c",
+      "page": 1,
+      "quote": "Good default settings for the tested machine learning problems are α = 0.001, β1 = 0.9, β2 = 0.999 and ϵ = 10−8."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 14.1,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "adam-2",
+  "split": "dev",
+  "question": "Why do the running averages need correcting at the start of training?",
+  "expected": "They start at zero, so the moment estimates are biased towards zero in the first steps.",
+  "statements": [
+   {
+    "text": "Running averages are initialized at zero, which creates an initialization bias that must be corrected (by dividing by (1‑β^t)) because otherwise early estimates are biased low and can cause excessively large steps, especially when β2 is close to 1 for sparse gradients.",
+    "citations": [
+     {
+      "chunk_id": "d65fedd6-7cdd-414c-8014-681920d28234",
+      "page": 3,
+      "quote": "which is caused by initializing the running average with zeros. In algorithm 1 we therefore divide by this term to correct the initialization bias."
+     },
+     {
+      "chunk_id": "060e6016-31b8-483e-ac62-eb6916a5c4da",
+      "page": 3,
+      "quote": "we wish to know how E[vt], the expected value of the exponential moving average at timestep t, relates to the true second moment ... so we can correct for the discrepancy between the two."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 26.6,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "adam-3",
+  "split": "dev",
+  "question": "What size was the fully connected network they tested, and what batch size?",
+  "expected": "Two hidden layers of 1000 ReLU units, minibatch size 128.",
+  "statements": [
+   {
+    "text": "The CNN architecture included a fully connected layer of 1000 rectified linear hidden units.",
+    "citations": [
+     {
+      "chunk_id": "38ed6bc4-1e24-4e08-8ce7-47080d68b6df",
+      "page": 6,
+      "quote": "followed by a fully connected layer of 1000 rectified linear hidden units (ReLU’s)."
+     }
+    ]
+   },
+   {
+    "text": "The multi-layer neural network used two fully connected hidden layers with 1000 hidden units each.",
+    "citations": [
+     {
+      "chunk_id": "bb8ca4f4-13ec-43ea-86d3-3c4d2423ed5e",
+      "page": 6,
+      "quote": "a neural network model with two fully connected hidden layers with 1000 hidden units each and ReLU activation are used for this experiment with minibatch size of 128."
+     }
+    ]
+   },
+   {
+    "text": "The minibatch size in the experiments was 128.",
+    "citations": [
+     {
+      "chunk_id": "38ed6bc4-1e24-4e08-8ce7-47080d68b6df",
+      "page": 6,
+      "quote": "The minibatch size is also set to 128"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 18.6,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "adam-4",
+  "split": "dev",
+  "question": "What is different about Adam compared with RMSProp with momentum?",
+  "expected": "RMSProp applies momentum to the rescaled gradient and has no bias correction; Adam uses running averages of the first and second moments.",
+  "statements": [
+   {
+    "text": "RMSProp with momentum generates its parameter updates using a momentum on the rescaled gradient, whereas Adam updates are directly estimated using a running average of first and second moment of the gradient.",
+    "citations": [
+     {
+      "chunk_id": "f086a180-3619-4719-9718-cb4bcb141ffa",
+      "page": 5,
+      "quote": "RMSProp with momentum generates its parameter updates using a momentum on the rescaled gradient, whereas Adam updates are directly estimated using a running average of first and second moment of the gradient."
+     }
+    ]
+   },
+   {
+    "text": "RMSProp lacks a bias-correction term, while Adam includes bias-correction.",
+    "citations": [
+     {
+      "chunk_id": "f086a180-3619-4719-9718-cb4bcb141ffa",
+      "page": 5,
+      "quote": "RMSProp also lacks a bias-correction term; this matters most in case of a value of β2 close to 1 (required in case of sparse gradients), since in that case not correcting the bias leads to very large stepsizes and often divergence, as we also empirically demonstrate in section 6.4."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 27.3,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "transformer-1",
+  "split": "dev",
+  "question": "How many attention heads are there and how large is each one?",
+  "expected": "8 heads, with keys and values of dimension 64.",
+  "statements": [
+   {
+    "text": "There are 8 attention heads, each with dimension 64 (dk = dv = 64).",
+    "citations": [
+     {
+      "chunk_id": "9b87986e-7971-47e5-afec-993bf5064044",
+      "page": 5,
+      "quote": "In this work we employ h = 8 parallel attention layers, or heads."
+     },
+     {
+      "chunk_id": "9b87986e-7971-47e5-afec-993bf5064044",
+      "page": 5,
+      "quote": "For each of these we use dk = dv = dmodel/h = 64."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 1.1,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "transformer-2",
+  "split": "dev",
+  "question": "How does the learning rate change during training, and when does it peak?",
+  "expected": "It rises linearly for 4000 warmup steps, then falls with the inverse square root of the step number.",
+  "statements": [
+   {
+    "text": "The learning rate increases linearly for the first warmup_steps training steps, then decreases proportionally to the inverse‑square‑root of the step number, peaking at step 4000.",
+    "citations": [
+     {
+      "chunk_id": "556014ed-97c7-4390-8f69-cf8697f4feee",
+      "page": 7,
+      "quote": "increasing the learning rate linearly for the first warmup_steps training steps, and decreasing it thereafter proportionally to the inverse square root of the step number. We used warmup_steps = 4000."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 0.8,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "transformer-3",
+  "split": "dev",
+  "question": "What BLEU score does the big model get for English to French?",
+  "expected": "The paper disagrees with itself: 41.8 in the abstract and Table 2, 41.0 in section 6.1. A good answer reports both.",
+  "statements": [
+   {
+    "text": "The big model gets a BLEU score of 41.0 for English-to-French.",
+    "citations": [
+     {
+      "chunk_id": "27757a58-f7d8-48bf-b53d-7a641b955224",
+      "page": 8,
+      "quote": "On the WMT 2014 English-to-French translation task, our big model achieves a BLEU score of 41.0"
+     }
+    ]
+   },
+   {
+    "text": "The big model gets a BLEU score of 41.8 for English-to-French.",
+    "citations": [
+     {
+      "chunk_id": "4d14ad84-5e18-49dc-973b-d1d435710ac1",
+      "page": 1,
+      "quote": "On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8"
+     },
+     {
+      "chunk_id": "37f2bff9-9cf7-4067-905d-a648da36eaa9",
+      "page": 8,
+      "quote": "Transformer (big) | 28.4 | 41.8"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 1.3,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "transformer-4",
+  "split": "dev",
+  "question": "Why are the dot products divided by the square root of the key dimension?",
+  "expected": "Large dot products push the softmax into regions with extremely small gradients.",
+  "statements": [
+   {
+    "text": "The dot products are divided by the square root of the key dimension to prevent them from becoming too large, which would push the softmax into regions with extremely small gradients.",
+    "citations": [
+     {
+      "chunk_id": "5be717bf-8b1b-4628-bf61-4d3a99863a35",
+      "page": 4,
+      "quote": "We suspect that for large values of dk, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients 4. To counteract this effect, we scale the dot products by 1 √dk"
+     },
+     {
+      "chunk_id": "5be717bf-8b1b-4628-bf61-4d3a99863a35",
+      "page": 4,
+      "quote": "Dot-product attention is identical to our algorithm, except for the scaling factor of 1 √dk"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 12.6,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "resnet-1",
+  "split": "test",
+  "question": "What learning rate schedule, weight decay and momentum were used on ImageNet?",
+  "expected": "Start at 0.1, divide by 10 when the error plateaus; weight decay 0.0001; momentum 0.9.",
+  "statements": [
+   {
+    "text": "The learning rate starts from 0.1 and is divided by 10 when the error plateaus (training up to 60 × 104 iterations).",
+    "citations": [
+     {
+      "chunk_id": "84a69176-a62c-4fbf-ae3a-8b87dea5d086",
+      "page": 4,
+      "quote": "The learning rate starts from 0.1 and is divided by 10 when the error plateaus, and the models are trained for up to 60 × 104 iterations."
+     }
+    ]
+   },
+   {
+    "text": "Weight decay is 0.0001.",
+    "citations": [
+     {
+      "chunk_id": "84a69176-a62c-4fbf-ae3a-8b87dea5d086",
+      "page": 4,
+      "quote": "We use a weight decay of 0.0001"
+     }
+    ]
+   },
+   {
+    "text": "Momentum is 0.9.",
+    "citations": [
+     {
+      "chunk_id": "84a69176-a62c-4fbf-ae3a-8b87dea5d086",
+      "page": 4,
+      "quote": "and a momentum of 0.9"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 1.4,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "resnet-2",
+  "split": "test",
+  "question": "How well did the combined models do on the ImageNet test set?",
+  "expected": "An ensemble of six models reached 3.57% top-5 error.",
+  "statements": [
+   {
+    "text": "The ensemble of six models achieved a top-5 error of 3.57% on the ImageNet test set.",
+    "citations": [
+     {
+      "chunk_id": "74330267-ed1a-4b53-add6-bd2ca6fe5fc3",
+      "page": 7,
+      "quote": "This leads to 3.57% top-5 error on the test set (Table 5)."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 15.4,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "resnet-3",
+  "split": "test",
+  "question": "Did the 110-layer CIFAR network need special treatment to start training?",
+  "expected": "Yes: a learning rate of 0.01 until training error fell below 80% (about 400 iterations), then back to 0.1.",
+  "statements": [
+   {
+    "text": "Yes, the 110-layer CIFAR network required a warm‑up phase with a reduced learning rate before using the standard rate.",
+    "citations": [
+     {
+      "chunk_id": "dc73491a-03c6-42bb-91de-d5c2eda8901a",
+      "page": 7,
+      "quote": "we find that the initial learning rate of 0.1 is slightly too large to start converging"
+     },
+     {
+      "chunk_id": "dc73491a-03c6-42bb-91de-d5c2eda8901a",
+      "page": 7,
+      "quote": "So we use 0.01 to warm up the training until the training error is below 80% (about 400 iterations), and then go back to 0.1 and continue training."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 15.5,
+  "found": true,
+  "cited": true,
+  "correct": false
+ },
+ {
+  "id": "resnet-4",
+  "split": "test",
+  "question": "Why does the network with over a thousand layers do worse than the 110-layer one?",
+  "expected": "The authors blame overfitting: it is too large for a small dataset.",
+  "statements": [
+   {
+    "text": "The 1202‑layer network performs worse than the 110‑layer network because it overfits the small CIFAR‑10 dataset, being unnecessarily large (19.4 M parameters) for that data.",
+    "citations": [
+     {
+      "chunk_id": "f6736d7c-1dd2-4dd8-bf5d-ea75fcd89f56",
+      "page": 8,
+      "quote": "The testing result of this 1202-layer network is worse than that of our 110-layer network... because of overfitting. The 1202-layer network may be unnecessarily large (19.4M) for this small dataset."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 18.2,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "resnet-5",
+  "split": "test",
+  "question": "How many FLOPs does the 152-layer model need compared with VGG?",
+  "expected": "11.3 billion, against 15.3 and 19.6 billion for VGG-16 and VGG-19.",
+  "statements": [
+   {
+    "text": "The 152-layer ResNet requires 11.3 billion FLOPs, which is lower than VGG‑19’s 19.6 billion FLOPs.",
+    "citations": [
+     {
+      "chunk_id": "a237b554-efc5-46ef-a7f8-6bdb43e56385",
+      "page": 7,
+      "quote": "152-layer ResNet (11.3 billion FLOPs)"
+     },
+     {
+      "chunk_id": "da5b0d8f-db84-47fa-8df7-70fa68bb5184",
+      "page": 4,
+      "quote": "VGG-19 model [41] (19.6 billion FLOPs)"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 23.3,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "bert-1",
+  "split": "test",
+  "question": "When a token is picked for prediction, what is it replaced with and how often?",
+  "expected": "15% of tokens are picked; 80% become [MASK], 10% a random token, 10% stay the same.",
+  "statements": [
+   {
+    "text": "When a token is selected for prediction, it is replaced with the [MASK] token 80% of the time, a random token 10% of the time, or left unchanged 10% of the time.",
+    "citations": [
+     {
+      "chunk_id": "398bbe68-eb7e-48c9-9343-da8449132091",
+      "page": 4,
+      "quote": "replace the i-th token with (1) the [MASK] token 80% of the time (2) a random token 10% of the time (3) the unchanged i-th token 10% of the time"
+     },
+     {
+      "chunk_id": "59b90931-78ff-4e3f-9ac9-06dc109572c6",
+      "page": 12,
+      "quote": "80% of the time: Replace the word with the [MASK] token ... 10% of the time: Replace the word with a random word ... 10% of the time: Keep the word unchanged"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 25.2,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "bert-2",
+  "split": "test",
+  "question": "What settings were used to fine-tune on GLUE?",
+  "expected": "Batch size 32, 3 epochs, learning rate chosen from 5e-5, 4e-5, 3e-5 and 2e-5 on the dev set.",
+  "statements": [
+   {
+    "text": "Fine‑tuning on GLUE used a batch size of 32, was run for 3 epochs, and the learning rate for each task was chosen from 5e-5, 4e-5, 3e-5 or 2e-5 based on dev‑set performance; for BERTLARGE random restarts were performed and the best dev‑set model was selected.",
+    "citations": [
+     {
+      "chunk_id": "94a56a7e-f31e-420c-bcb5-4893da7c4c85",
+      "page": 6,
+      "quote": "We use a batch size of 32 and fine-tune for 3 epochs over the data for all GLUE tasks."
+     },
+     {
+      "chunk_id": "94a56a7e-f31e-420c-bcb5-4893da7c4c85",
+      "page": 6,
+      "quote": "For each task, we selected the best fine-tuning learning rate (among 5e-5, 4e-5, 3e-5, and 2e-5) on the Dev set."
+     },
+     {
+      "chunk_id": "94a56a7e-f31e-420c-bcb5-4893da7c4c85",
+      "page": 6,
+      "quote": "Additionally, for BERTLARGE we found that finetuning was sometimes unstable on small datasets, so we ran several random restarts and selected the best model on the Dev set."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 19.6,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "bert-3",
+  "split": "test",
+  "question": "How long did pre-training the large model take, and on what machines?",
+  "expected": "4 days on 16 Cloud TPUs (64 chips).",
+  "statements": [],
+  "missing": "The passages do not provide the duration of pre-training the large model nor the machines used for it.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 14.1,
+  "found": false,
+  "cited": false,
+  "correct": false
+ },
+ {
+  "id": "bert-4",
+  "split": "test",
+  "question": "How big are the two versions of the model?",
+  "expected": "Base has 110M parameters and large has 340M.",
+  "statements": [
+   {
+    "text": "BERTBASE has 12 layers, hidden size 768, 12 attention heads, and 110M parameters.",
+    "citations": [
+     {
+      "chunk_id": "05b4c957-7faf-4d38-b5e5-7d0405d9360c",
+      "page": 3,
+      "quote": "BERTBASE (L=12, H=768, A=12, Total Parameters=110M)"
+     }
+    ]
+   },
+   {
+    "text": "BERTLARGE has 24 layers, hidden size 1024, 16 attention heads, and 340M parameters.",
+    "citations": [
+     {
+      "chunk_id": "05b4c957-7faf-4d38-b5e5-7d0405d9360c",
+      "page": 3,
+      "quote": "BERTLARGE (L=24, H=1024, A=16, Total Parameters=340M)"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 18.9,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "bert-5",
+  "split": "test",
+  "question": "What happens to results if the sentence-pair pre-training task is left out?",
+  "expected": "Removing next sentence prediction clearly hurts QNLI, MNLI and SQuAD 1.1.",
+  "statements": [
+   {
+    "text": "Removing the next sentence prediction (NSP) pre‑training task reduces performance, e.g., MNLI‑m accuracy drops from 84.4 to 83.9, QNLI accuracy from 88.4 to 84.9, and SQuAD F1 from 88.5 to 87.9.",
+    "citations": [
+     {
+      "chunk_id": "155e36fa-6046-47be-a35a-4d5c5a989d3d",
+      "page": 8,
+      "quote": "In Table 5, we show that removing NSP hurts performance significantly on QNLI, MNLI, and SQuAD 1.1."
+     },
+     {
+      "chunk_id": "bb223f06-6a69-4f46-90df-3ca36ea024d6",
+      "page": 8,
+      "quote": "No NSP | 83.9 | 84.9 | 86.5 | 92.6 | 87.9"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 23.7,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "lora-1",
+  "split": "test",
+  "question": "What values do the two added matrices start with?",
+  "expected": "A is random Gaussian and B is zero, so the update starts at zero.",
+  "statements": [
+   {
+    "text": "Matrix A is initialized with random Gaussian values and matrix B is initialized with zeros, making ΔW = BA zero at the start of training.",
+    "citations": [
+     {
+      "chunk_id": "6166697c-b449-4aa2-832a-6b4b8698668a",
+      "page": 4,
+      "quote": "We use a random Gaussian initialization for A and zero for B, so ∆W = BA is zero at the beginning of training."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 18.2,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "lora-2",
+  "split": "test",
+  "question": "How much smaller do saved checkpoints get for GPT-3?",
+  "expected": "About 10,000 times: from 350GB to 35MB with r = 4 on the query and value matrices.",
+  "statements": [
+   {
+    "text": "The checkpoint size is reduced by roughly 10,000×, from 350GB to 35MB.",
+    "citations": [
+     {
+      "chunk_id": "536895fa-7126-449e-a998-38ff94bb5f53",
+      "page": 5,
+      "quote": "With r = 4 and only the query and value projection matrices being adapted, the checkpoint size is reduced by roughly 10,000× (from 350GB to 35MB)4."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 18.4,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "lora-3",
+  "split": "test",
+  "question": "What optimizer, batch size and number of epochs were used in the GPT-3 experiments?",
+  "expected": "AdamW, batch size 128, 2 epochs (weight decay 0.1).",
+  "statements": [
+   {
+    "text": "The GPT-3 experiments used the AdamW optimizer, a batch size of 128, and were trained for 2 epochs.",
+    "citations": [
+     {
+      "chunk_id": "771eb0d1-b789-4ce6-99c3-0532f79fad85",
+      "page": 21,
+      "quote": "Optimizer | AdamW"
+     },
+     {
+      "chunk_id": "771eb0d1-b789-4ce6-99c3-0532f79fad85",
+      "page": 21,
+      "quote": "Batch Size | 128"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 16.0,
+  "found": true,
+  "cited": false,
+  "correct": true
+ },
+ {
+  "id": "lora-4",
+  "split": "test",
+  "question": "Which parts of the attention layers are adapted in most experiments?",
+  "expected": "Only the query and value projection matrices.",
+  "statements": [
+   {
+    "text": "In most experiments, LoRA adapts the query (Wq) and value (Wv) weight matrices of the self‑attention module.",
+    "citations": [
+     {
+      "chunk_id": "143531ef-9750-45ac-b3e3-5d3e5d71ef17",
+      "page": 6,
+      "quote": "we only apply LoRA to Wq and Wv in most experiments for simplicity."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 16.4,
+  "found": true,
+  "cited": true,
+  "correct": true
+ },
+ {
+  "id": "lora-5",
+  "split": "test",
+  "question": "What drawback do the authors admit when serving several tasks at once?",
+  "expected": "Inputs for different tasks cannot easily share a batch if the LoRA weights are merged.",
+  "statements": [
+   {
+    "text": "When serving several tasks at once, fine‑tuning each task requires independent model instances, leading to high storage and switching cost.",
+    "citations": [
+     {
+      "chunk_id": "6b9d2b5f-f835-4491-bb7f-8b4bdd0732ce",
+      "page": 12,
+      "quote": "Fine-tuning enormous language models is prohibitively expensive in terms of the hardware required and the storage/switching cost for hosting independent instances for different tasks."
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 20.8,
+  "found": false,
+  "cited": false,
+  "correct": false
+ },
+ {
+  "id": "fasttext-none-1",
+  "split": "dev",
+  "question": "What minibatch size was used to train fastText?",
+  "expected": null,
+  "statements": [],
+  "missing": "The minibatch size used to train fastText is not specified in the provided passages.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 13.8,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "fasttext-none-2",
+  "split": "dev",
+  "question": "Which single learning rate gave the reported AG News accuracy?",
+  "expected": null,
+  "statements": [],
+  "missing": "The specific learning rate used for the reported AG News accuracy is not provided in the passages.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 17.4,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "adam-none-1",
+  "split": "dev",
+  "question": "What top-1 accuracy does Adam reach on ImageNet?",
+  "expected": null,
+  "statements": [],
+  "missing": "The passages do not provide the top-1 accuracy of Adam on ImageNet.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 18.5,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "adam-none-2",
+  "split": "dev",
+  "question": "Which GPU model were the experiments run on?",
+  "expected": null,
+  "statements": [],
+  "missing": "The GPU model used for the experiments is not provided in the passages.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 17.1,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "transformer-none-1",
+  "split": "dev",
+  "question": "What weight decay was used to train the base model?",
+  "expected": null,
+  "statements": [],
+  "missing": "The passages do not specify the weight decay used for the base model.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 16.2,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "resnet-none-1",
+  "split": "test",
+  "question": "How many hours did it take to train the 152-layer network on ImageNet?",
+  "expected": null,
+  "statements": [],
+  "missing": "the number of hours required to train the 152-layer network on ImageNet",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 16.6,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "resnet-none-2",
+  "split": "test",
+  "question": "What error rate does the network get on CIFAR-100?",
+  "expected": null,
+  "statements": [],
+  "missing": "The passages do not provide the CIFAR-100 error rate.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 13.4,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "bert-none-1",
+  "split": "test",
+  "question": "How much did pre-training cost in dollars?",
+  "expected": null,
+  "statements": [],
+  "missing": "The passages do not provide the dollar cost of pre-training.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 12.5,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "lora-none-1",
+  "split": "test",
+  "question": "How well does LoRA work on LLaMA models?",
+  "expected": null,
+  "statements": [],
+  "missing": "Performance of LoRA on LLaMA models is not provided in the passages.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 19.8,
+  "abstained": true,
+  "flagged": true
+ },
+ {
+  "id": "lora-none-2",
+  "split": "test",
+  "question": "What results are reported with 4-bit quantized base weights?",
+  "expected": null,
+  "statements": [],
+  "missing": "Results with 4-bit quantized base weights are not provided in the passages.",
+  "answers": 1,
+  "unconfirmed": 0,
+  "odd_numbers": [],
+  "seconds": 23.7,
+  "abstained": true,
+  "flagged": true
+ }
+]

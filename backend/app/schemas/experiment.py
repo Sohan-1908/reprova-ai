@@ -131,7 +131,7 @@ def restates_result(name: str, value: str, metric: str, reported: float) -> bool
     )
 
 
-def _label(path: str) -> str:
+def label(path: str) -> str:
     """training.batch_size is shown as "batch size", dataset.split as "dataset split"."""
     if path.startswith("training."):
         path = path.removeprefix("training.").removeprefix("other.")
@@ -148,7 +148,7 @@ def approval_blockers(spec: ExperimentSpec) -> list[str]:
     if not spec.implementation_steps:
         blockers.append("Add at least one implementation step.")
     blockers += [
-        f"Decide the {_label(path)}: it was not found in the paper."
+        f"Decide the {label(path)}: it was not found in the paper."
         for path, field in sourced_fields(spec).items()
         if field.provenance is Provenance.UNKNOWN
     ]

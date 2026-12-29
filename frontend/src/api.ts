@@ -226,9 +226,13 @@ export interface ProjectSummary {
   created_at: string;
 }
 
+export type Verdict = "reproduced" | "partially_reproduced" | "not_reproduced" | "inconclusive";
+
 export interface RunSummary {
   id: string;
   status: RunStatus;
+  /** Set by fixed rules once the run has ended. */
+  verdict: Verdict | null;
   error: string | null;
   created_at: string;
   started_at: string | null;
@@ -271,6 +275,89 @@ export interface Run extends RunSummary {
   target: { metric: string; unit: string; reported_value: number } | null;
   metrics: { name: string; value: number; unit: string; split: string }[];
   artifacts: { name: string; size: number; sha256: string }[];
+}
+
+export interface RecentRun {
+  id: string;
+  name: string;
+  status: RunStatus;
+  verdict: Verdict | null;
+  paper_title: string | null;
+  created_at: string;
+}
+
+export interface ReportSetting {
+  path: string;
+  label: string;
+  value: FieldValue;
+  provenance: "reported" | "assumed" | "unknown";
+  rationale: string | null;
+  evidence: Evidence[];
+}
+
+export interface Report {
+  name: string;
+  paper_id: string;
+  paper_title: string | null;
+  paper_source: string | null;
+  verdict: Verdict;
+  reasons: string[];
+  metric: string;
+  unit: string;
+  reported_value: number;
+  evidence: Evidence[];
+  measured_value: number | null;
+  difference: number | null;
+  relative_difference: number | null;
+  tolerance: number;
+  planned_tolerance: number;
+  settings: ReportSetting[];
+  unread_settings: string[];
+  choices: string[];
+  limitations: string[];
+  started_at: string | null;
+  finished_at: string | null;
+  model: string | null;
+  edited_files: string[];
+  code_hash: string;
+  data: Run["data"];
+  limits: Limits;
+  environment: Record<string, unknown> | null;
+}
+
+export interface OtherRun {
+  id: string;
+  status: RunStatus;
+  verdict: Verdict | null;
+  measured_value: number | null;
+  created_at: string;
+}
+
+export interface RunReport {
+  run_id: string;
+  report: Report;
+  explanation: {
+    model: string;
+    reasons: { text: string; facts: string[]; check: string }[];
+    removed: number;
+  } | null;
+  other_runs: OtherRun[];
+}
+
+export interface Evaluation {
+  id: string;
+  title: string;
+  question: string;
+  headline: string;
+  label: string;
+  date: string;
+  complete: boolean;
+  by_script: boolean;
+  command: string | null;
+  method: string;
+  columns: string[];
+  rows: string[][];
+  notes: string[];
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -382,9 +469,16 @@ export const deleteRun = (id: string) => request<void>(`/runs/${id}`, { method: 
 export const runFileUrl = (id: string, name: string) =>
   `/api/runs/${id}/files/${encodeURIComponent(name)}`;
 
+export const listRecentRuns = () => request<RecentRun[]>("/runs");
+export const getReport = (id: string) => request<RunReport>(`/runs/${id}/report`);
+export const explainReport = (id: string) =>
+  request<RunReport>(`/runs/${id}/report/explanation`, { method: "POST" });
+export const reportFileUrl = (id: string) => `/api/runs/${id}/report.md`;
+export const getEvaluations = () => request<{ sections: Evaluation[] }>("/evaluations");
+
 export const isBuilding = (project: ProjectSummary) =>
   project.status === "writing" || project.status === "checking";
-export const isActive = (run: RunSummary) => run.status === "queued" || run.status === "running";
+export const isActive = (run: { status: RunStatus }) => run.status === "queued" || run.status === "running";
 
 export const isPlanning = (plan: PlanSummary) =>
   plan.status === "finding" || plan.status === "drafting";

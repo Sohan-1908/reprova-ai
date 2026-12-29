@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import chat, datasets, health, papers, plans, projects, workspaces
+from app.api import chat, datasets, evaluations, health, papers, plans, projects, workspaces
 
 app = FastAPI(title="Reprova AI")
 # There is no login, so refuse other host names: a hostile website could point one at this machine.
@@ -13,3 +13,4 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(plans.router, prefix="/api")
 app.include_router(datasets.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
+app.include_router(evaluations.router, prefix="/api")

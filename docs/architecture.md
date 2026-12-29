@@ -1,7 +1,5 @@
 # Architecture
 
-Sections marked *(planned)* are designs, not code.
-
 ```text
 React UI --/api--> FastAPI ----> PostgreSQL + pgvector <---- Worker ----> sandbox container
                                  data, vectors, jobs,        ingestion,
@@ -171,9 +169,37 @@ limits and the environment.
 
 A project takes 2 to 5 LLM calls and roughly 10,000 to 30,000 tokens.
 
-**Next *(planned)*:** compare with the paper and write the report.
+## Verdict and report
 
-## Reproduction status *(planned)*
+When a run ends, the worker compares it with the paper and stores a report
+(`app/experiments/report.py`). The verdict follows fixed rules, checked in this order:
 
-Set by rules from the recorded run: completion, matching protocol, and difference against the
-tolerance fixed at plan approval. An LLM may explain the status but cannot set it.
+| Verdict | When |
+|---|---|
+| Inconclusive | The run did not finish, did not record the metric of the plan, or its code contains the number the paper reports |
+| Not reproduced | The result is further from the paper than the tolerance, even if it is better |
+| Partially reproduced | Within the tolerance, but the code never reads some settings of the plan |
+| Reproduced under the stated conditions | Within the tolerance, and none of the above |
+
+- **The plan as approved counts.** The rules read the copy kept with the approval and the code that
+  ran, so later edits to either change nothing.
+- **The tolerance cannot be raised afterwards.** If a plan is approved after an earlier run of the same
+  paper had shown a result for the same number, the strictest tolerance from before counts, and the
+  report says so.
+- **Assumptions do not lower the verdict.** They are listed as its conditions, before the values that
+  come from the paper with their quotes.
+- **Other runs are listed.** The report names every other run for the same number, so that a lucky one
+  does not stand alone. A run the user deleted is gone from there too.
+
+**Possible reasons** come from an LLM, only when the user asks, in one call. It gets the two numbers
+and a numbered list of recorded facts: settings, assumptions, choices in the code and limitations.
+Code removes every reason that does not name a fact. The rest is shown as guesses, each with its facts
+and a way to check it. Nothing from this call can reach the verdict.
+
+The report can be downloaded as Markdown or printed to PDF from the browser.
+
+## Evaluation results
+
+`evals/results.json` holds the published scores with their method and limits. The search and answer
+scripts write their own scores into it (`--save`); the others are copied by hand and marked so. The API
+serves the file, and the Evaluation page shows it.

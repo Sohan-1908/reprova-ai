@@ -8,7 +8,9 @@
 | 3 RAG | Done; labels await human review | Scores recorded for dense, hybrid and reranked search |
 | 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
 | 5 Generate and run | Done | An approved plan runs end to end |
-| 6 Report and polish | Next | Full demo works without mocked steps |
+| 6 Report and polish | Built; full pass with a live AI still to do | Full demo works without mocked steps |
+
+After the MVP: comparing papers, finding related papers, login, MLflow, GPU workers, knowledge graph.
 
 ## Works today
 
@@ -28,15 +30,25 @@
   the data, and problems go back to the AI to fix
 - Read and edit the code, then approve a run of exactly that code and data. Follow its log, stop it,
   and see the measured value next to the paper's
+- Every ended run gets a report: a verdict set by fixed rules, the comparison with a chart, assumptions,
+  values from the paper with quotes, limitations, other runs and the full record. It can be downloaded
+  as Markdown or printed to PDF
+- Ask an AI for possible reasons for a difference. Each must build on recorded facts, and none can
+  change the verdict
+- See recent runs with their verdicts on the start page, and the project's own scores on the Evaluation
+  page
 - Durable job queue with retries and crash recovery
 - Sandboxed experiment runs with recorded metrics, files, log and environment
   (`scripts/run_sample.py` runs a handwritten example)
 
 ## Known gaps
 
-- The CI workflow has not been run: there is no GitHub remote yet
-- A finished run is not compared with the paper yet, and nothing says "reproduced"; that is
-  Milestone 6
+- The whole path has not been run in one go with a live AI. See "Demo experiment" below
+- The CI workflow has not been run: there is no GitHub remote yet. The backend tests do pass on Windows
+  against the same Postgres image
+- "The code never reads this setting" is a search for the setting's name. It can be wrong both ways
+- The report covers one run with one seed. Nothing repeats a run with other seeds
+- Deleting a run also removes it, and the tolerance it had, from the comparison with later runs
 - The sandbox image has NumPy, SciPy and scikit-learn only: no PyTorch and no GPU, so only small
   experiments are possible
 - Data must be UTF-8 text files (.csv, .tsv, .txt, .jsonl), up to 200 MB. The catalog has only AG News
@@ -65,6 +77,9 @@
   user, or with their code, plan or paper
 
 ## Question answering scores, 2026-12-29
+
+The search scores were measured again in Milestone 6 with the same result. The answers were scored again
+from the saved file `evals/rag/answers-2026-12-29.json`, not asked again.
 
 40 questions on six papers, in `evals/rag/questions.json`: 30 the papers answer and 10 they do not.
 Design choices were made on the *tuning* papers (fastText, Adam, Transformer). The *held-out* papers
@@ -152,8 +167,14 @@ planted 99.9%. This was one paper, one run and only the first step.
 
 fastText with bigrams on AG News, for which the paper reports 92.5% test accuracy.
 
-**The result: 92.41%**, in 1 to 2 minutes on 2 CPUs. Four runs gave exactly the same number. This is one
-experiment and one seed. Settings the paper leaves open were chosen by us: learning rate 0.25 (from the
+**The result: 92.41%**, in 1 to 2 minutes on 2 CPUs. Every full run gave exactly the same number. This is
+one experiment and one seed.
+
+**The verdict: partially reproduced.** The difference of 0.09 percentage points is within the tolerance of
+0.5, but the code never reads the batch size, and does not select the learning rate on a validation set as
+the paper did.
+
+Settings the paper leaves open were chosen by us: learning rate 0.25 (from the
 values the paper searched), batch size 1 and the preprocessing.
 
 | Step | Who did it |
@@ -162,9 +183,18 @@ values the paper searched), batch size 1 and the preprocessing.
 | `tests.py` | `gpt-oss-120b` |
 | Two fixes, after the check caught a typo in the tests and `int("10M")` | `gpt-oss-20b`, because the main model's daily limit was used up |
 
-These steps were run one by one with the app's own functions, not in one go through the pages. The
-pages were tested in a browser with a local server that replayed the AI's code, with handwritten tests and
-fix. That run downloaded AG News, killed the worker during the check and during a run, stopped a run,
+These steps were run one by one with the app's own functions, not in one go. For Milestone 6 the whole
+path was run through the API with a local server that replayed the AI's final code and tests: from the
+PDF to two full runs and one cancelled run, with their reports. The plan's steps and suggestions were written by hand. A second
+plan raised the tolerance to 3 after the result, and its report still used 0.5. The new pages were
+checked in a browser at desktop and phone size.
+
+Possible reasons were asked for once with the live `gpt-oss-120b`, on the facts of that run. It gave five,
+all tied to facts, such as the single seed and the learning rate selection. Whether any is right was
+not tested.
+
+In Milestone 5 the pages were tested in a browser with a local server that replayed the AI's code, with
+handwritten tests and fix. That run downloaded AG News, killed the worker during the check and during a run, stopped a run,
 edited code and changed the plan.
 
 An earlier prompt gave code that was far too slow, because it copied the whole table of 10 million rows for

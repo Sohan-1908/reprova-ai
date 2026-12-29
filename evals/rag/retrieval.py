@@ -1,6 +1,8 @@
 """Score how well search finds the passages that answer each question.
 
-    uv run --project backend python evals/rag/retrieval.py [--misses] [--variant NAME]
+    uv run --project backend python evals/rag/retrieval.py [--misses] [--variant NAME] [--save]
+
+--save puts the scores in evals/results.json.
 
 A passage counts as relevant if it is on the labelled page and contains the labelled quote.
 hit@k: share of questions with a relevant passage in the top k. MRR: mean of 1 / rank of the first
@@ -13,10 +15,21 @@ minilm      all-MiniLM-L6-v2 embeddings instead of bge-small
 """
 
 import argparse
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import results
 from common import QUESTIONS, cache_model_outputs, paper_database
 
 DEPTH = 20
+NAMES = {
+    "dense": "Embeddings",
+    "keyword": "Keywords (BM25)",
+    "hybrid": "Both",
+    "reranked": "Both, then reranker (used)",
+}
 
 
 def apply_variant(name: str) -> None:
@@ -71,7 +84,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--misses", action="store_true")
     parser.add_argument("--variant", choices=["no-heading", "overlap", "minilm"])
+    parser.add_argument("--save", action="store_true")
     arguments = parser.parse_args()
+    if arguments.save and arguments.variant:
+        parser.error("only the search that the app uses can be saved")
     cache_model_outputs()
     if arguments.variant:
         apply_variant(arguments.variant)
@@ -102,6 +118,7 @@ def main() -> None:
 
         print(f"{'':10} {'split':5} {'n':>3} {'hit@1':>6} {'hit@3':>6} {'hit@6':>6} {'MRR':>6} "
               f"{'recall@6':>9}")  # fmt: skip
+        rows, read = [], 0
         for mode in Mode:
             ranks, recalls = {}, {}
             for q in answerable:
@@ -122,12 +139,18 @@ def main() -> None:
                 recall = sum(recalls[i] for i in ids) / len(ids)
                 print(f"{mode:10} {split:5} {len(ids):3} {hit(1):6.2f} {hit(3):6.2f} {hit(6):6.2f} "
                       f"{mrr:6.2f} {recall:9.2f}")  # fmt: skip
+                papers_used = "Tuning" if split == "dev" else "Held-out"
+                scores = [f"{score:.2f}" for score in (hit(1), hit(3), hit(6), mrr)]
+                rows.append([NAMES[mode], papers_used, *scores])
+            read = sum(r is not None and r <= 6 for r in ranks.values())  # the last mode is used
             if arguments.misses:
                 print(
                     "   not in top 6:",
                     {i: r for i, r in ranks.items() if not r or r > 6},
                 )
         db.close()
+    if arguments.save:
+        results.save("search", f"{read} of {len(answerable)}", rows)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ import codecs
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,12 +17,14 @@ from app.db.models import (
     ExperimentPlan,
     ExperimentRun,
     GeneratedProject,
+    Paper,
     RunArtifact,
     RunMetric,
+    RunReport,
     RunStatus,
 )
 from app.db.session import get_db
-from app.experiments import codegen, projects, service
+from app.experiments import codegen, projects, report, service
 from app.planning.service import is_approved
 from app.schemas.experiment import ExperimentSpec, ResourceLimits
 from app.schemas.project import (
@@ -35,6 +37,7 @@ from app.schemas.project import (
     RunRead,
     RunSummary,
 )
+from app.schemas.report import RecentRun, ReportRead
 
 router = APIRouter(tags=["projects"])
 Db = Annotated[Session, Depends(get_db)]
@@ -70,7 +73,12 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
     spec = ExperimentSpec.model_validate(plan.spec)
     dataset = db.get_one(Dataset, project.dataset_id)
     settings = get_settings()
-    runs = select(ExperimentRun).where(ExperimentRun.project_id == project.id)
+    runs = (
+        select(ExperimentRun, RunReport.verdict)
+        .outerjoin(RunReport)
+        .where(ExperimentRun.project_id == project.id)
+        .order_by(ExperimentRun.created_at.desc())
+    )
     return ProjectRead.model_validate(
         {
             **_summary(db, project, plan).model_dump(),
@@ -90,7 +98,7 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
                 memory_mb=settings.sandbox_max_memory_mb,
                 timeout_seconds=settings.sandbox_max_timeout_seconds,
             ),
-            "runs": db.scalars(runs.order_by(ExperimentRun.created_at.desc())).all(),
+            "runs": [{**run.__dict__, "verdict": verdict} for run, verdict in db.execute(runs)],
         }
     )
 
@@ -141,16 +149,33 @@ def approve_run(project: FoundProject, body: RunApproval, db: Db) -> RunSummary:
     return RunSummary.model_validate(run)
 
 
+@router.get("/runs")
+def list_recent_runs(db: Db) -> list[RecentRun]:
+    query = (
+        select(ExperimentRun, RunReport.verdict, Paper.title)
+        .outerjoin(RunReport)
+        .join(GeneratedProject, ExperimentRun.project_id == GeneratedProject.id)
+        .join(ExperimentPlan)
+        .join(Paper)
+        .order_by(ExperimentRun.created_at.desc())
+        .limit(10)
+    )
+    return [
+        RecentRun.model_validate({**run.__dict__, "verdict": verdict, "paper_title": title})
+        for run, verdict, title in db.execute(query)
+    ]
+
+
 @router.get("/runs/{run_id}")
 def get_run(run: FoundRun, db: Db) -> RunRead:
-    target = None
+    target = verdict = None
     if run.project_id is not None:
-        spec = db.scalar(
-            select(ExperimentPlan.spec)
-            .join(GeneratedProject)
-            .where(GeneratedProject.id == run.project_id)
-        )
+        project = db.get_one(GeneratedProject, run.project_id)
+        spec = report.approved_plan(db, project).spec
         target = {name: spec["target"][name] for name in ("metric", "unit", "reported_value")}
+        if run.status not in report.ACTIVE:
+            verdict = report.ensure_report(db, run).verdict
+            db.refresh(run)
 
     def rows(table):
         return db.scalars(select(table).where(table.run_id == run.id).order_by(table.name)).all()
@@ -159,10 +184,57 @@ def get_run(run: FoundRun, db: Db) -> RunRead:
         {
             **run.__dict__,
             "target": target,
+            "verdict": verdict,
             "metrics": rows(RunMetric),
             "artifacts": rows(RunArtifact),
         }
     )
+
+
+def _report(db: Session, run: ExperimentRun) -> ReportRead:
+    if run.project_id is None:
+        raise HTTPException(404, "This run does not belong to a paper")
+    if run.status in report.ACTIVE:
+        raise HTTPException(409, "The run has not finished yet")
+    stored = report.ensure_report(db, run)
+    return ReportRead(
+        run_id=run.id,
+        report=stored.content,
+        explanation=stored.explanation,
+        other_runs=report.other_runs(db, run),
+    )
+
+
+@router.get("/runs/{run_id}/report")
+def get_report(run: FoundRun, db: Db) -> ReportRead:
+    return _report(db, run)
+
+
+@router.get("/runs/{run_id}/report.md", response_class=Response)
+def export_report(run: FoundRun, db: Db) -> Response:
+    found = _report(db, run)
+    return Response(
+        report.markdown(run.id, found.report, found.explanation, found.other_runs),
+        media_type="text/markdown; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="reprova-report-{run.id}.md"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.post("/runs/{run_id}/report/explanation")
+def explain_report(run: FoundRun, db: Db) -> ReportRead:
+    """Ask the LLM for possible reasons for the difference. The verdict stays as it is."""
+    if _report(db, run).report.measured_value is None:
+        raise HTTPException(409, "There is no result to explain")
+    if not llm.provider().ready:
+        raise HTTPException(503, "No Groq key is set. Add REPROVA_GROQ_API_KEY to .env and restart")
+    try:
+        report.explain(db, run)
+    except llm.LlmError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return _report(db, find_run(run.id, db))
 
 
 @router.get("/runs/{run_id}/log")

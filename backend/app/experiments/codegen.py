@@ -305,6 +305,12 @@ def unused_settings(spec: ExperimentSpec, files: dict[str, str]) -> list[str]:
     return [name for name in names if name not in code]
 
 
+def is_distinctive(spec: ExperimentSpec) -> bool:
+    """Whether finding the reported number in code means something. 92.5 does, 90 or 0.9 do not."""
+    digits = f"{spec.target.reported_value:g}".replace(".", "").replace("-", "").strip("0")
+    return len(digits) >= 3
+
+
 def mentions_result(spec: ExperimentSpec, files: dict[str, str]) -> list[str]:
     """Files written by the AI that contain the number they are supposed to measure."""
     value = spec.target.reported_value

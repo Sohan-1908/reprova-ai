@@ -4,11 +4,13 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { Dashboard } from "./Dashboard";
+import { EvaluationPage } from "./EvaluationPage";
 import "./index.css";
 import { Layout } from "./Layout";
 import { Library } from "./Library";
 import { PlanPage } from "./PlanPage";
 import { ProjectPage } from "./ProjectPage";
+import { ReportPage } from "./ReportPage";
 import { RunPage } from "./RunPage";
 
 // The PDF viewer is large, so it is only loaded when a paper is opened.
@@ -31,6 +33,8 @@ const router = createBrowserRouter([
       { path: "/plans/:planId", element: <PlanPage /> },
       { path: "/projects/:projectId", element: <ProjectPage /> },
       { path: "/runs/:runId", element: <RunPage /> },
+      { path: "/runs/:runId/report", element: <ReportPage /> },
+      { path: "/evaluation", element: <EvaluationPage /> },
       { path: "*", element: <p className="p-6">This page does not exist.</p> },
     ],
   },

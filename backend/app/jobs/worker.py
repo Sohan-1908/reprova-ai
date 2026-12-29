@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import uuid
 from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
@@ -13,6 +14,7 @@ from app.db.models import Job
 from app.db.session import get_sessionmaker
 from app.experiments.datasets import download_dataset, fail_lost_downloads
 from app.experiments.projects import build_project, fail_lost_projects
+from app.experiments.report import write_report
 from app.experiments.service import execute_run, fail_lost_runs
 from app.ingestion.service import fail_lost_papers, ingest_paper
 from app.jobs import queue
@@ -28,9 +30,14 @@ def ping(payload: dict[str, Any]) -> None:
     """No-op job used by the smoke test."""
 
 
+def run_experiment(payload: dict[str, Any]) -> None:
+    execute_run(payload)
+    write_report(uuid.UUID(payload["run_id"]))
+
+
 HANDLERS: dict[str, Handler] = {
     "ping": ping,
-    "experiment_run": execute_run,
+    "experiment_run": run_experiment,
     "ingest_paper": ingest_paper,
     "advance_plan": advance_plan,
     "download_dataset": download_dataset,

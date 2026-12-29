@@ -25,6 +25,8 @@ Date: 2026-12-29. Status: accepted.
 | The LLM writes three files; settings, runner and metric output come from code | Values cannot be miscopied, and the metric always has the plan's name and unit |
 | Data is fetched before the run and mounted, instead of giving the sandbox a network | The sandbox stays closed, and the data can be hashed |
 | Runs get their own thread in the worker | A run can take an hour, and other jobs should not wait for it |
+| The verdict comes from rules, and unread settings cap it at "partially reproduced" | A matching number does not show that the plan was followed |
+| Published scores live in one committed file | The method and the limits stand next to every number |
 | Conversations about one paper | Comparing papers comes after the MVP |
 
 **Demo experiment:** *Bag of Tricks for Efficient Text Classification* on AG News. Its settings and

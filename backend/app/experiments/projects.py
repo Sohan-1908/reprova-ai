@@ -111,6 +111,7 @@ def edit(db: Session, project: GeneratedProject, seen: str, changes: dict[str, s
     project.files = project.files | {
         name: text.replace("\r\n", "\n") for name, text in changes.items()
     }
+    project.edited_files = sorted({*project.edited_files, *changes})
     project.check_result = None
     project.repairs_left = 0
     _queue(db, project, ProjectStatus.CHECKING)
@@ -152,6 +153,7 @@ def start_run(
             limits,
             project_id=project.id,
             approved_hash=seen,
+            edited_files=project.edited_files,
             data={
                 "id": str(dataset.id),
                 "name": dataset.name,

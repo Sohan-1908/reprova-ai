@@ -16,6 +16,7 @@ test("creates a workspace and links to it", async () => {
   const saved: object[] = [];
   renderApp(routes, "/", async (input, init) => {
     if (input === "/api/health") return Response.json({ status: "ok", pgvector: "1" });
+    if (input === "/api/runs") return Response.json([]);
     if (init?.method === "POST") {
       const workspace = {
         id: "1",
@@ -35,6 +36,26 @@ test("creates a workspace and links to it", async () => {
   const link = await screen.findByRole("link", { name: "Papers" });
   expect(link.getAttribute("href")).toBe("/workspaces/1");
   expect(saved).toMatchObject([{ name: "Papers" }]);
+});
+
+test("recent runs show what came out of them", async () => {
+  const recent = { paper_title: "Tricks", created_at: "2026-01-01T00:00:00Z" };
+  renderApp(routes, "/", async (input) => {
+    if (input === "/api/health") return Response.json({ status: "ok", pgvector: "1" });
+    if (input !== "/api/runs") return Response.json([]);
+    return Response.json([
+      { ...recent, id: "1", name: "First", status: "running", verdict: null },
+      { ...recent, id: "2", name: "Second", status: "completed", verdict: "partially_reproduced" },
+      { ...recent, id: "3", name: "Third", status: "timed_out", verdict: "inconclusive" },
+    ]);
+  });
+  const link = async (name: string) =>
+    (await screen.findByRole("link", { name })).getAttribute("href");
+  expect(await link("First")).toBe("/runs/1");
+  expect(await link("Second")).toBe("/runs/2/report");
+  expect(screen.getByText("Running")).toBeTruthy();
+  expect(screen.getByText("Partially reproduced")).toBeTruthy();
+  expect(screen.getByText("Out of time")).toBeTruthy();
 });
 
 test("says so when the backend is down", async () => {

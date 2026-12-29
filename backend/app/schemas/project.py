@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, StringConstraints
 
-from app.db.models import DatasetStatus, ProjectStatus, RunStatus
+from app.db.models import DatasetStatus, ProjectStatus, RunStatus, Verdict
 from app.experiments.codegen import MAX_FILE_CHARS
 from app.schemas.experiment import ResourceLimits
 from app.schemas.plan import FromTable
@@ -59,6 +59,7 @@ class ProjectSummary(FromTable):
 class RunSummary(FromTable):
     id: uuid.UUID
     status: RunStatus
+    verdict: Verdict | None = None
     error: str | None
     created_at: datetime
     started_at: datetime | None

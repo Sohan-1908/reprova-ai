@@ -45,6 +45,7 @@ const project: Project = {
 const run: Run = {
   id: "r1",
   status: "completed",
+  verdict: "not_reproduced",
   error: null,
   created_at: "2026-01-01T00:00:00Z",
   started_at: "2026-01-01T00:00:00Z",
@@ -169,15 +170,17 @@ test("code that contains the paper's number is flagged", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("appears in model.py");
 });
 
-test("a finished run is not called reproduced", async () => {
+test("a finished run shows its verdict and leads to the report", async () => {
   open("/runs/r1", {
     "GET /runs/r1": () => run,
     "GET /runs/r1/log?offset=0": () => ({ text: "Epoch 1 done\n", offset: 13 }),
     "GET /runs/r1/log?offset=13": () => ({ text: "", offset: 13 }),
   });
   await screen.findByText("91.877 percent");
-  expect(screen.getByText(/The paper reports 92.5 percent/).textContent).toContain(
-    "does not mean that the result was reproduced",
+  expect(screen.getByText("The paper reports 92.5 percent.")).toBeTruthy();
+  expect(screen.getByText("Not reproduced")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Read the report" }).getAttribute("href")).toBe(
+    "/runs/r1/report",
   );
   await waitFor(() => expect(screen.getByLabelText("Log").textContent).toBe("Epoch 1 done\n"));
   expect(screen.getByText("3 minutes", { exact: false })).toBeTruthy();

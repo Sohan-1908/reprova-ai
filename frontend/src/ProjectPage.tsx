@@ -14,7 +14,7 @@ import {
   type Project,
 } from "./api";
 import { smallButton } from "./PlanField";
-import { Card, duration, fileSize, input, primary, StatusBadge, when } from "./ui";
+import { Card, duration, fileSize, input, primary, RunBadge, StatusBadge, when } from "./ui";
 
 const ORDER = ["model.py", "data.py", "tests.py", "config.json", "README.md", "main.py", "check.py"];
 const codeBox = "w-full overflow-auto p-4 font-mono text-[13px] leading-5";
@@ -355,7 +355,7 @@ export function ProjectPage() {
                 <Link to={`/runs/${run.id}`} className="text-indigo-700 hover:underline">
                   {when(run.created_at)}
                 </Link>
-                <StatusBadge status={run.status} />
+                <RunBadge run={run} />
               </li>
             ))}
           </ul>

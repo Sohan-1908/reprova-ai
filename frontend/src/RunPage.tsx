@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { cancelRun, deleteRun, getRun, getRunLog, isActive, runFileUrl, type Run } from "./api";
 import { smallButton } from "./PlanField";
-import { Card, duration, fileSize, StatusBadge, when } from "./ui";
+import { Card, duration, fileSize, primary, round, StatusBadge, VerdictBadge, when } from "./ui";
 
 const SHOWN = 200_000; // characters of the log; the rest stays on disk
 
@@ -169,13 +169,22 @@ export function RunPage() {
         </p>
       )}
 
+      {run.verdict && (
+        <section className="mt-6 flex flex-wrap items-center gap-3 rounded-md border border-slate-200 bg-white p-4">
+          <h2 className="font-semibold">Compared with the paper</h2>
+          <VerdictBadge verdict={run.verdict} />
+          <Link to={`/runs/${run.id}/report`} className={`${primary} sm:ml-auto`}>
+            Read the report
+          </Link>
+        </section>
+      )}
       {run.metrics.length > 0 && (
         <Card title="Measured">
           <ul className="divide-y divide-slate-200">
             {run.metrics.map((metric) => (
               <li key={`${metric.name} ${metric.split}`} className="p-4">
                 <p className="text-2xl font-semibold">
-                  {Number(metric.value.toPrecision(5))} {metric.unit}
+                  {round(metric.value)} {metric.unit}
                 </p>
                 <p className="text-slate-700">
                   {metric.name}, on the {metric.split} data
@@ -185,8 +194,7 @@ export function RunPage() {
           </ul>
           {run.target && (
             <p className="border-t border-slate-200 p-4 text-sm text-slate-700">
-              The paper reports {run.target.reported_value} {run.target.unit}. A finished run does
-              not mean that the result was reproduced; Reprova does not judge that yet.
+              The paper reports {run.target.reported_value} {run.target.unit}.
             </p>
           )}
         </Card>
