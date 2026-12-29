@@ -24,7 +24,7 @@ def image(docker):
 def run(image, tmp_path):
     """Run code in the sandbox, then check that no container is left behind."""
 
-    def go(code, *, memory_mb=256, timeout_seconds=30, is_cancelled=lambda: False):
+    def go(code, *, memory_mb=256, timeout_seconds=30, is_cancelled=lambda: False, **options):
         code_dir = tmp_path / "code"
         code_dir.mkdir()
         code_dir.chmod(0o755)
@@ -32,7 +32,7 @@ def run(image, tmp_path):
         run_id = str(uuid.uuid4())
         limits = ResourceLimits(cpus=1, memory_mb=memory_mb, timeout_seconds=timeout_seconds)
         result = sandbox.run_sandboxed(
-            run_id, image, code_dir, limits, tmp_path / "log.txt", is_cancelled
+            run_id, image, code_dir, limits, tmp_path / "log.txt", is_cancelled, **options
         )
         found = subprocess.run(
             ["docker", "ps", "-aq", "--filter", f"name={run_id}"], capture_output=True, text=True
@@ -110,6 +110,39 @@ def test_privileges_filesystem_and_environment_are_locked_down(run, monkeypatch)
     assert not [name for name in found["env"] if name.startswith("REPROVA")]
 
 
+def test_data_can_be_read_but_not_changed(run, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "train.csv").write_text("1,a\n", "utf-8")
+    data.chmod(0o755)
+    found = report(
+        *run(
+            """
+        import json, os
+        def refused(action):
+            try:
+                action()
+            except OSError:
+                return True
+            return False
+        report = {
+            "text": open("/data/train.csv").read(),
+            "refused": [
+                refused(lambda: open("/data/train.csv", "a")),
+                refused(lambda: open("/data/new", "w")),
+                refused(lambda: os.remove("/data/train.csv")),
+                refused(lambda: os.chmod("/data/train.csv", 0o777)),
+            ],
+        }
+        json.dump(report, open("/output/report.json", "w"))
+        """,
+            data_dir=data,
+        )
+    )
+    assert found == {"text": "1,a\n", "refused": [True] * 4}
+    assert [path.name for path in data.iterdir()] == ["train.csv"]
+
+
 def test_time_limit_stops_code_that_ignores_signals(run):
     started = time.monotonic()
     result, _ = run(
@@ -131,7 +164,8 @@ def test_container_stops_itself_if_the_worker_dies(image, tmp_path):
     (tmp_path / "main.py").write_text(code, "utf-8")
     tmp_path.chmod(0o755)
     mount = f"--mount=type=bind,source={tmp_path},target=/workspace,readonly"
-    command = ["docker", "run", "--rm", "--network=none", "--tmpfs=/output", mount, image, "2"]
+    command = ["docker", "run", "--rm", "--network=none", "--tmpfs=/output", mount, image]
+    command += ["2", "main.py"]
     started = time.monotonic()
     assert subprocess.run(command, capture_output=True, timeout=30).returncode == 124
     assert time.monotonic() - started < 20

@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.models import (
+    ExperimentPlan,
     ExperimentRun,
+    GeneratedProject,
     Job,
     JobStatus,
     RunArtifact,
@@ -22,10 +24,10 @@ from app.db.models import (
     RunStatus,
 )
 from app.db.session import get_sessionmaker
-from app.experiments import sandbox
+from app.experiments import datasets, sandbox
 from app.jobs import queue
 from app.schemas.experiment import ResourceLimits
-from app.schemas.metrics import MetricsFile
+from app.schemas.metrics import Metric, MetricsFile
 
 log = logging.getLogger("reprova.experiments")
 
@@ -47,8 +49,39 @@ def hash_code(code_dir: Path) -> str:
     return hashlib.sha256(json.dumps(sorted(lines)).encode()).hexdigest()
 
 
+def config_text(config: dict[str, Any]) -> str:
+    return json.dumps(config, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def write_files(folder: Path, files: dict[str, str]) -> None:
+    folder.mkdir(parents=True)
+    for name, text in files.items():
+        (folder / name).write_text(text, "utf-8", newline="\n")
+    datasets.make_readable(folder)
+
+
 def create_run(
     db: Session, name: str, source: Path, config: dict[str, Any], limits: ResourceLimits
+) -> ExperimentRun:
+    """Queue handwritten code, in the caller's transaction."""
+    if not (source / "main.py").is_file():
+        raise ValueError("Experiment code needs a main.py")
+    hash_code(source)  # refuses links before anything is copied
+    files = {
+        path.relative_to(source).as_posix(): path.read_text("utf-8")
+        for path in source.iterdir()
+        if path.is_file()
+    }
+    return queue_run(db, name, files | {"config.json": config_text(config)}, config, limits)
+
+
+def queue_run(
+    db: Session,
+    name: str,
+    files: dict[str, str],
+    config: dict[str, Any],
+    limits: ResourceLimits,
+    **links: Any,
 ) -> ExperimentRun:
     """Snapshot the code and queue it, in the caller's transaction."""
     settings = get_settings()
@@ -58,15 +91,9 @@ def create_run(
         or limits.timeout_seconds > settings.sandbox_max_timeout_seconds
     ):
         raise ValueError("The run asks for more resources than this installation allows")
-    if not (source / "main.py").is_file():
-        raise ValueError("Experiment code needs a main.py")
-    hash_code(source)  # refuses links before anything is copied
     run_id = uuid.uuid4()
     code_dir = run_dir(run_id) / "code"
-    shutil.copytree(source, code_dir, ignore=shutil.ignore_patterns("__pycache__"))
-    (code_dir / "config.json").write_text(json.dumps(config, indent=2, allow_nan=False), "utf-8")
-    for path in [code_dir, *code_dir.rglob("*")]:
-        path.chmod(0o755 if path.is_dir() else 0o644)  # readable by the sandbox user on Linux
+    write_files(code_dir, files)
 
     job = queue.enqueue(db, "experiment_run", {"run_id": str(run_id)}, max_attempts=1)
     run = ExperimentRun(
@@ -76,6 +103,7 @@ def create_run(
         code_hash=hash_code(code_dir),
         config=config,
         limits=limits.model_dump(),
+        **links,
     )
     db.add(run)
     db.flush()
@@ -93,6 +121,18 @@ def request_cancel(db: Session, run_id: uuid.UUID) -> None:
         .values(status=RunStatus.CANCELLED, finished_at=func.now())
     )
     db.commit()
+
+
+def runs_in(db: Session, *conditions: Any) -> list[uuid.UUID]:
+    """Runs of the projects or plans that match, to remove their files after deleting them."""
+    query = select(ExperimentRun.id).join(GeneratedProject).join(ExperimentPlan)
+    return list(db.scalars(query.where(*conditions)))
+
+
+def remove_files(run_ids: list[uuid.UUID]) -> None:
+    """For deleted runs. The worker stops one that is running and then removes what is left."""
+    for run_id in run_ids:
+        shutil.rmtree(run_dir(run_id), ignore_errors=True)
 
 
 def _transition(db: Session, run_id: uuid.UUID, old: RunStatus, **values: Any) -> bool:
@@ -144,6 +184,9 @@ def execute_run(payload: dict[str, Any]) -> None:
         if _transition(db, run_id, RunStatus.RUNNING, finished_at=func.now(), **result):
             db.add_all([*metrics, *artifacts])
         db.commit()
+        deleted = db.get(ExperimentRun, run_id) is None
+    if deleted:
+        remove_files([run_id])
 
 
 def _execute(run: ExperimentRun) -> tuple[dict[str, Any], list[RunMetric], list[RunArtifact]]:
@@ -158,46 +201,52 @@ def _execute(run: ExperimentRun) -> tuple[dict[str, Any], list[RunMetric], list[
 
     def is_cancelled() -> bool:
         with sessions() as db:
-            return bool(
-                db.scalar(select(ExperimentRun.cancel_requested).where(ExperimentRun.id == run.id))
-            )
+            query = select(ExperimentRun.cancel_requested).where(ExperimentRun.id == run.id)
+            return db.scalar(query) is not False  # also when the run was deleted
 
+    data_dir = None
+    if run.data is not None:
+        datasets.verify(run.data["id"], run.data["files"])
+        data_dir = datasets.folder(run.data["id"])
     # Checked last, so the code that runs is the code that was approved.
     if hash_code(code_dir) != run.code_hash:
         raise ValueError("The code changed after the run was created, so it was not executed")
+    limits = ResourceLimits.model_validate(run.limits)
     outcome = sandbox.run_sandboxed(
         str(run.id),
         image,
         code_dir,
-        ResourceLimits.model_validate(run.limits),
+        limits,
         directory / "log.txt",
         is_cancelled,
+        data_dir=data_dir,
     )
 
     artifacts = []
     artifact_dir = directory / "artifacts"
-    artifact_dir.mkdir()
+    artifact_dir.mkdir(parents=True)
     for name, content in outcome.files.items():
         (artifact_dir / name).write_bytes(content)
         digest = hashlib.sha256(content).hexdigest()
         artifacts.append(RunArtifact(run_id=run.id, name=name, size=len(content), sha256=digest))
 
-    status, error, metrics = _judge(run, outcome)
+    status, error, found = judge(limits, outcome)
+    metrics = [RunMetric(run_id=run.id, **metric.model_dump()) for metric in found]
     return {"status": status, "error": error, "exit_code": outcome.exit_code}, metrics, artifacts
 
 
-def _judge(
-    run: ExperimentRun, outcome: sandbox.SandboxResult
-) -> tuple[RunStatus, str | None, list[RunMetric]]:
+def judge(
+    limits: ResourceLimits, outcome: sandbox.SandboxResult
+) -> tuple[RunStatus, str | None, list[Metric]]:
     match outcome.outcome:
         case sandbox.Outcome.CANCELLED:
             return RunStatus.CANCELLED, None, []
         case sandbox.Outcome.TIMED_OUT:
-            seconds = run.limits["timeout_seconds"]
-            return RunStatus.TIMED_OUT, f"Stopped at the {seconds} second limit", []
+            error = f"Stopped at the {limits.timeout_seconds} second limit"
+            return RunStatus.TIMED_OUT, error, []
         case sandbox.Outcome.OUT_OF_MEMORY:
-            memory = run.limits["memory_mb"]
-            return RunStatus.OUT_OF_MEMORY, f"Exceeded the {memory} MB memory limit", []
+            error = f"Exceeded the {limits.memory_mb} MB memory limit"
+            return RunStatus.OUT_OF_MEMORY, error, []
     if outcome.exit_code != 0:
         return RunStatus.FAILED, f"The experiment exited with code {outcome.exit_code}", []
     if "metrics.json" not in outcome.files:
@@ -206,8 +255,7 @@ def _judge(
         parsed = MetricsFile.model_validate_json(outcome.files["metrics.json"])
     except ValidationError as exc:
         return RunStatus.FAILED, f"metrics.json is invalid: {exc}"[:2000], []
-    metrics = [RunMetric(run_id=run.id, **metric.model_dump()) for metric in parsed.metrics]
-    return RunStatus.COMPLETED, None, metrics
+    return RunStatus.COMPLETED, None, parsed.metrics
 
 
 def fail_lost_runs() -> None:

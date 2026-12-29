@@ -7,10 +7,11 @@ work that must not repeat (experiment runs) has to be enqueued with max_attempts
 """
 
 import uuid
+from collections.abc import Collection
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, func, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app.db.models import Job, JobStatus
@@ -26,8 +27,8 @@ def enqueue(
     return job
 
 
-def claim_next(db: Session, lease_seconds: float) -> Job | None:
-    """Claim the oldest available job and commit."""
+def claim_next(db: Session, lease_seconds: float, kinds: Collection[str] = ()) -> Job | None:
+    """Claim the oldest available job, of the given kinds if any are named, and commit."""
     expired = and_(Job.status == JobStatus.RUNNING, Job.lease_expires_at < func.now())
     db.execute(
         update(Job)
@@ -42,6 +43,7 @@ def claim_next(db: Session, lease_seconds: float) -> Job | None:
     job = db.scalar(
         select(Job)
         .where(or_(Job.status == JobStatus.QUEUED, expired), Job.attempts < Job.max_attempts)
+        .where(Job.kind.in_(kinds) if kinds else true())
         .order_by(Job.created_at)
         .limit(1)
         .with_for_update(skip_locked=True)

@@ -24,10 +24,10 @@ has moved on. Delivery is at least once, so handlers must be safe to repeat. Exp
 
 `app/experiments/service.py` owns the lifecycle and `sandbox.py` owns the container.
 
-1. `create_run` copies the code and `config.json` to `storage/runs/<id>/code`, hashes the copy and
+1. `queue_run` writes the code and `config.json` to `storage/runs/<id>/code`, hashes that copy and
    queues a job.
-2. The worker re-hashes the copy and refuses to run it if anything changed.
-3. `main.py` runs in a fresh container and writes `metrics.json`, plus any other files, to
+2. The worker re-hashes the code and the data, and refuses to run if anything changed.
+3. `main.py` runs in a fresh container, sees the data read-only in `/data`, and writes `metrics.json`, plus any other files, to
    `/output`. Its printed output goes to `log.txt`.
 4. The container streams `/output` back as a tar. The host keeps only plain files with safe names,
    then validates the metrics.
@@ -38,6 +38,9 @@ leave links there. The cost is that a run stopped by a limit keeps its log but n
 Statuses are `queued`, `running`, `completed`, `failed`, `timed_out`, `out_of_memory` and
 `cancelled`. `completed` means the code exited cleanly with valid metrics. It does **not** mean a
 result was reproduced.
+
+A run can take an hour, so the worker handles runs in one thread and all other jobs in another. A
+page follows a run by asking for the log from the last byte it has.
 
 If the worker dies, its lease expires and the run is marked failed. The container also has its own
 timer, so it stops even if no worker returns.
@@ -126,10 +129,49 @@ nothing. After a crash or a usage limit, finished LLM calls are not made again.
 One plan takes three or four LLM calls and about 15,000 tokens. On Groq's free plan that is about a
 minute, mostly waiting, and 12 plans a day at most.
 
-**Next *(planned)*:** generate code, test in sandbox, **run approval**, run, compare, report.
-Generated tests are generated code too, so they run in the sandbox. Plan approval authorises
-generating the code and testing it there; the full experiment needs the second approval, which
-stores the hash of the exact code.
+## From an approved plan to a run
+
+```text
+write code -> write tests -> check in the sandbox -> [user reviews and approves a run] -> run
+                               ^        | failed
+                               +-- fix -+
+```
+
+`app/experiments/projects.py` moves a project through these steps and stores each one before the next
+starts, so a crash or a usage limit does not repeat finished LLM calls. It is a plain loop, not a
+third LangGraph graph: its whole state is one table row that the user can also edit.
+
+**Data** (`datasets.py`): runs have no network, so the user first uploads text files or downloads an
+entry of a short catalog, now only AG News. Catalog files come from a fixed commit and must match a
+known hash. Nothing is downloaded before the user clicks.
+
+**Who writes what** (`codegen.py`):
+
+| Files | Written by |
+|---|---|
+| `data.py`, `model.py`, `tests.py` | The LLM, in two calls of at most 8,000 tokens each |
+| `config.json`, `README.md`, `requirements.txt` | Code, from the approved plan. The README gives the page or the reason behind every setting |
+| `main.py`, `check.py` | Fixed templates in `sandbox/template`. `main.py` names the metric and writes it |
+
+The LLM gets the plan, its assumptions, the first two rows of each data file and the time allowed per
+row. Neither it nor the code is given the number the paper reports, and the page warns if that number
+appears in the code.
+
+**Check:** `check.py` runs the tests and then the whole experiment on at most 1,000 evenly spaced rows
+of each file. If it fails, or its time suggests that the full run would pass the time limit, the LLM
+gets the end of the log and returns small text replacements, up to 3 times. Settings the code never
+reads are shown, and fixed only when the user asks, because every fix costs tokens. Passing shows that
+the code runs, not that it implements the method.
+
+**Two approvals:** approving the plan allows writing and checking code. Each run on the full data needs
+its own approval, which names one hash over all files and the data. Editing a file means a new check and
+a new hash; the LLM never changes a file the user edited unless asked. Editing the plan makes its code
+unusable. The run stores the approved hash, a copy of the code, the data hashes, the settings, the
+limits and the environment.
+
+A project takes 2 to 5 LLM calls and roughly 10,000 to 30,000 tokens.
+
+**Next *(planned)*:** compare with the paper and write the report.
 
 ## Reproduction status *(planned)*
 

@@ -72,6 +72,19 @@ class Decision(StrEnum):
     REJECTED = "rejected"
 
 
+class DatasetStatus(StrEnum):
+    DOWNLOADING = "downloading"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class ProjectStatus(StrEnum):
+    WRITING = "writing"  # the LLM writes the code, or fixes it after a failed check
+    CHECKING = "checking"  # its tests and a trial run are executed in the sandbox
+    REVIEW = "review"  # passed the check; waits for the user, who may start runs
+    FAILED = "failed"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -298,6 +311,48 @@ class Approval(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 
 
+class Dataset(Base):
+    """Data files under storage/datasets/<id>. Never changed once ready."""
+
+    __tablename__ = "datasets"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    catalog_key: Mapped[str | None] = mapped_column(String(64), unique=True)  # null for uploads
+    status: Mapped[DatasetStatus] = mapped_column(str_enum(DatasetStatus, "status"))
+    error: Mapped[str | None] = mapped_column(Text)
+    files: Mapped[list[dict[str, Any]]] = mapped_column(default=list)  # {name, size, sha256, rows}
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class GeneratedProject(Base):
+    """Code written for one approved plan and one dataset."""
+
+    __tablename__ = "generated_projects"
+    __table_args__ = (Index("ix_generated_projects_plan_id", "plan_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("experiment_plans.id", ondelete="CASCADE")
+    )
+    dataset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("datasets.id"))
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    plan_hash: Mapped[str] = mapped_column(String(64))  # the approved plan it was written for
+    status: Mapped[ProjectStatus] = mapped_column(
+        str_enum(ProjectStatus, "status"), default=ProjectStatus.WRITING
+    )
+    error: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(200))
+    files: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {name: text}
+    choices: Mapped[list[str]] = mapped_column(default=list)  # made by the LLM beyond the plan
+    # {passed, problem, log, estimated_seconds} of the latest files; null until they are checked
+    check_result: Mapped[dict[str, Any] | None]
+    repairs_left: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
@@ -324,8 +379,14 @@ class Job(Base):
 
 class ExperimentRun(Base):
     __tablename__ = "experiment_runs"
+    __table_args__ = (Index("ix_experiment_runs_project_id", "project_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Null for the handwritten sample.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("generated_projects.id", ondelete="CASCADE")
+    )
+    approved_hash: Mapped[str | None] = mapped_column(String(64))  # code and data the user approved
     job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id"), unique=True)
     name: Mapped[str] = mapped_column(Text)
     status: Mapped[RunStatus] = mapped_column(
@@ -337,6 +398,7 @@ class ExperimentRun(Base):
     code_hash: Mapped[str] = mapped_column(String(64))
     config: Mapped[dict[str, Any]]
     limits: Mapped[dict[str, Any]]
+    data: Mapped[dict[str, Any] | None]  # {id, name, content_hash, files} of the dataset
     environment: Mapped[dict[str, Any] | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     started_at: Mapped[datetime | None]

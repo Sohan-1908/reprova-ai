@@ -14,8 +14,10 @@
 | `reported_results` | Numbers in the paper that match a plan's goal; one is chosen as the target |
 | `evidence` | Quote, page and section behind each value of a plan |
 | `approvals` | Each decision on a plan, with the hash and a copy of what was decided on |
+| `datasets` | Uploaded or downloaded data: file names, sizes, rows and hashes. Files are in `storage/datasets/<id>` |
+| `generated_projects` | Code for one plan and dataset: all files, the plan hash it was written for, the AI's own choices and the last check |
 | `jobs` | Background work: status, attempts, lease and error |
-| `experiment_runs` | Status, code hash, config, limits, environment, exit code and times |
+| `experiment_runs` | Project, approved hash, code hash, data hashes, config, limits, environment, status, exit code and times |
 | `run_metrics` | Name, value, unit and split. One value per name and split |
 | `run_artifacts` | Name, size and hash of each file in `storage/runs/<id>/artifacts` |
 
@@ -26,10 +28,10 @@ processed again, but loses the link to the passage.
 The `langgraph` schema holds workflow checkpoints. LangGraph creates and updates those tables itself,
 so Alembic does not manage them. They are deleted with their plan.
 
-## Planned
+A run is itself the record of its approval: it exists only because the user approved the code and data
+with the hash it stores. Deleting a plan or project deletes its runs and their files. A dataset cannot
+be deleted while code refers to it.
 
-| Milestone | Tables |
-|---|---|
-| 5 Generation | `generated_projects`, and a link from each run to its approved project |
+## Planned
 
 `users` waits until login is added after the MVP. Until then the app is for one local user.

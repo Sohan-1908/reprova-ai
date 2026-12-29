@@ -33,6 +33,7 @@ from app.schemas.experiment import (
     ResourceLimits,
     TargetResult,
     Training,
+    restates_result,
 )
 
 log = logging.getLogger("reprova.planning")
@@ -145,6 +146,13 @@ def draft_plan(state: State) -> State:
         "evidence_ids": target.evidence_ids,
     }
 
+    # The LLM sometimes lists the result among the settings.
+    other = {
+        name: field.model_dump()
+        for name, field in facts.other.items()
+        if not restates_result(name, field.value, target.metric, target.value)
+    }
+
     def group(name: str) -> dict[str, Any]:
         prefix = f"{name}."
         return {p.removeprefix(prefix): f for p, f in fields.items() if p.startswith(prefix)}
@@ -157,9 +165,7 @@ def draft_plan(state: State) -> State:
         dataset=Dataset.model_validate(group("dataset")),
         architecture=fields["architecture"],
         implementation_steps=[step for step in proposal.steps if step.strip()],
-        training=Training.model_validate(
-            group("training") | {"other": {n: f.model_dump() for n, f in facts.other.items()}}
-        ),
+        training=Training.model_validate(group("training") | {"other": other}),
         target=TargetResult(
             metric=target.metric,
             unit=target.unit,
@@ -204,7 +210,7 @@ def build() -> StateGraph:
     for before, step in zip([START, *(s.__name__ for s in steps)], steps, strict=False):
         graph.add_node(step.__name__, step)
         graph.add_edge(before, step.__name__)
-    graph.add_edge(steps[-1].__name__, END)  # code generation follows in Milestone 5
+    graph.add_edge(steps[-1].__name__, END)  # app/experiments/projects.py takes over
     return graph
 
 

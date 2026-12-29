@@ -1,0 +1,128 @@
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, StringConstraints
+
+from app.db.models import DatasetStatus, ProjectStatus, RunStatus
+from app.experiments.codegen import MAX_FILE_CHARS
+from app.schemas.experiment import ResourceLimits
+from app.schemas.plan import FromTable
+
+
+class CatalogFileRead(FromTable):
+    name: str
+    size: int
+
+
+class CatalogRead(FromTable):
+    key: str
+    name: str
+    description: str
+    terms: str
+    files: list[CatalogFileRead]
+    source: str  # where the files are downloaded from
+
+
+class DatasetRead(FromTable):
+    id: uuid.UUID
+    name: str
+    catalog_key: str | None
+    status: DatasetStatus
+    error: str | None
+    files: list[dict[str, Any]]
+
+
+class ProjectCreate(BaseModel):
+    dataset_id: uuid.UUID
+
+
+class ProjectEdit(BaseModel):
+    content_hash: str  # of the code that was edited
+    files: dict[str, Annotated[str, StringConstraints(max_length=MAX_FILE_CHARS)]]
+
+
+class RunApproval(BaseModel):
+    content_hash: str  # of the code and data that were shown
+    limits: ResourceLimits
+
+
+class ProjectSummary(FromTable):
+    id: uuid.UUID
+    plan_id: uuid.UUID
+    status: ProjectStatus
+    error: str | None
+    outdated: bool  # the plan was changed since, so this code can no longer be run
+    created_at: datetime
+
+
+class RunSummary(FromTable):
+    id: uuid.UUID
+    status: RunStatus
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class CheckRead(BaseModel):
+    passed: bool
+    problem: str | None
+    log: str
+    estimated_seconds: float | None
+
+
+class ProjectRead(ProjectSummary):
+    name: str
+    model: str | None
+    files: dict[str, str]
+    editable: list[str]
+    choices: list[str]
+    check: CheckRead | None
+    repairs_left: int
+    content_hash: str
+    mentions_result: list[str]  # files that contain the number they should measure
+    dataset: DatasetRead
+    limits: ResourceLimits  # from the plan
+    max_limits: ResourceLimits
+    runs: list[RunSummary]
+
+
+class MetricRead(FromTable):
+    name: str
+    value: float
+    unit: str
+    split: str
+
+
+class ArtifactRead(FromTable):
+    name: str
+    size: int
+    sha256: str
+
+
+class Target(BaseModel):
+    metric: str
+    unit: str
+    reported_value: float
+
+
+class RunRead(RunSummary):
+    name: str
+    project_id: uuid.UUID | None
+    cancel_requested: bool
+    exit_code: int | None
+    code_hash: str
+    approved_hash: str | None
+    config: dict[str, Any]
+    limits: ResourceLimits
+    data: dict[str, Any] | None
+    environment: dict[str, Any] | None
+    target: Target | None
+    metrics: list[MetricRead]
+    artifacts: list[ArtifactRead]
+
+
+class LogRead(BaseModel):
+    text: str
+    offset: int  # where to continue reading

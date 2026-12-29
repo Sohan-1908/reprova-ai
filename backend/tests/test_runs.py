@@ -111,10 +111,10 @@ def test_running_run_can_be_cancelled(sessions, docker, tmp_path, monkeypatch):
     run_id = add(sessions, write_code(tmp_path, "import time; time.sleep(60)"))
     real = sandbox.run_sandboxed
 
-    def cancel_then_run(*args):
+    def cancel_then_run(*args, **options):
         with sessions() as db:
             request_cancel(db, run_id)
-        return real(*args)
+        return real(*args, **options)
 
     monkeypatch.setattr(sandbox, "run_sandboxed", cancel_then_run)
     run_one(sessions, 60)

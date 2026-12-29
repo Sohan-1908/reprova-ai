@@ -6,7 +6,8 @@ RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /opt/requ
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin sandbox
 COPY runner.py /opt/runner.py
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp
+# A fixed hash seed, because code that uses hash() would otherwise give other results every time.
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONHASHSEED=0 HOME=/tmp
 USER 10001:10001
 WORKDIR /workspace
 ENTRYPOINT ["python", "-I", "/opt/runner.py"]

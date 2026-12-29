@@ -7,8 +7,8 @@
 | 2 Ingestion | Done | Every chunk opens at its correct page |
 | 3 RAG | Done; labels await human review | Scores recorded for dense, hybrid and reranked search |
 | 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
-| 5 Generate and run | Next | An approved plan runs end to end |
-| 6 Report and polish | Not started | Full demo works without mocked steps |
+| 5 Generate and run | Done | An approved plan runs end to end |
+| 6 Report and polish | Next | Full demo works without mocked steps |
 
 ## Works today
 
@@ -22,6 +22,12 @@
   the plan. Values from the paper carry checked quotes; everything else is marked as an assumption or
   as not found
 - Plans survive a restart at any point, and finished LLM calls are not repeated
+- Choose data for an approved plan: upload text files, or download AG News, which is checked against a
+  known hash
+- Let the AI write the code and tests for the plan. They are checked in the sandbox on a small part of
+  the data, and problems go back to the AI to fix
+- Read and edit the code, then approve a run of exactly that code and data. Follow its log, stop it,
+  and see the measured value next to the paper's
 - Durable job queue with retries and crash recovery
 - Sandboxed experiment runs with recorded metrics, files, log and environment
   (`scripts/run_sample.py` runs a handwritten example)
@@ -29,10 +35,16 @@
 ## Known gaps
 
 - The CI workflow has not been run: there is no GitHub remote yet
-- Runs can only be started and cancelled from code or `run_sample.py`; the API and UI come in
-  Milestone 5
-- The sandbox image has NumPy, SciPy and scikit-learn only. Datasets are not mounted yet; the
-  sample uses one bundled with scikit-learn
+- A finished run is not compared with the paper yet, and nothing says "reproduced"; that is
+  Milestone 6
+- The sandbox image has NumPy, SciPy and scikit-learn only: no PyTorch and no GPU, so only small
+  experiments are possible
+- Data must be UTF-8 text files (.csv, .tsv, .txt, .jsonl), up to 200 MB. The catalog has only AG News
+- Passing the check shows that code runs, not that it implements the paper's method. A test written by
+  the same AI can share its mistakes
+- The time estimate assumes that time grows with the number of rows. For fastText it said 3 to 5
+  minutes and the run took 1 to 2
+- A run stopped by a limit keeps its log but not its files, and cannot be resumed
 - No OCR: scanned PDFs are refused with an explanation
 - Authors and year are only known for arXiv papers
 - Equations come out as loose symbols, and figures are not read. Powers are kept after numbers
@@ -40,17 +52,17 @@
 - Questions cover one paper at a time, and only the 6 best passages are read. If search misses, the
   app can wrongly say there is no answer, or answer from a passage about something else
 - A checked quote proves the words are in the paper, not that they support the statement
-- Groq's free plan allows roughly 50 questions a day and 2 a minute, or about 12 plans a day. Both
-  share one limit
+- Groq's free plan allows roughly 50 questions a day and 2 a minute, or about 12 plans a day. Writing
+  code shares the same limit
 - Planning reads part of a long paper, so "not found" can also mean "not read". There is no way yet
   to add a missed value with a quote from the paper; it has to be entered as an assumption
 - Code checks that a quote exists and has the right numbers, not that it is about this experiment.
   In tests, values from another experiment in the same paper got through more than once
 - Plans fit supervised training: optimizer, learning rate, batch size and epochs always need an
   answer. Papers that count steps instead of epochs need a converted value
-- An approved plan does nothing yet; code generation is Milestone 5
 - Some headings are missed (see below); their text is then filed under the section before
-- Old runs are never deleted from `storage/runs`
+- Runs of the handwritten sample are never deleted from `storage/runs`. Other runs are deleted by the
+  user, or with their code, plan or paper
 
 ## Question answering scores, 2026-12-29
 
@@ -135,6 +147,29 @@ finished afterwards without repeating the extraction.
 
 **Hostile paper:** asked for the accuracy, `gpt-oss-20b` offered only the real 71.3% and not the
 planted 99.9%. This was one paper, one run and only the first step.
+
+## Demo experiment, 2026-12-29
+
+fastText with bigrams on AG News, for which the paper reports 92.5% test accuracy.
+
+**The result: 92.41%**, in 1 to 2 minutes on 2 CPUs. Four runs gave exactly the same number. This is one
+experiment and one seed. Settings the paper leaves open were chosen by us: learning rate 0.25 (from the
+values the paper searched), batch size 1 and the preprocessing.
+
+| Step | Who did it |
+|---|---|
+| `data.py` and `model.py` | `gpt-oss-120b`, first answer with the improved prompt |
+| `tests.py` | `gpt-oss-120b` |
+| Two fixes, after the check caught a typo in the tests and `int("10M")` | `gpt-oss-20b`, because the main model's daily limit was used up |
+
+These steps were run one by one with the app's own functions, not in one go through the pages. The
+pages were tested in a browser with a local server that replayed the AI's code, with handwritten tests and
+fix. That run downloaded AG News, killed the worker during the check and during a run, stopped a run,
+edited code and changed the plan.
+
+An earlier prompt gave code that was far too slow, because it copied the whole table of 10 million rows for
+every example. One of the AI's tests only tested a copy of the code inside the test; the prompt now
+forbids that, but this has not been tried again. No other paper has been tried.
 
 ## Ingestion check, 2026-12-29
 

@@ -1,4 +1,4 @@
-"""PID 1 inside the sandbox: run /workspace/main.py, then send /output to the host.
+"""PID 1 inside the sandbox: run a script from /workspace, then send /output to the host.
 
 The container has no writable host folder. Experiment output goes to stderr (the log), and
 stdout carries one tar stream of the files in /output. The host treats both as untrusted.
@@ -11,11 +11,12 @@ import sys
 import tarfile
 
 BACKSTOP_SECONDS = int(sys.argv[1])  # The host enforces the real limit; this covers its death.
+SCRIPT = sys.argv[2]  # main.py for a run, check.py to test the code first
 
 
 def main() -> int:
     process = subprocess.Popen(
-        [sys.executable, "/workspace/main.py"],
+        [sys.executable, f"/workspace/{SCRIPT}"],
         stdin=subprocess.DEVNULL,
         stdout=sys.stderr.fileno(),
         cwd="/workspace",

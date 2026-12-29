@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
@@ -15,8 +15,10 @@ import {
   type Plan,
   type Sourced,
 } from "./api";
+import { Code } from "./Code";
 import { PlanField, Quotes, smallButton, ValueForm, type Kind } from "./PlanField";
 import { PlanBadge } from "./Reproduce";
+import { Card, input, primary } from "./ui";
 
 const DATASET: [keyof ExperimentSpec["dataset"], string, Kind][] = [
   ["name", "Dataset", "text"],
@@ -32,20 +34,6 @@ const TRAINING: ["optimizer" | "learning_rate" | "batch_size" | "epochs" | "seed
     ["epochs", "Epochs", "number"],
     ["seed", "Random seed", "number"],
   ];
-const primary =
-  "rounded-md bg-indigo-700 px-4 py-2 font-medium text-white hover:bg-indigo-800 disabled:opacity-50";
-const input = "rounded-md border border-slate-400 bg-white px-3 py-1.5";
-
-function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="mt-6">
-      <h2 className="font-semibold">{title}</h2>
-      {note && <p className="text-sm text-slate-600">{note}</p>}
-      <div className="mt-2 rounded-md border border-slate-200 bg-white">{children}</div>
-    </section>
-  );
-}
-
 function ChooseTarget({
   plan,
   evidence,
@@ -555,7 +543,11 @@ export function PlanPage() {
 
   const change = useMutation({
     mutationFn: (action: () => Promise<Plan>) => action(),
-    onSuccess: (updated) => queryClient.setQueryData(key, updated),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(key, updated);
+      // Code that was written for the plan before this change can no longer be run.
+      void queryClient.invalidateQueries({ queryKey: ["projects", planId] });
+    },
     // The plan may have changed in another tab.
     onError: () => queryClient.invalidateQueries({ queryKey: key }),
   });
@@ -623,8 +615,11 @@ export function PlanPage() {
       )}
       {plan.status === "approved" && (
         <p role="status" className="mt-6 rounded-md bg-emerald-50 p-3 text-emerald-900">
-          You approved this plan. Writing its code is the next part of Reprova and is not built yet.
+          You approved this plan. Next: choose the data and let the AI write the code.
         </p>
+      )}
+      {plan.approvals.length > 0 && !isPlanning(plan) && (
+        <Code planId={plan.id} approved={plan.status === "approved"} />
       )}
       {plan.status === "choosing" && (
         <ChooseTarget
@@ -644,7 +639,9 @@ export function PlanPage() {
             change.mutate(() => editPlan(plan.id, plan.content_hash!, spec), { onSuccess: done })
           }
           onDecide={(decision) =>
-            change.mutate(() => decidePlan(plan.id, decision, plan.content_hash!))
+            change.mutate(() => decidePlan(plan.id, decision, plan.content_hash!), {
+              onSuccess: () => window.scrollTo({ top: 0 }), // where the next step is
+            })
           }
         />
       )}

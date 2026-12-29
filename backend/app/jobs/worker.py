@@ -2,7 +2,7 @@
 
 import logging
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from sqlalchemy.exc import OperationalError
@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.db.models import Job
 from app.db.session import get_sessionmaker
+from app.experiments.datasets import download_dataset, fail_lost_downloads
+from app.experiments.projects import build_project, fail_lost_projects
 from app.experiments.service import execute_run, fail_lost_runs
 from app.ingestion.service import fail_lost_papers, ingest_paper
 from app.jobs import queue
@@ -31,7 +33,10 @@ HANDLERS: dict[str, Handler] = {
     "experiment_run": execute_run,
     "ingest_paper": ingest_paper,
     "advance_plan": advance_plan,
+    "download_dataset": download_dataset,
+    "build_project": build_project,
 }
+RUNS = {"experiment_run"}
 
 
 def _renew_lease(
@@ -51,10 +56,11 @@ def run_one(
     sessions: sessionmaker[Session],
     lease_seconds: float,
     handlers: Mapping[str, Handler] = HANDLERS,
+    kinds: Collection[str] = (),
 ) -> bool:
-    """Run at most one job. Returns False when there was nothing to do."""
+    """Run at most one job, of the given kinds if any are named. Returns False if there was none."""
     with sessions() as db:
-        job = queue.claim_next(db, lease_seconds)
+        job = queue.claim_next(db, lease_seconds, kinds)
     if job is None:
         return False
 
@@ -91,24 +97,38 @@ def run_one(
     return True
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+def work(kinds: Collection[str], clean_up: Collection[Callable[[], None]]) -> None:
     settings = get_settings()
     sessions = get_sessionmaker()
     idle = threading.Event()
+    while True:
+        try:
+            worked = run_one(sessions, settings.job_lease_seconds, kinds=kinds)
+            for close_lost in clean_up:
+                close_lost()
+        except Exception:  # often the database is away for a moment
+            log.exception("could not look for work")
+            worked = False
+        if not worked:
+            idle.wait(settings.worker_poll_seconds)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # A run can take an hour, so papers, plans and code are handled next to it. That thread may die
+    # with the process at any time: its jobs are safe to repeat.
+    others = threading.Thread(
+        target=work,
+        args=(
+            HANDLERS.keys() - RUNS,
+            [fail_lost_papers, fail_lost_plans, fail_lost_downloads, fail_lost_projects],
+        ),
+        daemon=True,
+    )
+    others.start()
     log.info("worker ready")
     try:
-        while True:
-            try:
-                worked = run_one(sessions, settings.job_lease_seconds)
-                fail_lost_runs()
-                fail_lost_papers()
-                fail_lost_plans()
-            except OperationalError:
-                log.exception("database unavailable")
-                worked = False
-            if not worked:
-                idle.wait(settings.worker_poll_seconds)
+        work(RUNS, [fail_lost_runs])
     except KeyboardInterrupt:
         log.info("worker stopped")
 

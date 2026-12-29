@@ -17,6 +17,7 @@ from app.db.models import (
     ReportedResult,
 )
 from app.db.session import get_db
+from app.experiments.service import remove_files, runs_in
 from app.planning import service, workflow
 from app.schemas.experiment import ExperimentSpec, approval_blockers
 from app.schemas.plan import (
@@ -83,13 +84,17 @@ def get_plan(plan: FoundPlan, db: Db) -> PlanRead:
     return read(db, plan)
 
 
-def _change(db: Session, plan: ExperimentPlan, action, *args) -> PlanRead:
+def attempt(action, *args):
     try:
-        action(db, plan, *args)
+        return action(*args)
     except service.PlanConflict as exc:
         raise HTTPException(409, str(exc)) from exc
     except service.InvalidEdit as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+def _change(db: Session, plan: ExperimentPlan, action, *args) -> PlanRead:
+    attempt(action, db, plan, *args)
     return read(db, plan)
 
 
@@ -121,6 +126,8 @@ def retry_plan(plan: FoundPlan, db: Db) -> PlanRead:
 
 @router.delete("/plans/{plan_id}", status_code=204)
 def delete_plan(plan: FoundPlan, db: Db) -> None:
+    runs = runs_in(db, ExperimentPlan.id == plan.id)
     db.delete(plan)
     db.commit()
+    remove_files(runs)
     workflow.forget([plan.id])

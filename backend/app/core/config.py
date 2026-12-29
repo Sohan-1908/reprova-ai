@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     max_pdf_mb: int = 50
     pdf_parse_timeout_seconds: int = 120
 
+    max_dataset_mb: int = 200  # all files of one dataset together
+
     # Upper bounds for any run, whatever its plan asks for.
     sandbox_max_cpus: float = 4
     sandbox_max_memory_mb: int = 4096

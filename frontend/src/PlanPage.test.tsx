@@ -103,6 +103,8 @@ function open(initial: Partial<Plan>, answer?: () => Response) {
 }
 
 test("an unknown setting has no value until a suggestion is accepted", async () => {
+  const scrollTo = vi.fn();
+  vi.stubGlobal("scrollTo", scrollTo);
   const sent = open({});
   await screen.findByText(/From the paper: 11 · Assumptions: 0 · Not found: 1/);
   expect(screen.getByText("Not found")).toBeTruthy();
@@ -125,6 +127,8 @@ test("an unknown setting has no value until a suggestion is accepted", async () 
     method: "POST",
     body: { content_hash: "h2" },
   });
+  // The next step appears at the top, far from the button.
+  await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 0 }));
 });
 
 test("a changed paper value becomes an assumption with a reason, and can be put back", async () => {

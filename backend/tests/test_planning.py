@@ -12,6 +12,7 @@ from app.jobs import queue
 from app.jobs.worker import run_one
 from app.planning import extract, service, workflow
 from app.planning.numbers import column_of, numbers_in, states
+from app.schemas.experiment import restates_result
 from tests.pdfs import make_paper
 
 RATE = "We used a learning rate of 0.25 for five epochs."
@@ -285,6 +286,28 @@ def test_every_reported_value_has_evidence_in_the_paper(client, sessions, paper_
             assert field.provenance != "reported" or field.evidence_ids
         for item in db.scalars(select(Evidence)):
             assert contains(db.get(PaperChunk, item.chunk_id).text, item.quote)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "expected"),
+    [
+        ("accuracy on AG", "91.5", True),
+        ("Accuracy", "91.5% after 5 epochs", True),
+        ("accuracy on Yelp", "98.1", False),
+        ("hidden units", "91.5", False),
+        ("learning rate", "0.915", False),
+    ],
+)
+def test_the_result_is_told_apart_from_a_setting(name, value, expected):
+    assert restates_result(name, value, "test accuracy", 91.5) is expected
+
+
+def test_the_result_is_not_kept_as_a_setting(client, sessions, paper_id, fake_llm):
+    found = facts(other=[("accuracy on AG", "91.5", ROW), ("Yelp score", "98.1", ROW)])
+    fake_llm.answers = [results((91.5, ROW)), found, PROPOSAL]
+    plan = choose(client, sessions, start(client, sessions, paper_id))
+    assert plan["status"] == "review", plan["error"]
+    assert list(plan["spec"]["training"]["other"]) == ["Yelp score"]
 
 
 def test_unconfirmed_values_are_asked_for_once_more(client, sessions, paper_id, fake_llm):

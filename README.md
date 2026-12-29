@@ -5,8 +5,8 @@ plans that separate reported facts from assumptions, approved sandboxed runs, an
 with the paper's reported result.
 
 **Status:** early development. You can add papers, read them with located passages, ask questions
-answered with checked quotes, plan how to reproduce a reported result and approve that plan, and run
-a sample experiment in the sandbox; see
+answered with checked quotes, plan how to reproduce a reported result, let an AI write the code for the
+approved plan, and run it in a sandbox after a second approval; see
 [implementation status](docs/IMPLEMENTATION_STATUS.md) for what works today.
 
 ## Run it
@@ -23,18 +23,19 @@ uv run --project backend python scripts/dev.py
 The first paper you add also downloads the search models (225 MB). To ask questions or
 plan an experiment, copy `.env.example` to `.env` and add a free
 [Groq](https://console.groq.com/keys) key. Passages from the paper are sent to Groq, so do not use it
-for confidential papers. The free plan allows about 12 plans or 50 questions a day.
+for confidential papers. The free plan allows about 12 plans or 50 questions a day; writing code for a
+plan uses about as much as one or two plans.
 
 Then open http://127.0.0.1:5173. Add `--check` to the second command to start everything, smoke
 test it and stop.
 
-To run the sample experiment in the sandbox, keep that running and, in a second terminal:
+To try the sandbox without an LLM, keep that running and, in a second terminal:
 
 ```
 uv run --project backend python scripts/run_sample.py
 ```
 
-The first run also builds the sandbox image, which needs internet access.
+The first run or code check also builds the sandbox image, which needs internet access.
 
 ## Test it
 

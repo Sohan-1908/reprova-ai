@@ -165,7 +165,7 @@ export interface ExperimentSpec {
     protocol: Sourced;
     tolerance: number | null;
   };
-  limits: { cpus: number; memory_mb: number; timeout_seconds: number };
+  limits: Limits;
   risks: string[];
 }
 
@@ -179,6 +179,98 @@ export interface Plan extends PlanSummary {
   suggestions: Record<string, { value: FieldValue; rationale: string }>;
   blockers: string[];
   approvals: { decision: "approved" | "rejected"; content_hash: string; created_at: string }[];
+}
+
+export interface Dataset {
+  id: string;
+  name: string;
+  catalog_key: string | null;
+  status: "downloading" | "ready" | "failed";
+  error: string | null;
+  files: { name: string; size: number; sha256: string; rows: number }[];
+}
+
+/** A dataset that can be downloaded, once the user asks for it. */
+export interface CatalogDataset {
+  key: string;
+  name: string;
+  description: string;
+  terms: string;
+  source: string;
+  files: { name: string; size: number }[];
+}
+
+export type ProjectStatus = "writing" | "checking" | "review" | "failed";
+export type RunStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed"
+  | "timed_out"
+  | "out_of_memory"
+  | "cancelled";
+
+export interface Limits {
+  cpus: number;
+  memory_mb: number;
+  timeout_seconds: number;
+}
+
+export interface ProjectSummary {
+  id: string;
+  plan_id: string;
+  status: ProjectStatus;
+  error: string | null;
+  /** The plan was changed since, so this code can no longer be run. */
+  outdated: boolean;
+  created_at: string;
+}
+
+export interface RunSummary {
+  id: string;
+  status: RunStatus;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface Project extends ProjectSummary {
+  name: string;
+  model: string | null;
+  files: Record<string, string>;
+  editable: string[];
+  choices: string[];
+  check: {
+    passed: boolean;
+    problem: string | null;
+    log: string;
+    estimated_seconds: number | null;
+  } | null;
+  repairs_left: number;
+  content_hash: string;
+  /** Files that contain the number they are supposed to measure. */
+  mentions_result: string[];
+  dataset: Dataset;
+  limits: Limits;
+  max_limits: Limits;
+  runs: RunSummary[];
+}
+
+export interface Run extends RunSummary {
+  name: string;
+  project_id: string | null;
+  cancel_requested: boolean;
+  exit_code: number | null;
+  code_hash: string;
+  approved_hash: string | null;
+  config: Record<string, unknown>;
+  limits: Limits;
+  data: { id: string; name: string; content_hash: string; files: Dataset["files"] } | null;
+  environment: Record<string, unknown> | null;
+  target: { metric: string; unit: string; reported_value: number } | null;
+  metrics: { name: string; value: number; unit: string; split: string }[];
+  artifacts: { name: string; size: number; sha256: string }[];
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -247,6 +339,52 @@ export const decidePlan = (id: string, decision: "approve" | "reject", contentHa
   request<Plan>(`/plans/${id}/${decision}`, postJson({ content_hash: contentHash }));
 export const retryPlan = (id: string) => request<Plan>(`/plans/${id}/retry`, { method: "POST" });
 export const deletePlan = (id: string) => request<void>(`/plans/${id}`, { method: "DELETE" });
+
+export const listDatasets = () => request<Dataset[]>("/datasets");
+export const listCatalog = () => request<CatalogDataset[]>("/datasets/catalog");
+export const downloadDataset = (key: string) =>
+  request<Dataset>(`/datasets/catalog/${key}`, { method: "POST" });
+export const uploadDataset = (name: string, files: File[]) => {
+  const body = new FormData();
+  body.append("name", name);
+  for (const file of files) body.append("files", file);
+  return request<Dataset>("/datasets", { method: "POST", body });
+};
+export const deleteDataset = (id: string) =>
+  request<void>(`/datasets/${id}`, { method: "DELETE" });
+
+export const listProjects = (planId: string) =>
+  request<ProjectSummary[]>(`/plans/${planId}/projects`);
+export const generateProject = (planId: string, datasetId: string) =>
+  request<Project>(`/plans/${planId}/generate-project`, postJson({ dataset_id: datasetId }));
+export const getProject = (id: string) => request<Project>(`/projects/${id}`);
+export const editProject = (id: string, contentHash: string, files: Record<string, string>) =>
+  request<Project>(`/projects/${id}`, {
+    ...postJson({ content_hash: contentHash, files }),
+    method: "PATCH",
+  });
+export const retryProject = (id: string) =>
+  request<Project>(`/projects/${id}/retry`, { method: "POST" });
+export const deleteProject = (id: string) =>
+  request<void>(`/projects/${id}`, { method: "DELETE" });
+/** Approves one run of exactly the code and data that this hash stands for. */
+export const approveRun = (projectId: string, contentHash: string, limits: Limits) =>
+  request<RunSummary>(
+    `/projects/${projectId}/runs`,
+    postJson({ content_hash: contentHash, limits }),
+  );
+
+export const getRun = (id: string) => request<Run>(`/runs/${id}`);
+export const getRunLog = (id: string, offset: number) =>
+  request<{ text: string; offset: number }>(`/runs/${id}/log?offset=${offset}`);
+export const cancelRun = (id: string) => request<Run>(`/runs/${id}/cancel`, { method: "POST" });
+export const deleteRun = (id: string) => request<void>(`/runs/${id}`, { method: "DELETE" });
+export const runFileUrl = (id: string, name: string) =>
+  `/api/runs/${id}/files/${encodeURIComponent(name)}`;
+
+export const isBuilding = (project: ProjectSummary) =>
+  project.status === "writing" || project.status === "checking";
+export const isActive = (run: RunSummary) => run.status === "queued" || run.status === "running";
 
 export const isPlanning = (plan: PlanSummary) =>
   plan.status === "finding" || plan.status === "drafting";

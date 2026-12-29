@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import uuid
 from enum import StrEnum
 from typing import Annotated, Generic, Self, TypeVar
@@ -117,6 +118,17 @@ def sourced_fields(spec: ExperimentSpec) -> dict[str, Sourced]:
         **{f"training.other.{name}": field for name, field in training.other.items()},
         "target.protocol": spec.target.protocol,
     }
+
+
+def restates_result(name: str, value: str, metric: str, reported: float) -> bool:
+    """Whether an extra "setting" is really the result itself, such as "accuracy on AG: 92.5"."""
+
+    def words(text: str) -> set[str]:
+        return set(re.findall(r"[a-z]+", text.lower())) - {"test", "rate", "the", "of", "on"}
+
+    return bool(words(name) & words(metric)) and f"{reported:g}" in re.findall(
+        r"\d+(?:\.\d+)?", value
+    )
 
 
 def _label(path: str) -> str:

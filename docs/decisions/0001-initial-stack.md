@@ -21,6 +21,10 @@ Date: 2026-12-29. Status: accepted.
 | The user chooses the target before settings are extracted | A paper describes several experiments, and settings only make sense for one |
 | Unknown settings stay empty, with a suggestion beside them | A default that fills itself in is easily mistaken for a fact |
 | LangGraph's checkpoints hold the place in the workflow, the app's tables hold decisions | The API can show and change plans without running the graph, and repeated jobs are harmless |
+| Code generation is a stored state machine, not a third graph | Its state is one row that the user can edit, and every step can already be repeated |
+| The LLM writes three files; settings, runner and metric output come from code | Values cannot be miscopied, and the metric always has the plan's name and unit |
+| Data is fetched before the run and mounted, instead of giving the sandbox a network | The sandbox stays closed, and the data can be hashed |
+| Runs get their own thread in the worker | A run can take an hour, and other jobs should not wait for it |
 | Conversations about one paper | Comparing papers comes after the MVP |
 
 **Demo experiment:** *Bag of Tricks for Efficient Text Classification* on AG News. Its settings and

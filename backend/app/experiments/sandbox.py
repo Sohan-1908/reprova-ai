@@ -1,7 +1,7 @@
 """Runs untrusted code in a locked-down container. Only the worker may use this module.
 
-The container gets no network, no host environment and no writable host folder. Code is mounted
-read-only, and results come back as a size-capped tar stream (see sandbox/runner.py).
+The container gets no network, no host environment and no writable host folder. Code and data are
+mounted read-only, and results come back as a size-capped tar stream (see sandbox/runner.py).
 """
 
 import hashlib
@@ -78,15 +78,17 @@ def ensure_image() -> str:
     return tag
 
 
+def package_versions() -> dict[str, str]:
+    text = (IMAGE_DIR / "requirements.txt").read_text()
+    return dict(re.findall(r"^([A-Za-z0-9._-]+)==([^\s\\]+)", text, re.M))
+
+
 def describe_environment(image: str) -> dict[str, Any]:
     info = json.loads(_docker("info", "--format", "{{json .}}"))
-    packages = re.findall(
-        r"^([A-Za-z0-9._-]+)==([^\s\\]+)", (IMAGE_DIR / "requirements.txt").read_text(), re.M
-    )
     return {
         "image": image,
         "image_id": _docker("image", "inspect", "--format", "{{.Id}}", image),
-        "packages": dict(packages),
+        "packages": package_versions(),
         "docker": info["ServerVersion"],
         "kernel": info["KernelVersion"],
         "architecture": info["Architecture"],
@@ -104,10 +106,21 @@ def remove_container(run_id: str) -> None:
     _docker("rm", "--force", "--volumes", container_name(run_id))
 
 
-def _create_args(run_id: str, image: str, code_dir: Path, limits: ResourceLimits) -> list[str]:
-    source = str(code_dir.resolve())
+def _mount(folder: Path, target: str) -> str:
+    source = str(folder.resolve())
     if "," in source or '"' in source:
         raise SandboxError("The storage path cannot contain a comma or a quote")
+    return f"--mount=type=bind,source={source},target={target},readonly"
+
+
+def _create_args(
+    run_id: str,
+    image: str,
+    code_dir: Path,
+    limits: ResourceLimits,
+    data_dir: Path | None,
+    script: str,
+) -> list[str]:
     memory = f"{limits.memory_mb}m"
     tmpfs = "rw,noexec,nosuid,nodev"
     args = [
@@ -127,14 +140,16 @@ def _create_args(run_id: str, image: str, code_dir: Path, limits: ResourceLimits
         f"--memory-swap={memory}",  # equal to memory means no swap
         f"--tmpfs=/tmp:{tmpfs},size=256m",
         f"--tmpfs=/output:{tmpfs},size={OUTPUT_MB}m,uid=10001,gid=10001,mode=0700",
-        f"--mount=type=bind,source={source},target=/workspace,readonly",
+        _mount(code_dir, "/workspace"),
         "--log-driver=none",  # the host keeps its own capped log
         f"--env=OMP_NUM_THREADS={math.ceil(limits.cpus)}",
     ]
+    if data_dir is not None:
+        args.append(_mount(data_dir, "/data"))
     # Docker copies proxy settings, which may hold credentials, from the user's client config.
     for name in ("http_proxy", "https_proxy", "ftp_proxy", "no_proxy", "all_proxy"):
         args += [f"--env={name}=", f"--env={name.upper()}="]
-    return [*args, image, str(limits.timeout_seconds + BACKSTOP_GRACE_SECONDS)]
+    return [*args, image, str(limits.timeout_seconds + BACKSTOP_GRACE_SECONDS), script]
 
 
 def _drain(stream: IO[bytes], sink: IO[bytes], limit: int, overflow: bytes = b"") -> None:
@@ -185,10 +200,14 @@ def run_sandboxed(
     limits: ResourceLimits,
     log_path: Path,
     is_cancelled: Callable[[], bool] = lambda: False,
+    *,
+    data_dir: Path | None = None,
+    script: str = "main.py",
 ) -> SandboxResult:
+    """Run `script` from `code_dir`, which sees `data_dir` as /data."""
     name = container_name(run_id)
     try:
-        _docker(*_create_args(run_id, image, code_dir, limits))
+        _docker(*_create_args(run_id, image, code_dir, limits, data_dir, script))
         return _run_created(name, limits, log_path, is_cancelled)
     finally:
         try:

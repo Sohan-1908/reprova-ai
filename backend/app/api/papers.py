@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.models import ExperimentPlan, Paper, PaperChunk, PaperSection, PaperStatus, Workspace
 from app.db.session import get_db
+from app.experiments.service import remove_files, runs_in
 from app.ingestion import service
 from app.ingestion.arxiv import parse_arxiv_id
 from app.planning import workflow
@@ -112,5 +113,7 @@ def retry_paper(paper: FoundPaper, db: Db) -> Paper:
 @router.delete("/papers/{paper_id}", status_code=204)
 def delete_paper(paper: FoundPaper, db: Db) -> None:
     plans = db.scalars(select(ExperimentPlan.id).where(ExperimentPlan.paper_id == paper.id)).all()
+    runs = runs_in(db, ExperimentPlan.paper_id == paper.id)
     service.delete_paper(db, paper)
+    remove_files(runs)
     workflow.forget(plans)
