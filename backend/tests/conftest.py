@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 from collections.abc import Iterator
 
 import pytest
@@ -34,6 +36,7 @@ def database(tmp_path_factory, alembic_config) -> Iterator[None]:
         url = server.get_uri()
 
     os.environ["REPROVA_DATABASE_URL"] = url
+    os.environ["REPROVA_STORAGE_DIR"] = str(tmp_path_factory.mktemp("storage"))
     get_settings.cache_clear()
     command.upgrade(alembic_config, "head")
     yield
@@ -48,6 +51,18 @@ def sessions(database) -> Iterator[sessionmaker[Session]]:
     tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
     with get_engine().begin() as connection:
         connection.execute(text(f"TRUNCATE {tables} CASCADE"))
+
+
+@pytest.fixture(scope="session")
+def docker() -> None:
+    """Skip without Docker on a laptop, but never in CI, where a skip would hide a gap."""
+    if (
+        shutil.which("docker") is None
+        or subprocess.run(["docker", "info"], capture_output=True).returncode != 0
+    ):
+        if os.environ.get("CI"):
+            pytest.fail("Docker is required in CI")
+        pytest.skip("Docker is not running")
 
 
 @pytest.fixture

@@ -1,0 +1,40 @@
+"""PID 1 inside the sandbox: run /workspace/main.py, then send /output to the host.
+
+The container has no writable host folder. Experiment output goes to stderr (the log), and
+stdout carries one tar stream of the files in /output. The host treats both as untrusted.
+"""
+
+import os
+import signal
+import subprocess
+import sys
+import tarfile
+
+BACKSTOP_SECONDS = int(sys.argv[1])  # The host enforces the real limit; this covers its death.
+
+
+def main() -> int:
+    process = subprocess.Popen(
+        [sys.executable, "/workspace/main.py"],
+        stdin=subprocess.DEVNULL,
+        stdout=sys.stderr.fileno(),
+        cwd="/workspace",
+    )
+    try:
+        code = process.wait(timeout=BACKSTOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        code = 124
+    try:
+        os.kill(-1, signal.SIGKILL)  # Nothing may keep changing /output while it is read.
+    except ProcessLookupError:
+        pass
+
+    with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as archive:
+        for entry in os.scandir("/output"):
+            if entry.is_file(follow_symlinks=False):
+                archive.add(entry.path, arcname=entry.name, recursive=False)
+    sys.stdout.buffer.flush()
+    return code if code >= 0 else 128 - code
+
+
+sys.exit(main())

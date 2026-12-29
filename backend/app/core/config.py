@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://reprova:reprova@localhost:5432/reprova"
     worker_poll_seconds: float = 1.0
     job_lease_seconds: int = 60
+    storage_dir: Path = REPO_ROOT / "storage"
+
+    # Upper bounds for any run, whatever its plan asks for.
+    sandbox_max_cpus: float = 4
+    sandbox_max_memory_mb: int = 4096
+    sandbox_max_timeout_seconds: int = 3600
 
     @field_validator("database_url")
     @classmethod

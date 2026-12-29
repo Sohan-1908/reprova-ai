@@ -4,13 +4,14 @@ Turns machine-learning papers into traceable, reviewable reproduction experiment
 plans that separate reported facts from assumptions, approved sandboxed runs, and a comparison
 with the paper's reported result.
 
-**Status:** early development. Only the foundation exists so far; see
+**Status:** early development. The foundation and the experiment sandbox exist so far; see
 [implementation status](docs/IMPLEMENTATION_STATUS.md) for what works today.
 
 ## Run it
 
 You need Python 3.11 or 3.12, [uv](https://docs.astral.sh/uv/) and Node 20.17+ (20.x).
-Docker is optional for now: without it, an embedded Postgres is used.
+Docker is needed to run experiments and for the main database. Without it the app still starts,
+using a separate embedded Postgres.
 
 ```
 npm ci --prefix frontend
@@ -20,19 +21,28 @@ uv run --project backend python scripts/dev.py
 Then open http://127.0.0.1:5173. Add `--check` to the second command to start everything, smoke
 test it and stop.
 
+To run the sample experiment in the sandbox, keep that running and, in a second terminal:
+
+```
+uv run --project backend python scripts/run_sample.py
+```
+
+The first run also builds the sandbox image, which needs internet access.
+
 ## Test it
 
 ```
 cd backend
 uv run pytest
-uv run ruff check . ../scripts
+uv run ruff check . ../scripts ../sandbox
 
 cd ../frontend
 npm test
 npm run build
 ```
 
-Backend tests use a throwaway embedded Postgres unless `TEST_DATABASE_URL` is set.
+Backend tests use a throwaway embedded Postgres unless `TEST_DATABASE_URL` is set. Sandbox tests
+are skipped if Docker is not running.
 
 ## Documentation
 

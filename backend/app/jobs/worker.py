@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.db.models import Job
 from app.db.session import get_sessionmaker
+from app.experiments.service import execute_run, fail_lost_runs
 from app.jobs import queue
 
 log = logging.getLogger("reprova.worker")
@@ -22,7 +23,7 @@ def ping(payload: dict[str, Any]) -> None:
     """No-op job used by the smoke test."""
 
 
-HANDLERS: dict[str, Handler] = {"ping": ping}
+HANDLERS: dict[str, Handler] = {"ping": ping, "experiment_run": execute_run}
 
 
 def _renew_lease(
@@ -92,6 +93,7 @@ def main() -> None:
         while True:
             try:
                 worked = run_one(sessions, settings.job_lease_seconds)
+                fail_lost_runs()
             except OperationalError:
                 log.exception("database unavailable")
                 worked = False
