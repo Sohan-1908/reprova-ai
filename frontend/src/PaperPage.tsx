@@ -12,7 +12,10 @@ import {
   type Paper,
   type Section,
 } from "./api";
+import { Chat } from "./Chat";
 import { PdfViewer } from "./PdfViewer";
+
+const TABS = { overview: "Overview", ask: "Ask", text: "Extracted text" };
 
 function pagesLabel(chunk: Chunk) {
   return chunk.page_start === chunk.page_end
@@ -65,8 +68,9 @@ export default function PaperPage() {
   // The selected passage lives in the address, so any passage can be linked to.
   const [params, setParams] = useSearchParams();
   const chunkId = params.get("chunk");
+  const quotePage = Number(params.get("page")); // a passage can span pages; 0 if not given
   const [page, setPage] = useState(1);
-  const [tab, setTab] = useState<"overview" | "text">(chunkId ? "text" : "overview");
+  const [tab, setTab] = useState<keyof typeof TABS>(chunkId ? "text" : "overview");
 
   const paper = useQuery({
     queryKey: ["paper", paperId],
@@ -90,9 +94,9 @@ export default function PaperPage() {
 
   useEffect(() => {
     if (!selected) return;
-    setPage(selected.regions[0]?.page ?? selected.page_start);
+    setPage(quotePage || (selected.regions[0]?.page ?? selected.page_start));
     document.getElementById(`chunk-${selected.id}`)?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  }, [selected, quotePage]);
 
   function openSection(section: Section) {
     setParams({}, { replace: true });
@@ -172,7 +176,7 @@ export default function PaperPage() {
         className="flex min-h-0 flex-col border-l border-slate-200 bg-white"
       >
         <div role="tablist" className="flex border-b border-slate-200 text-sm font-medium">
-          {(["overview", "text"] as const).map((name) => (
+          {(Object.keys(TABS) as (keyof typeof TABS)[]).map((name) => (
             <button
               key={name}
               type="button"
@@ -183,12 +187,20 @@ export default function PaperPage() {
                 tab === name ? "border-indigo-700 text-indigo-700" : "border-transparent"
               }`}
             >
-              {name === "overview" ? "Overview" : "Extracted text"}
+              {TABS[name]}
             </button>
           ))}
         </div>
         <div role="tabpanel" className="min-h-0 flex-1 overflow-auto">
           {tab === "overview" && <Overview paper={paper.data} />}
+          {/* Stays mounted, so that switching tabs does not lose an answer on its way. */}
+          <div hidden={tab !== "ask"} className="h-full">
+            <Chat
+              paperId={paperId}
+              openChunk={chunkId}
+              onOpen={(chunk, page) => setParams({ chunk, page: String(page) }, { replace: true })}
+            />
+          </div>
           {tab === "text" && content.isPending && <p className="p-4">Loading text…</p>}
           {tab === "text" && content.isError && (
             <p role="alert" className="p-4 text-red-700">

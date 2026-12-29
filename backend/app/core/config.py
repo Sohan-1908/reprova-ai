@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 1.0
     job_lease_seconds: int = 60
     storage_dir: Path = REPO_ROOT / "storage"
+    models_dir: Path = REPO_ROOT / "storage" / "models"
+
+    # Any server with an OpenAI-style chat API and JSON schema output, such as a local Ollama.
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    groq_api_key: SecretStr | None = None  # only ever sent to Groq
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_small_model: str = "openai/gpt-oss-20b"  # rewrites follow-up questions
 
     max_pdf_mb: int = 50
     pdf_parse_timeout_seconds: int = 120

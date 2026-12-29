@@ -46,9 +46,13 @@ const content = {
 
 function open(path: string, status = "ready") {
   const routes = [{ path: "/papers/:paperId", element: <PaperPage /> }];
-  return renderApp(routes, path, async (input) =>
-    Response.json(String(input).endsWith("/content") ? content : { ...paper, status }),
-  );
+  return renderApp(routes, path, async (input) => {
+    const url = String(input);
+    if (url.endsWith("/conversations")) return Response.json([]);
+    if (url.endsWith("/chat/settings"))
+      return Response.json({ provider: "Groq", model: "m", ready: true });
+    return Response.json(url.endsWith("/content") ? content : { ...paper, status });
+  });
 }
 
 test("choosing a passage opens its page and puts it in the address", async () => {
@@ -64,6 +68,11 @@ test("choosing a passage opens its page and puts it in the address", async () =>
 test("a link to a passage opens it directly", async () => {
   open("/papers/p?chunk=c1");
   await screen.findByText("viewer page 3, 1 highlights");
+});
+
+test("a link to a quote opens the page the quote is on", async () => {
+  open("/papers/p?chunk=c2&page=8");
+  await screen.findByText("viewer page 8, 2 highlights");
 });
 
 test("choosing a section opens its page and clears the passage", async () => {

@@ -27,6 +27,7 @@ from app.db.session import get_sessionmaker
 from app.ingestion import arxiv
 from app.ingestion.pdf import ParsedPaper
 from app.jobs import queue
+from app.retrieval import models, search
 
 log = logging.getLogger("reprova.ingestion")
 
@@ -152,7 +153,9 @@ def _ingest(paper_id: uuid.UUID) -> None:
     if paper.source is PaperSource.ARXIV and paper.content_hash is None:
         _download(paper)
     _set(paper_id, status=PaperStatus.PARSING)
-    _store(paper, parse_in_subprocess(pdf_path(paper_id)))
+    parsed = parse_in_subprocess(pdf_path(paper_id))
+    _set(paper_id, status=PaperStatus.INDEXING)
+    _store(paper, parsed, _embed(parsed))
 
 
 def _download(paper: Paper) -> None:
@@ -200,7 +203,18 @@ def parse_in_subprocess(path: Path) -> ParsedPaper:
     return ParsedPaper.model_validate_json(result.stdout)
 
 
-def _store(paper: Paper, parsed: ParsedPaper) -> None:
+def _embed(parsed: ParsedPaper) -> list[Any]:
+    try:
+        models.download()
+    except OSError as exc:
+        log.exception("could not download the search models")
+        raise IngestionError("The search models could not be downloaded. Try again later.") from exc
+    headings = [s.heading for s in parsed.sections]
+    passages = [(None if c.section is None else headings[c.section], c.text) for c in parsed.chunks]
+    return models.embed_passages(search.index_texts(passages))
+
+
+def _store(paper: Paper, parsed: ParsedPaper, embeddings: list[Any]) -> None:
     with get_sessionmaker()() as db:
         current = db.get(Paper, paper.id, with_for_update=True)
         if current is None:
@@ -222,7 +236,7 @@ def _store(paper: Paper, parsed: ParsedPaper) -> None:
             for position, section in enumerate(parsed.sections)
         )
         db.flush()
-        for position, chunk in enumerate(parsed.chunks):
+        for position, (chunk, vector) in enumerate(zip(parsed.chunks, embeddings, strict=True)):
             pages = [region.page for region in chunk.regions]
             db.add(
                 PaperChunk(
@@ -234,6 +248,7 @@ def _store(paper: Paper, parsed: ParsedPaper) -> None:
                     page_start=min(pages),
                     page_end=max(pages),
                     regions=[region.model_dump() for region in chunk.regions],
+                    embedding=vector,
                 )
             )
         # arXiv's own metadata is more reliable than text read from the page.

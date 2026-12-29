@@ -4,8 +4,8 @@ Turns machine-learning papers into traceable, reviewable reproduction experiment
 plans that separate reported facts from assumptions, approved sandboxed runs, and a comparison
 with the paper's reported result.
 
-**Status:** early development. You can add papers and read them with
-located passages, and run a sample experiment in the sandbox; see
+**Status:** early development. You can add papers, read them with located passages, ask questions
+answered with checked quotes, and run a sample experiment in the sandbox; see
 [implementation status](docs/IMPLEMENTATION_STATUS.md) for what works today.
 
 ## Run it
@@ -18,6 +18,10 @@ using a separate embedded Postgres.
 npm ci --prefix frontend
 uv run --project backend python scripts/dev.py
 ```
+
+The first paper you add also downloads the search models (225 MB). To ask questions, copy
+`.env.example` to `.env` and add a free [Groq](https://console.groq.com/keys) key. Your question and
+the matching passages are sent to Groq, so do not use it for confidential papers.
 
 Then open http://127.0.0.1:5173. Add `--check` to the second command to start everything, smoke
 test it and stop.
@@ -43,7 +47,18 @@ npm run build
 ```
 
 Backend tests use a throwaway embedded Postgres unless `TEST_DATABASE_URL` is set. Sandbox tests
-are skipped if Docker is not running.
+are skipped if Docker is not running. One test uses the real search models and downloads them if
+needed; leave it out with `-m "not real_models"`.
+
+## Measure it
+
+```
+uv run --project backend python evals/rag/retrieval.py     # search only, no LLM
+uv run --project backend python evals/rag/answers.py       # about 25 minutes on Groq's free plan
+```
+
+The questions, with the quotes that answer them, are in `evals/rag/questions.json`. Scores are in
+the [implementation status](docs/IMPLEMENTATION_STATUS.md).
 
 ## Documentation
 

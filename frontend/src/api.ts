@@ -66,6 +66,37 @@ export interface PaperContent {
   chunks: Chunk[];
 }
 
+export interface ChatSettings {
+  provider: string;
+  model: string;
+  ready: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  created_at: string;
+}
+
+export interface Citation {
+  chunk_id: string;
+  page: number;
+  section: string | null;
+  quote: string;
+}
+
+/** A question with its answer. Every citation was checked against the paper's text. */
+export interface Exchange {
+  id: string;
+  conversation_id: string;
+  question: string;
+  search_query: string;
+  statements: { text: string; citations: Citation[] }[];
+  missing: string | null;
+  removed: number;
+  passages: string[];
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, init);
   if (!response.ok) {
@@ -102,6 +133,18 @@ export const getPaperContent = (id: string) => request<PaperContent>(`/papers/${
 export const retryPaper = (id: string) => request<Paper>(`/papers/${id}/retry`, { method: "POST" });
 export const deletePaper = (id: string) => request<void>(`/papers/${id}`, { method: "DELETE" });
 export const paperFileUrl = (id: string) => `/api/papers/${id}/file`;
+
+export const getChatSettings = () => request<ChatSettings>("/chat/settings");
+export const listConversations = (paperId: string) =>
+  request<Conversation[]>(`/papers/${paperId}/conversations`);
+export const getConversation = (id: string) => request<Exchange[]>(`/conversations/${id}`);
+export const deleteConversation = (id: string) =>
+  request<void>(`/conversations/${id}`, { method: "DELETE" });
+export const askQuestion = (paperId: string, question: string, conversationId: string | null) =>
+  request<Exchange>(
+    `/papers/${paperId}/questions`,
+    postJson({ question, conversation_id: conversationId }),
+  );
 
 export const isProcessing = (paper: Paper) =>
   paper.status !== "ready" && paper.status !== "failed";

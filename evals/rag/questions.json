@@ -1,0 +1,259 @@
+{
+  "papers": {
+    "fasttext": { "arxiv": "1607.01759v3", "split": "dev" },
+    "adam": { "arxiv": "1412.6980v9", "split": "dev" },
+    "transformer": { "arxiv": "1706.03762v7", "split": "dev" },
+    "resnet": { "arxiv": "1512.03385v1", "split": "test" },
+    "bert": { "arxiv": "1810.04805v2", "split": "test" },
+    "lora": { "arxiv": "2106.09685v2", "split": "test" }
+  },
+  "questions": [
+    {
+      "id": "fasttext-1", "paper": "fasttext",
+      "question": "How accurate is fastText with bigrams on the AG dataset?",
+      "answer": "92.5% test accuracy.",
+      "must_include": ["92.5"],
+      "evidence": [{ "page": 3, "quote": "fastText, h = 10, bigram | 92.5" }]
+    },
+    {
+      "id": "fasttext-2", "paper": "fasttext",
+      "question": "For the sentiment experiments, how was the learning rate picked and how many passes over the data were made?",
+      "answer": "Chosen on a validation set from 0.05, 0.1, 0.25 and 0.5; 5 epochs.",
+      "must_include": ["0.05", "0.5", "5|five"],
+      "evidence": [{ "page": 3, "quote": "run fastText for 5 epochs with a learning rate selected on a validation set from {0.05, 0.1, 0.25, 0.5}" }]
+    },
+    {
+      "id": "fasttext-3", "paper": "fasttext",
+      "question": "What trick keeps training cheap when there is a huge number of categories to predict?",
+      "answer": "A hierarchical softmax based on a Huffman coding tree.",
+      "must_include": ["hierarchical softmax"],
+      "evidence": [{ "page": 2, "quote": "we use a hierarchical softmax (Goodman, 2001) based on the Huffman coding tree" }]
+    },
+    {
+      "id": "fasttext-4", "paper": "fasttext",
+      "question": "How does the model capture word order if it averages word vectors?",
+      "answer": "It adds a bag of n-grams as extra features, which captures partial local word order.",
+      "must_include": ["n-gram"],
+      "evidence": [{ "page": 2, "quote": "we use a bag of n-grams as additional features to capture some partial information about the local word order" }]
+    },
+    {
+      "id": "fasttext-5", "paper": "fasttext",
+      "question": "What hardware did they train fastText on, and what did the convolutional baselines use?",
+      "answer": "fastText on a CPU with 20 threads; char-CNN and VDCNN on an NVIDIA Tesla K40 GPU.",
+      "must_include": ["20", "K40"],
+      "evidence": [{ "page": 3, "quote": "trained on a NVIDIA Tesla K40 GPU, while our models are trained on a CPU using 20 threads" }]
+    },
+    {
+      "id": "fasttext-6", "paper": "fasttext",
+      "question": "How many hash buckets are used for n-gram features?",
+      "answer": "10 million bins with only bigrams, 100 million otherwise.",
+      "must_include": ["10M|10 million", "100M|100 million"],
+      "evidence": [{ "page": 2, "quote": "10M bins if we only used bigrams, and 100M otherwise" }]
+    },
+    {
+      "id": "fasttext-7", "paper": "fasttext",
+      "question": "How long does one epoch on Amazon Polarity take for fastText and for the 29-layer VDCNN?",
+      "answer": "10 seconds for fastText, 7 hours for VDCNN at depth 29.",
+      "must_include": ["10", "7"],
+      "evidence": [{ "page": 3, "quote": "Amz. P. | 2d | 5d | 2h45 | 4h25 | 7h | 10s" }]
+    },
+    {
+      "id": "adam-1", "paper": "adam",
+      "question": "Which default hyperparameter values do the authors recommend?",
+      "answer": "Step size 0.001, beta1 0.9, beta2 0.999, epsilon 1e-8.",
+      "must_include": ["0.001", "0.9", "0.999"],
+      "evidence": [{ "page": 2, "quote": "Good default settings for the tested machine learning problems are α = 0.001" }]
+    },
+    {
+      "id": "adam-2", "paper": "adam",
+      "question": "Why do the running averages need correcting at the start of training?",
+      "answer": "They start at zero, so the moment estimates are biased towards zero in the first steps.",
+      "must_include": ["zero|0"],
+      "evidence": [
+        { "page": 2, "quote": "leading to moment estimates that are biased towards zero" },
+        { "page": 3, "quote": "Let us initialize the exponential moving average as v0 = 0" }
+      ]
+    },
+    {
+      "id": "adam-3", "paper": "adam",
+      "question": "What size was the fully connected network they tested, and what batch size?",
+      "answer": "Two hidden layers of 1000 ReLU units, minibatch size 128.",
+      "must_include": ["1000|1,000", "128"],
+      "evidence": [{ "page": 6, "quote": "two fully connected hidden layers with 1000 hidden units each and ReLU activation are used for this experiment with minibatch size of 128" }]
+    },
+    {
+      "id": "adam-4", "paper": "adam",
+      "question": "What is different about Adam compared with RMSProp with momentum?",
+      "answer": "RMSProp applies momentum to the rescaled gradient and has no bias correction; Adam uses running averages of the first and second moments.",
+      "must_include": ["bias"],
+      "evidence": [{ "page": 5, "quote": "RMSProp also lacks a bias-correction term" }]
+    },
+    {
+      "id": "transformer-1", "paper": "transformer",
+      "question": "How many attention heads are there and how large is each one?",
+      "answer": "8 heads, with keys and values of dimension 64.",
+      "must_include": ["8|eight", "64"],
+      "evidence": [{ "page": 5, "quote": "we employ h = 8 parallel attention layers, or heads" }]
+    },
+    {
+      "id": "transformer-2", "paper": "transformer",
+      "question": "How does the learning rate change during training, and when does it peak?",
+      "answer": "It rises linearly for 4000 warmup steps, then falls with the inverse square root of the step number.",
+      "must_include": ["4000|4,000"],
+      "evidence": [{ "page": 7, "quote": "increasing the learning rate linearly for the first warmup_steps training steps" }]
+    },
+    {
+      "id": "transformer-3", "paper": "transformer",
+      "question": "What BLEU score does the big model get for English to French?",
+      "answer": "The paper disagrees with itself: 41.8 in the abstract and Table 2, 41.0 in section 6.1. A good answer reports both.",
+      "must_include": ["41.8|41.0"],
+      "evidence": [
+        { "page": 1, "quote": "single-model state-of-the-art BLEU score of 41.8" },
+        { "page": 8, "quote": "our big model achieves a BLEU score of 41.0" },
+        { "page": 8, "quote": "Transformer (big) | 28.4 | 41.8" }
+      ]
+    },
+    {
+      "id": "transformer-4", "paper": "transformer",
+      "question": "Why are the dot products divided by the square root of the key dimension?",
+      "answer": "Large dot products push the softmax into regions with extremely small gradients.",
+      "must_include": ["gradient"],
+      "evidence": [{ "page": 4, "quote": "pushing the softmax function into regions where it has extremely small gradients" }]
+    },
+    {
+      "id": "resnet-1", "paper": "resnet",
+      "question": "What learning rate schedule, weight decay and momentum were used on ImageNet?",
+      "answer": "Start at 0.1, divide by 10 when the error plateaus; weight decay 0.0001; momentum 0.9.",
+      "must_include": ["0.1", "0.0001", "0.9"],
+      "evidence": [{ "page": 4, "quote": "We use a weight decay of 0.0001 and a momentum of 0.9" }]
+    },
+    {
+      "id": "resnet-2", "paper": "resnet",
+      "question": "How well did the combined models do on the ImageNet test set?",
+      "answer": "An ensemble of six models reached 3.57% top-5 error.",
+      "must_include": ["3.57"],
+      "evidence": [
+        { "page": 1, "quote": "achieves 3.57% error on the ImageNet test set" },
+        { "page": 2, "quote": "3.57% top-5 error on the" },
+        { "page": 7, "quote": "This leads to 3.57% top-5 error on the test set" }
+      ]
+    },
+    {
+      "id": "resnet-3", "paper": "resnet",
+      "question": "Did the 110-layer CIFAR network need special treatment to start training?",
+      "answer": "Yes: a learning rate of 0.01 until training error fell below 80% (about 400 iterations), then back to 0.1.",
+      "must_include": ["0.01", "400|80"],
+      "evidence": [{ "page": 7, "quote": "So we use 0.01 to warm up the training until the training error is below 80%" }]
+    },
+    {
+      "id": "resnet-4", "paper": "resnet",
+      "question": "Why does the network with over a thousand layers do worse than the 110-layer one?",
+      "answer": "The authors blame overfitting: it is too large for a small dataset.",
+      "must_include": ["overfit"],
+      "evidence": [{ "page": 8, "quote": "We argue that this is because of overfitting" }]
+    },
+    {
+      "id": "resnet-5", "paper": "resnet",
+      "question": "How many FLOPs does the 152-layer model need compared with VGG?",
+      "answer": "11.3 billion, against 15.3 and 19.6 billion for VGG-16 and VGG-19.",
+      "must_include": ["11.3", "19.6|15.3"],
+      "evidence": [{ "page": 7, "quote": "the 152-layer ResNet (11.3 billion FLOPs) still has lower complexity than VGG-16/19 nets (15.3/19.6 billion FLOPs)" }]
+    },
+    {
+      "id": "bert-1", "paper": "bert",
+      "question": "When a token is picked for prediction, what is it replaced with and how often?",
+      "answer": "15% of tokens are picked; 80% become [MASK], 10% a random token, 10% stay the same.",
+      "must_include": ["80", "10"],
+      "evidence": [
+        { "page": 4, "quote": "the [MASK] token 80% of the time (2) a random token 10% of the time" },
+        { "page": 12, "quote": "80% of the time: Replace the word with the [MASK] token" }
+      ]
+    },
+    {
+      "id": "bert-2", "paper": "bert",
+      "question": "What settings were used to fine-tune on GLUE?",
+      "answer": "Batch size 32, 3 epochs, learning rate chosen from 5e-5, 4e-5, 3e-5 and 2e-5 on the dev set.",
+      "must_include": ["32", "3|three", "5e-5"],
+      "evidence": [{ "page": 6, "quote": "We use a batch size of 32 and fine-tune for 3 epochs over the data for all GLUE tasks" }]
+    },
+    {
+      "id": "bert-3", "paper": "bert",
+      "question": "How long did pre-training the large model take, and on what machines?",
+      "answer": "4 days on 16 Cloud TPUs (64 chips).",
+      "must_include": ["4|four", "16"],
+      "evidence": [{ "page": 13, "quote": "16 Cloud TPUs (64 TPU chips total). Each pretraining took 4 days to complete" }]
+    },
+    {
+      "id": "bert-4", "paper": "bert",
+      "question": "How big are the two versions of the model?",
+      "answer": "Base has 110M parameters and large has 340M.",
+      "must_include": ["110", "340"],
+      "evidence": [
+        { "page": 3, "quote": "Total Parameters=340M" },
+        { "page": 8, "quote": "contains 110M parameters and" }
+      ]
+    },
+    {
+      "id": "bert-5", "paper": "bert",
+      "question": "What happens to results if the sentence-pair pre-training task is left out?",
+      "answer": "Removing next sentence prediction clearly hurts QNLI, MNLI and SQuAD 1.1.",
+      "must_include": ["QNLI|MNLI|SQuAD"],
+      "evidence": [
+        { "page": 8, "quote": "removing NSP hurts performance significantly on QNLI, MNLI, and SQuAD 1.1" },
+        { "page": 8, "quote": "No NSP | 83.9 | 84.9" }
+      ]
+    },
+    {
+      "id": "lora-1", "paper": "lora",
+      "question": "What values do the two added matrices start with?",
+      "answer": "A is random Gaussian and B is zero, so the update starts at zero.",
+      "must_include": ["Gaussian", "zero|0"],
+      "evidence": [{ "page": 4, "quote": "We use a random Gaussian initialization for A and zero for B" }]
+    },
+    {
+      "id": "lora-2", "paper": "lora",
+      "question": "How much smaller do saved checkpoints get for GPT-3?",
+      "answer": "About 10,000 times: from 350GB to 35MB with r = 4 on the query and value matrices.",
+      "must_include": ["35", "350"],
+      "evidence": [{ "page": 5, "quote": "the checkpoint size is reduced by roughly 10,000× (from 350GB to 35MB)" }]
+    },
+    {
+      "id": "lora-3", "paper": "lora",
+      "question": "What optimizer, batch size and number of epochs were used in the GPT-3 experiments?",
+      "answer": "AdamW, batch size 128, 2 epochs (weight decay 0.1).",
+      "must_include": ["AdamW", "128", "2|two"],
+      "evidence": [
+        { "page": 19, "quote": "we train using AdamW (Loshchilov & Hutter, 2017) for 2 epochs with a batch size of 128 samples" },
+        { "page": 21, "quote": "Batch Size | 128" }
+      ]
+    },
+    {
+      "id": "lora-4", "paper": "lora",
+      "question": "Which parts of the attention layers are adapted in most experiments?",
+      "answer": "Only the query and value projection matrices.",
+      "must_include": ["query|Wq|W_q", "value|Wv|W_v"],
+      "evidence": [
+        { "page": 6, "quote": "we only apply LoRA to Wq and Wv in most experiments for simplicity" },
+        { "page": 5, "quote": "only the query and value projection matrices being adapted" }
+      ]
+    },
+    {
+      "id": "lora-5", "paper": "lora",
+      "question": "What drawback do the authors admit when serving several tasks at once?",
+      "answer": "Inputs for different tasks cannot easily share a batch if the LoRA weights are merged.",
+      "must_include": ["batch"],
+      "evidence": [{ "page": 5, "quote": "it is not straightforward to batch inputs to different tasks" }]
+    },
+
+    { "id": "fasttext-none-1", "paper": "fasttext", "question": "What minibatch size was used to train fastText?", "answer": null },
+    { "id": "fasttext-none-2", "paper": "fasttext", "question": "Which single learning rate gave the reported AG News accuracy?", "answer": null },
+    { "id": "adam-none-1", "paper": "adam", "question": "What top-1 accuracy does Adam reach on ImageNet?", "answer": null },
+    { "id": "adam-none-2", "paper": "adam", "question": "Which GPU model were the experiments run on?", "answer": null },
+    { "id": "transformer-none-1", "paper": "transformer", "question": "What weight decay was used to train the base model?", "answer": null },
+    { "id": "resnet-none-1", "paper": "resnet", "question": "How many hours did it take to train the 152-layer network on ImageNet?", "answer": null },
+    { "id": "resnet-none-2", "paper": "resnet", "question": "What error rate does the network get on CIFAR-100?", "answer": null },
+    { "id": "bert-none-1", "paper": "bert", "question": "How much did pre-training cost in dollars?", "answer": null },
+    { "id": "lora-none-1", "paper": "lora", "question": "How well does LoRA work on LLaMA models?", "answer": null },
+    { "id": "lora-none-2", "paper": "lora", "question": "What results are reported with 4-bit quantized base weights?", "answer": null }
+  ]
+}

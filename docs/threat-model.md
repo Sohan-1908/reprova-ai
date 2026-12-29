@@ -12,14 +12,18 @@ listen on localhost only. Do not expose them to a network.
 | Runaway container after a crash | Timer inside the container; lost runs are failed and cleaned up | Tested |
 | A web request reaches Docker | Only the worker uses Docker; its socket is never mounted into a container | In place |
 | Code changes before it runs | Snapshot re-hashed just before the run | Tested; approval binding in Milestones 4-5 |
-| Paper contains prompt injection | Paper text delimited as data; fixed output schemas; paper text cannot select tools or approve anything | Milestones 3-4 |
+| Paper contains prompt injection | Paper text delimited as data; fixed output form; the model has no tools; quotes checked by code; answers shown as plain text | Tested for questions; planning in Milestone 4 |
 | Malicious or huge PDF | Type, size and page limits; server-chosen file names; parsing in a separate process with a timeout | Tested |
 | arXiv link used to reach other hosts | Accept arXiv IDs and build the URL ourselves; redirects only to arXiv over HTTPS | Tested |
 | A website reaches the local API by pointing its name at this machine | Only `localhost` and `127.0.0.1` host names are accepted | Tested |
-| Paper text sent to an LLM provider | Shown in the UI; local provider as an option | Milestone 3 |
+| Paper text sent to an LLM provider | Shown next to the question box; only the question, title and 6 passages are sent, plus earlier turns for a follow-up; another server can be set in `.env` | In place |
+| LLM key leaks | Kept in `.env`, sent only to Groq, never logged or returned by the API | Tested |
+| Search models are replaced upstream | Downloaded at a pinned revision as ONNX files, which hold no Python code | In place |
 
 **Remaining risks**
 
+- A hostile paper can still steer an answer by stating false things, and its quotes will be real.
+  Quotes are shown so the reader can judge them.
 - Metrics are written by the experiment itself, so hostile code can report false numbers. Code review
   before approval is the control for that.
 - The PDF parser is separated from the worker process but not sandboxed: a flaw in the PDF library

@@ -1,12 +1,13 @@
 import re
 
+import pymupdf
 import pypdfium2 as pdfium
 import pytest
 
 from app.db.models import ChunkType
 from app.ingestion import pdf
 from app.ingestion.pdf import UnreadablePdf, parse_pdf
-from tests.pdfs import make_landscape, make_locked, make_paper, make_scan
+from tests.pdfs import LOREM, make_landscape, make_locked, make_paper, make_scan
 
 
 def parse(tmp_path, content):
@@ -139,3 +140,26 @@ def test_page_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(pdf, "MAX_PAGES", 2)
     with pytest.raises(UnreadablePdf, match="more than 2 pages"):
         parse(tmp_path, make_paper())
+
+
+def test_regions_say_where_their_text_starts(tmp_path):
+    for chunk in parse(tmp_path, make_paper()).chunks:
+        starts = [region.start for region in chunk.regions]
+        assert starts[0] == 0
+        assert starts == sorted(set(starts))
+        assert starts[-1] < len(chunk.text)
+
+
+def test_powers_are_kept_but_footnote_marks_and_ordinals_are_not_powers(tmp_path):
+    document = pymupdf.open()
+    page = document.new_page(width=600, height=800)
+    page.insert_textbox((60, 60, 540, 200), LOREM * 3, fontsize=10, fontname="tiro")
+    x = 60
+    parts = [("Trained for 60 x 10", 0), ("4", 1), (" steps at 10", 0), ("-8", 1), (" as the 1", 0)]
+    parts += [("st", 1), (" model", 0), ("3", 1), (" of many.", 0)]
+    for text, raised in parts:
+        size = 7 if raised else 10
+        page.insert_text((x, 300 - 4 * raised), text, fontsize=size, fontname="tiro")
+        x += pymupdf.get_text_length(text, "tiro", size)
+    text = " ".join(c.text for c in parse(tmp_path, document.tobytes()).chunks)
+    assert "60 x 10^4 steps at 10^-8 as the 1st model3 of many." in text

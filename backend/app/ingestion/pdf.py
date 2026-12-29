@@ -41,6 +41,7 @@ class Region(BaseModel):
     y0: float
     x1: float
     y1: float
+    start: int = 0  # where this region's text begins in the chunk
 
 
 class ParsedSection(BaseModel):
@@ -162,6 +163,18 @@ def join_paragraphs(paragraphs: list[str]) -> str:
     return text
 
 
+def join_spans(spans: list[dict]) -> str:
+    """Mark a power after a number, so that 60 × 10 to the 4 does not become 60 × 104."""
+    text, size = "", 0.0
+    for span in spans:
+        raised = span["flags"] & pymupdf.TEXT_FONT_SUPERSCRIPT and span["size"] < 0.85 * size
+        if raised and text[-1:].isdigit() and re.match(r"[-\u2212]?\d|[-\u2212]$", span["text"]):
+            text += "^"
+        text += span["text"]
+        size = span["size"]
+    return text
+
+
 def read_rows(block: dict) -> list[Row]:
     """Merge fragments on the same baseline. Justified text can arrive one word at a time."""
     grouped: list[list[dict]] = []
@@ -193,7 +206,7 @@ def read_rows(block: dict) -> list[Row]:
             if gap > 0.4 * size:
                 cells.append("")
                 wide_gap = wide_gap or gap > 1.2 * size
-            cells[-1] += " " + "".join(span["text"] for span in line["spans"])
+            cells[-1] += " " + join_spans(line["spans"])
             rect |= pymupdf.Rect(line["bbox"])
         cells = [text for cell in cells if (text := clean(cell))]
         if cells:
@@ -392,8 +405,12 @@ def make_chunks(blocks: list[Block], section: int | None, heading: str) -> list[
 
     def flush() -> None:
         if pending:
-            text = join_paragraphs([block.text for block in pending])
-            regions = [block.region() for block in pending]
+            texts = [block.text for block in pending]
+            text = join_paragraphs(texts)
+            regions = []
+            for index, block in enumerate(pending):
+                start = len(join_paragraphs(texts[: index + 1])) - len(block.text)
+                regions.append(block.region().model_copy(update={"start": start}))
             chunks.append(
                 ParsedChunk(section=section, content_type=prose, text=text, regions=regions)
             )
@@ -414,14 +431,12 @@ def make_chunks(blocks: list[Block], section: int | None, heading: str) -> list[
 
     for group in groups:
         kind = ChunkType.TABLE if any(b.kind is ChunkType.TABLE for b in group) else group[0].kind
-        chunks.append(
-            ParsedChunk(
-                section=section,
-                content_type=kind,
-                text="\n".join(block.text for block in group),
-                regions=[block.region() for block in group],
-            )
-        )
+        text, regions = "", []
+        for block in group:
+            text += "\n" if text else ""
+            regions.append(block.region().model_copy(update={"start": len(text)}))
+            text += block.text
+        chunks.append(ParsedChunk(section=section, content_type=kind, text=text, regions=regions))
     return chunks
 
 

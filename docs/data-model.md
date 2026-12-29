@@ -7,7 +7,9 @@
 | `workspaces` | A named research project |
 | `papers` | Source, content hash, parse status and metadata. A file is unique per workspace |
 | `paper_sections` | Section tree with 1-based page ranges |
-| `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding (empty until Milestone 3) |
+| `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding |
+| `conversations` | A series of questions about one paper |
+| `exchanges` | Question, how it was understood, checked statements with quotes, what was missing, passages used and model |
 | `jobs` | Background work: status, attempts, lease and error |
 | `experiment_runs` | Status, code hash, config, limits, environment, exit code and times |
 | `run_metrics` | Name, value, unit and split. One value per name and split |
@@ -20,7 +22,6 @@ will be stored as versioned JSON once planning is built.
 
 | Milestone | Tables |
 |---|---|
-| 3 RAG | `conversations`, `messages`, `evidence_spans` |
 | 4 Planning | `paper_facts`, `reported_results`, `experiment_plans`, `approvals` |
 | 5 Generation | `generated_projects`, and a link from each run to its approved project |
 

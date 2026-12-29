@@ -9,11 +9,16 @@ Date: 2026-12-29. Status: accepted.
 | API and worker run on the host, only Postgres in Compose | Avoids giving a container control of Docker |
 | Embedded Postgres (`pgserver`) as a development fallback | Work and tests don't depend on Docker. It runs an older pgvector, so CI tests the Compose image |
 | Two LangGraph graphs | Q&A and reproduction have different lifetimes and approval needs |
-| Groq behind an adapter for the runtime LLM | A 4 GB GPU only fits small local models. Free-tier limits still need checking |
+| Groq behind an adapter for the runtime LLM | A 4 GB GPU only fits small local models. Checked 2026-12-29: 100 requests a day and 8,000 tokens a minute per model |
 | Tolerance fixed at plan approval | Prevents choosing it after seeing the result |
 | Sandbox proven before RAG | It is the riskiest part |
 | Vite 6, happy-dom and react-pdf 10 | Newer versions need a newer Node than 20.17 |
-| No chunk overlap; 1,600 character limit | Fits the 512 token embedding model. Milestone 3 measures whether overlap helps |
+| No chunk overlap; 1,600 character limit | Fits the 512 token embedding model. Overlap did not improve search scores |
+| ONNX Runtime for the search models, not PyTorch | A much smaller install for the same models on a CPU |
+| BM25 in Python, not Postgres full-text search | A paper has a few hundred chunks, and Postgres ranking is not BM25 |
+| Citations checked by exact quote, not by a second LLM | Free, repeatable and cannot be talked round |
+| Q&A in the API, not the worker | A long experiment in the worker must not block questions |
+| Conversations about one paper | Comparing papers comes after the MVP |
 
 **Demo experiment:** *Bag of Tricks for Efficient Text Classification* on AG News. Its settings and
 target value must be read from the PDF, not from memory.

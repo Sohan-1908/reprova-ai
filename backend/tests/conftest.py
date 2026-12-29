@@ -10,9 +10,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core import llm
 from app.core.config import REPO_ROOT, get_settings
 from app.db.models import Base
 from app.db.session import get_engine, get_sessionmaker
+from app.retrieval import models
+from tests import fakes
 
 
 @pytest.fixture(scope="session")
@@ -63,6 +66,23 @@ def docker() -> None:
         if os.environ.get("CI"):
             pytest.fail("Docker is required in CI")
         pytest.skip("Docker is not running")
+
+
+@pytest.fixture(autouse=True)
+def fake_models(request, monkeypatch) -> None:
+    """Search models are replaced everywhere except in tests marked real_models."""
+    if "real_models" in request.keywords:
+        return
+    monkeypatch.setattr(models, "download", lambda: None)
+    monkeypatch.setattr(models, "_embed", fakes.embed)
+    monkeypatch.setattr(models, "rerank", fakes.rerank)
+
+
+@pytest.fixture
+def fake_llm(monkeypatch) -> fakes.FakeLlm:
+    fake = fakes.FakeLlm()
+    monkeypatch.setattr(llm, "complete", fake.complete)
+    return fake
 
 
 @pytest.fixture

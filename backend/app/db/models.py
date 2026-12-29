@@ -166,6 +166,38 @@ class PaperChunk(Base):
     embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIM))
 
 
+class Conversation(Base):
+    """A series of questions about one paper. Its first question serves as its title."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    paper_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Exchange(Base):
+    """A question and its checked answer. Questions that failed are not stored."""
+
+    __tablename__ = "exchanges"
+    __table_args__ = (Index("ix_exchanges_conversation_id", "conversation_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE")
+    )
+    question: Mapped[str] = mapped_column(Text)
+    search_query: Mapped[str] = mapped_column(Text)  # the question as understood in context
+    # [{text, citations: [{chunk_id, page, section, quote}]}]. Empty when the paper has no answer.
+    statements: Mapped[list[dict[str, Any]]]
+    missing: Mapped[str | None] = mapped_column(Text)  # what the passages do not say
+    removed: Mapped[int]  # statements dropped because no quote could be confirmed
+    passages: Mapped[list[str]]  # chunk IDs given to the model, best first
+    model: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
 class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
