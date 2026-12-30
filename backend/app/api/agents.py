@@ -2,10 +2,11 @@
 
 import uuid
 from collections.abc import Sequence
+from statistics import mean, median
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agents import service
@@ -15,28 +16,48 @@ from app.core import llm
 from app.db.models import (
     AgentName,
     AgentRun,
+    AgentStatus,
+    Approval,
+    Comparison,
     Conversation,
+    Decision,
     Exchange,
     ExperimentPlan,
     ExperimentRun,
+    GeneratedProject,
     Paper,
+    PaperProfile,
     PaperStatus,
     RunReport,
 )
 from app.db.session import get_db
 from app.schemas.agents import (
     AgentRunRead,
+    AgentStats,
+    AgentUsage,
+    Decisions,
+    GoalAnalysis,
     GoalAnswer,
+    GoalComparison,
     GoalCreate,
     GoalPlan,
     GoalRead,
     GoalReview,
+    NamedPaper,
 )
 from app.schemas.chat import AskRequest, ExchangeRead
+from app.schemas.profile import (
+    AnalysisRead,
+    ComparisonCreate,
+    ComparisonRead,
+    ComparisonSummary,
+    ProfileRead,
+)
 
 router = APIRouter(tags=["agents"])
 Db = Annotated[Session, Depends(get_db)]
 LISTED_GOALS = 10
+COUNTED = 200  # latest pieces of work of each agent that count for its numbers
 
 
 def need_ai() -> None:
@@ -126,12 +147,13 @@ def _goal(db: Session, work: AgentRun) -> GoalRead:
     answers = []
     for item in result.get("answers", []):
         exchange = db.get(Exchange, uuid.UUID(item["exchange_id"]))
-        paper = db.get(Paper, uuid.UUID(item["paper_id"]))
-        if exchange and paper:
+        # Milestone 7 stored one paper for each answer.
+        ids = item["paper_ids"] if "paper_ids" in item else [item["paper_id"]]
+        papers = [paper for id in ids if (paper := db.get(Paper, uuid.UUID(id)))]
+        if exchange:
             answers.append(
                 GoalAnswer(
-                    paper_id=paper.id,
-                    paper_title=paper.title,
+                    papers=[_named(paper) for paper in papers],
                     exchange=ExchangeRead.model_validate(exchange),
                 )
             )
@@ -151,10 +173,165 @@ def _goal(db: Session, work: AgentRun) -> GoalRead:
         review = report and GoalReview(
             run_id=run.id, name=run.name, status=critic.status, verdict=report.verdict
         )
+    analysis = comparison = None
+    if id := result.get("analysis_id"):
+        if (analyst := db.get(AgentRun, uuid.UUID(id))) and analyst.paper_id:
+            paper = db.get_one(Paper, analyst.paper_id)
+            analysis = GoalAnalysis(paper=_named(paper), status=analyst.status)
+    if id := result.get("comparison_id"):
+        if made := db.get(Comparison, uuid.UUID(id)):
+            status = service.latest(db, AgentRun.comparison_id == made.id)
+            comparison = GoalComparison(id=made.id, title=status.goal, status=status.status)
     return GoalRead(
         **AgentRunRead.model_validate(work).model_dump(),
         note=result.get("note", ""),
         answers=answers,
         plan=plan,
         review=review,
+        analysis=analysis,
+        comparison=comparison,
+    )
+
+
+def _named(paper: Paper) -> NamedPaper:
+    return NamedPaper(id=paper.id, title=service.title_of(paper))
+
+
+@router.get("/agent-usage")
+def agent_usage(db: Db) -> AgentUsage:
+    """How often the agents finish, and what it takes. Counted from their latest work."""
+    agents = []
+    for name in AgentName:
+        works = db.scalars(
+            select(AgentRun)
+            .where(AgentRun.agent == name, AgentRun.finished_at.is_not(None))
+            .order_by(AgentRun.created_at.desc())
+            .limit(COUNTED)
+        ).all()
+        if not works:
+            continue
+        done = [work for work in works if work.status is AgentStatus.DONE]
+        counted = done or works
+        own = [[s for s in work.steps if s["agent"] == name] for work in works]
+        steps = [step for work in own for step in work]
+        tokens = [work.tokens for work in counted if work.tokens]
+        agents.append(
+            AgentStats(
+                agent=name,
+                runs=len(works),
+                done=len(done),
+                failed=len(works) - len(done),
+                steps=mean(len([s for s in w.steps if s["agent"] == name]) for w in counted),
+                refused=sum((s["outcome"] or "").startswith("Refused") for s in steps)
+                / max(len(steps), 1),
+                seconds=median((w.finished_at - w.created_at).total_seconds() for w in counted),
+                tokens=mean(tokens) if tokens else None,
+            )
+        )
+    plans = dict(
+        db.execute(select(Approval.decision, func.count()).group_by(Approval.decision)).all()
+    )
+    return AgentUsage(
+        agents=agents,
+        decisions=Decisions(
+            plans_approved=plans.get(Decision.APPROVED, 0),
+            plans_rejected=plans.get(Decision.REJECTED, 0),
+            runs_approved=db.scalar(
+                select(func.count(ExperimentRun.id)).where(ExperimentRun.approved_hash.is_not(None))
+            ),
+            changes_approved=db.scalar(
+                select(func.count(GeneratedProject.id)).where(GeneratedProject.change.is_not(None))
+            ),
+        ),
+    )
+
+
+@router.post(
+    "/papers/{paper_id}/analysis",
+    status_code=202,
+    response_model=AgentRunRead,
+    dependencies=[NeedsAi],
+)
+def analyse_paper(paper: FoundPaper, db: Db) -> AgentRun:
+    """Hands the paper to the analyst, who writes its profile. An earlier one stays until then."""
+    if paper.status is not PaperStatus.READY:
+        raise HTTPException(409, "This paper is still being processed")
+    work = service.start_analysis(db, paper)
+    db.commit()
+    return work
+
+
+@router.get("/papers/{paper_id}/analysis")
+def get_analysis(paper: FoundPaper, db: Db) -> AnalysisRead:
+    work = service.latest(db, AgentRun.paper_id == paper.id, AgentRun.agent == AgentName.ANALYST)
+    profile = db.get(PaperProfile, paper.id)
+    return AnalysisRead(
+        profile=profile and ProfileRead.model_validate(profile),
+        work=work and AgentRunRead.model_validate(work),
+    )
+
+
+@router.post("/workspaces/{workspace_id}/comparisons", status_code=202, dependencies=[NeedsAi])
+def compare_papers(workspace: FoundWorkspace, body: ComparisonCreate, db: Db) -> ComparisonRead:
+    """Puts papers side by side. Papers without a profile get one first."""
+    papers = []
+    for id in dict.fromkeys(body.paper_ids):
+        paper = db.get(Paper, id)
+        if paper is None or paper.workspace_id != workspace.id:
+            raise HTTPException(404, "Paper not found")
+        if paper.status is not PaperStatus.READY:
+            raise HTTPException(409, "One of the papers is still being processed")
+        papers.append(paper)
+    if len(papers) < 2:
+        raise HTTPException(422, "Choose at least two different papers")
+    made = service.start_comparison(db, papers, body.focus)
+    db.commit()
+    return _comparison(db, made)
+
+
+@router.get("/workspaces/{workspace_id}/comparisons")
+def list_comparisons(workspace: FoundWorkspace, db: Db) -> list[ComparisonSummary]:
+    query = select(Comparison).where(Comparison.workspace_id == workspace.id)
+    found = db.scalars(query.order_by(Comparison.created_at.desc())).all()
+    return [ComparisonSummary.model_validate(_comparison(db, made)) for made in found]
+
+
+def find_comparison(id: uuid.UUID, db: Db) -> Comparison:
+    made = db.get(Comparison, id)
+    if made is None:
+        raise HTTPException(404, "Comparison not found")
+    return made
+
+
+FoundComparison = Annotated[Comparison, Depends(find_comparison)]
+
+
+@router.get("/comparisons/{id}")
+def get_comparison(made: FoundComparison, db: Db) -> ComparisonRead:
+    return _comparison(db, made)
+
+
+@router.delete("/comparisons/{id}", status_code=204)
+def delete_comparison(made: FoundComparison, db: Db) -> None:
+    work = service.latest(db, AgentRun.comparison_id == made.id)
+    if work.status in service.ACTIVE:
+        raise HTTPException(409, "The papers are still being compared")
+    db.delete(made)
+    db.commit()
+
+
+def _comparison(db: Session, made: Comparison) -> ComparisonRead:
+    work = service.latest(db, AgentRun.comparison_id == made.id)
+    return ComparisonRead(
+        id=made.id,
+        workspace_id=made.workspace_id,
+        title=work.goal,
+        focus=made.focus,
+        status=work.status,
+        created_at=made.created_at,
+        papers=made.papers,
+        points=made.points,
+        removed=made.removed,
+        model=made.model,
+        work=AgentRunRead.model_validate(work),
     )

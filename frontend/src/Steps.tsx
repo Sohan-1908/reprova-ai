@@ -3,6 +3,8 @@ import type { AgentStep } from "./api";
 const AGENTS: Record<string, string> = {
   supervisor: "Supervisor",
   research: "Research agent",
+  analyst: "Analyst",
+  comparer: "Comparison",
   planner: "Planning agent",
   coder: "Coding agent",
   critic: "Critic",
@@ -11,6 +13,13 @@ const AGENTS: Record<string, string> = {
 /** What a tool does in words, and which of its inputs to show. */
 const TOOLS: Record<string, [string, string?]> = {
   ask_paper: ["Ask the research agent", "question"],
+  ask_library: ["Ask all papers", "question"],
+  analyse_paper: ["Send a paper to the analyst"],
+  compare_papers: ["Compare papers", "focus"],
+  search_library: ["Search the papers", "query"],
+  take_notes: ["Take notes"],
+  profile_paper: ["Have the analyst read", "paper"],
+  find_differences: ["Look for what they share and differ in"],
   plan_reproduction: ["Start a reproduction plan", "result"],
   review_run: ["Send a run to the critic"],
   finish: ["Finish"],
@@ -32,11 +41,11 @@ const TOOLS: Record<string, [string, string?]> = {
   repair_code: ["Repair the code"],
 };
 
-const agentName = (agent: string) => AGENTS[agent] ?? agent;
+export const agentName = (agent: string) => AGENTS[agent] ?? agent;
 
 function Step({ step, nested, live }: { step: AgentStep; nested: boolean; live: boolean }) {
   const [words, detail] = TOOLS[step.tool] ?? [step.tool.replaceAll("_", " ")];
-  const shown = detail ? step.input[detail] : undefined;
+  const shown = detail ? step.input[detail] || undefined : undefined;
   const refused = step.outcome?.startsWith("Refused") || step.outcome?.startsWith("Not accepted");
   return (
     <li className={`relative border-l border-line-strong pb-3 pl-4 last:pb-0 ${nested ? "ml-5" : ""}`}>

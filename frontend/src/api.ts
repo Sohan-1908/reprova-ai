@@ -35,7 +35,17 @@ export interface Paper {
   year: number | null;
   page_count: number | null;
   extraction_warnings: string[];
+  tags: string[];
   created_at: string;
+}
+
+export interface FoundPassage {
+  paper_id: string;
+  paper_title: string;
+  chunk_id: string;
+  page: number;
+  section: string | null;
+  text: string;
 }
 
 export interface Section {
@@ -87,6 +97,8 @@ export interface Citation {
   page: number;
   section: string | null;
   quote: string;
+  /** Missing in answers from before questions to several papers. */
+  paper_id?: string | null;
 }
 
 /** One decision of an agent. It has no outcome while its tool is running. */
@@ -112,9 +124,100 @@ export interface AgentRun {
 /** A goal for the supervisor, with what came of it. */
 export interface Goal extends AgentRun {
   note: string;
-  answers: { paper_id: string; paper_title: string | null; exchange: Exchange }[];
+  /** The papers are those that the answer quotes. */
+  answers: { papers: NamedPaper[]; exchange: Exchange }[];
   plan: { id: string; paper_title: string | null; goal: string; status: PlanStatus } | null;
   review: { run_id: string; name: string; status: AgentRun["status"]; verdict: Verdict } | null;
+  analysis: { paper: NamedPaper; status: AgentRun["status"] } | null;
+  comparison: { id: string; title: string; status: AgentRun["status"] } | null;
+}
+
+export interface NamedPaper {
+  id: string;
+  title: string;
+}
+
+export const ASPECTS = {
+  problem: "Problem",
+  contributions: "What is new",
+  method: "Method",
+  datasets: "Data",
+  baselines: "Compared with",
+  metrics: "Measured by",
+  training: "Training",
+  results: "Results",
+  limitations: "Limitations",
+};
+
+/** One note of the analyst. Its quotes were found in the paper by code. */
+export interface ProfileEntry {
+  aspect: keyof typeof ASPECTS;
+  text: string;
+  citations: Citation[];
+}
+
+export interface Analysis {
+  profile: { entries: ProfileEntry[]; steps: AgentStep[]; model: string; created_at: string } | null;
+  /** The analyst's latest work. */
+  work: AgentRun | null;
+}
+
+export interface ComparisonSummary {
+  id: string;
+  title: string;
+  focus: string | null;
+  status: AgentRun["status"];
+  created_at: string;
+}
+
+export interface Comparison extends ComparisonSummary {
+  workspace_id: string;
+  papers: { id: string; title: string; year: number | null; entries: ProfileEntry[] }[];
+  points: {
+    kind: "agree" | "differ";
+    text: string;
+    entries: { paper_id: string; entry: number }[];
+  }[];
+  removed: number;
+  model: string | null;
+  work: AgentRun | null;
+}
+
+export interface Overview {
+  waiting: {
+    kind: "target" | "plan" | "run" | "change";
+    id: string;
+    title: string;
+    paper_title: string;
+    since: string;
+  }[];
+  papers: {
+    id: string;
+    title: string;
+    status: PaperStatus;
+    workspace_id: string;
+    workspace_name: string;
+    created_at: string;
+  }[];
+}
+
+export interface AgentUsage {
+  agents: {
+    agent: string;
+    runs: number;
+    done: number;
+    failed: number;
+    steps: number;
+    refused: number;
+    seconds: number;
+    tokens: number | null;
+  }[];
+  decisions: {
+    plans_approved: number;
+    plans_rejected: number;
+    runs_approved: number;
+    changes_approved: number;
+  };
 }
 
 /** What the critic wants to try next. */
@@ -512,6 +615,30 @@ export const listGoals = (workspaceId: string) =>
   request<Goal[]>(`/workspaces/${workspaceId}/goals`);
 export const setGoal = (workspaceId: string, goal: string) =>
   request<Goal>(`/workspaces/${workspaceId}/goals`, postJson({ goal }));
+
+export const getAnalysis = (paperId: string) => request<Analysis>(`/papers/${paperId}/analysis`);
+export const analysePaper = (paperId: string) =>
+  request<AgentRun>(`/papers/${paperId}/analysis`, { method: "POST" });
+export const listComparisons = (workspaceId: string) =>
+  request<ComparisonSummary[]>(`/workspaces/${workspaceId}/comparisons`);
+export const comparePapers = (workspaceId: string, paperIds: string[], focus: string) =>
+  request<Comparison>(
+    `/workspaces/${workspaceId}/comparisons`,
+    postJson({ paper_ids: paperIds, focus: focus || null }),
+  );
+export const getComparison = (id: string) => request<Comparison>(`/comparisons/${id}`);
+export const deleteComparison = (id: string) =>
+  request<void>(`/comparisons/${id}`, { method: "DELETE" });
+export const setTags = (paperId: string, tags: string[]) =>
+  request<Paper>(`/papers/${paperId}`, { ...postJson({ tags }), method: "PATCH" });
+export const searchPassages = (workspaceId: string, words: string) => {
+  if (DEMO) throw new Error("This online demo is read-only.");
+  return request<FoundPassage[]>(
+    `/workspaces/${workspaceId}/passages?q=${encodeURIComponent(words)}`,
+  );
+};
+export const getOverview = () => request<Overview>("/overview");
+export const getAgentUsage = () => request<AgentUsage>("/agent-usage");
 
 export const listPlans = (paperId: string) =>
   request<PlanSummary[]>(`/papers/${paperId}/reproduction-plans`);

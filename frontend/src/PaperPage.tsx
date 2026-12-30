@@ -15,6 +15,7 @@ import {
 } from "./api";
 import { Chat } from "./Chat";
 import { PdfViewer } from "./PdfViewer";
+import { Profile } from "./Profile";
 import { Reproduce } from "./Reproduce";
 
 const TABS = { overview: "Overview", ask: "Ask", reproduce: "Reproduce", text: "Extracted text" };
@@ -25,7 +26,13 @@ function pagesLabel(chunk: Chunk) {
     : `Pages ${chunk.page_start}–${chunk.page_end}`;
 }
 
-function Overview({ paper }: { paper: Paper }) {
+function Overview({
+  paper,
+  onOpen,
+}: {
+  paper: Paper;
+  onOpen: (chunkId: string, page: number) => void;
+}) {
   return (
     <div className="space-y-4 p-4">
       <h1 className="text-balance font-paper text-2xl font-semibold leading-tight">{paperName(paper)}</h1>
@@ -51,6 +58,7 @@ function Overview({ paper }: { paper: Paper }) {
           {paper.abstract ?? "No abstract was found."}
         </p>
       </div>
+      <Profile paperId={paper.id} onOpen={onOpen} />
       {paper.extraction_warnings.length > 0 && (
         <div className="rounded-md border border-warn bg-warn-tint p-3 text-sm">
           <h2 className="font-semibold">Extraction warnings</h2>
@@ -99,6 +107,10 @@ export default function PaperPage() {
     setPage(quotePage || (selected.regions[0]?.page ?? selected.page_start));
     document.getElementById(`chunk-${selected.id}`)?.scrollIntoView({ block: "nearest" });
   }, [selected, quotePage]);
+
+  function openQuote(chunk: string, page: number) {
+    setParams({ chunk, page: String(page) }, { replace: true });
+  }
 
   function openSection(section: Section) {
     setParams({}, { replace: true });
@@ -194,13 +206,13 @@ export default function PaperPage() {
           ))}
         </div>
         <div role="tabpanel" className="min-h-0 flex-1 overflow-auto">
-          {tab === "overview" && <Overview paper={paper.data} />}
+          {tab === "overview" && <Overview paper={paper.data} onOpen={openQuote} />}
           {/* Stays mounted, so that switching tabs does not lose an answer on its way. */}
           <div hidden={tab !== "ask"} className="h-full">
             <Chat
               paperId={paperId}
               openChunk={chunkId}
-              onOpen={(chunk, page) => setParams({ chunk, page: String(page) }, { replace: true })}
+              onOpen={openQuote}
             />
           </div>
           {tab === "reproduce" && <Reproduce paperId={paperId} />}

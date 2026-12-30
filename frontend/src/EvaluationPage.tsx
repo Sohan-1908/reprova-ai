@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { getEvaluations, type Evaluation } from "./api";
-import { Badge, PageHead, panel } from "./ui";
+import { getAgentUsage, getEvaluations, type Evaluation } from "./api";
+import { agentName } from "./Steps";
+import { Badge, duration, PageHead, panel } from "./ui";
 
 function Section({ section }: { section: Evaluation }) {
   return (
@@ -62,6 +63,60 @@ function Section({ section }: { section: Evaluation }) {
   );
 }
 
+const share = (value: number) => `${Math.round(value * 100)}%`;
+
+/** Counted from the work on this computer, not from a test set. */
+function Usage() {
+  const query = useQuery({ queryKey: ["agent-usage"], queryFn: getAgentUsage });
+  if (!query.data?.agents.length) return null;
+  const { agents, decisions } = query.data;
+  return (
+    <section className={`mt-8 p-5 sm:p-6 ${panel}`}>
+      <h2 className="text-lg font-semibold">The agents in this app</h2>
+      <p className="text-soft">How often do they finish, and what does it take?</p>
+      <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Agents">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-line text-sm text-muted">
+              {["Agent", "Finished", "Steps", "Steps refused", "Time", "Tokens"].map((column) => (
+                <th key={column} className="py-1 pr-4 font-medium">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {agents.map((agent) => (
+              <tr key={agent.agent} className="border-b border-line">
+                <td className="py-1 pr-4">{agentName(agent.agent)}</td>
+                <td className="py-1 pr-4">
+                  {agent.done} of {agent.runs}
+                </td>
+                <td className="py-1 pr-4">{agent.steps.toFixed(1)}</td>
+                <td className="py-1 pr-4">{share(agent.refused)}</td>
+                <td className="py-1 pr-4">{duration(agent.seconds)}</td>
+                <td className="py-1 pr-4">
+                  {agent.tokens === null ? "–" : Math.round(agent.tokens).toLocaleString()}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-sm text-soft">
+        You approved {decisions.plans_approved} and rejected {decisions.plans_rejected} plans, and
+        approved {decisions.runs_approved} runs. {decisions.changes_approved} started from a change
+        by the critic.
+      </p>
+      <p className="mt-2 text-sm text-muted">
+        Counted from all work in this app, up to 200 pieces for each agent. Steps and tokens are
+        means, and the time is a median that includes waiting for the AI provider. Finishing says
+        nothing about whether the result was right.
+      </p>
+    </section>
+  );
+}
+
 export function EvaluationPage() {
   const query = useQuery({ queryKey: ["evaluations"], queryFn: getEvaluations });
   return (
@@ -71,7 +126,7 @@ export function EvaluationPage() {
         note="Measured on real papers. The test sets are small, so read the numbers as a first check, not as proof."
       />
       {query.data && (
-        <ul className={`mt-8 grid divide-line max-sm:divide-y sm:grid-cols-5 sm:divide-x ${panel}`}>
+        <ul className={`mt-8 grid divide-line max-sm:divide-y sm:auto-cols-fr sm:grid-flow-col sm:divide-x ${panel}`}>
           {query.data.sections.map((section) => (
             <li key={section.id}>
               <a href={`#${section.id}`} className="block h-full px-4 py-3 hover:text-accent">
@@ -94,6 +149,7 @@ export function EvaluationPage() {
       {query.data?.sections.map((section) => (
         <Section key={section.id} section={section} />
       ))}
+      <Usage />
     </main>
   );
 }

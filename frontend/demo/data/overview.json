@@ -1,0 +1,13 @@
+{
+ "waiting": [],
+ "papers": [
+  {
+   "id": "d8baa851-580f-44fe-b1bb-d95d111177fd",
+   "title": "Bag of Tricks for Efficient Text Classification",
+   "status": "ready",
+   "workspace_id": "eb9f6478-ff57-48f7-a8a1-ef440594059b",
+   "workspace_name": "Text classification",
+   "created_at": "2026-12-30T08:39:25.887508Z"
+  }
+ ]
+}

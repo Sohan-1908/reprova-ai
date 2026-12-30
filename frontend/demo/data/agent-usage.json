@@ -1,0 +1,9 @@
+{
+ "agents": [],
+ "decisions": {
+  "plans_approved": 0,
+  "plans_rejected": 0,
+  "runs_approved": 0,
+  "changes_approved": 0
+ }
+}

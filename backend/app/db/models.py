@@ -97,6 +97,8 @@ class Verdict(StrEnum):
 class AgentName(StrEnum):
     SUPERVISOR = "supervisor"
     RESEARCH = "research"
+    ANALYST = "analyst"
+    COMPARER = "comparer"
     CRITIC = "critic"
 
 
@@ -173,6 +175,7 @@ class Paper(Base):
     year: Mapped[int | None]
     page_count: Mapped[int | None]
     extraction_warnings: Mapped[list[str]] = mapped_column(default=list)
+    tags: Mapped[list[str]] = mapped_column(default=list, server_default="[]")  # set by the user
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -216,13 +219,54 @@ class PaperChunk(Base):
     embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIM))
 
 
-class Conversation(Base):
-    """A series of questions about one paper. Its first question serves as its title."""
+class PaperProfile(Base):
+    """What the analyst noted about a paper. Every entry has quotes that code found in it."""
 
-    __tablename__ = "conversations"
+    __tablename__ = "paper_profiles"
+
+    paper_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("papers.id", ondelete="CASCADE"), primary_key=True
+    )
+    entries: Mapped[list[dict[str, Any]]]  # app.schemas.profile.ProfileEntry
+    steps: Mapped[list[dict[str, Any]]]
+    model: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class Comparison(Base):
+    """Several papers side by side. A snapshot: later changes to a profile do not reach it."""
+
+    __tablename__ = "comparisons"
+    __table_args__ = (Index("ix_comparisons_workspace_id", "workspace_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    paper_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    paper_ids: Mapped[list[str]]
+    focus: Mapped[str | None] = mapped_column(Text)  # what the user wants to compare
+    # app.schemas.profile.ComparedPaper and Point. No papers until all have a profile.
+    papers: Mapped[list[dict[str, Any]]] = mapped_column(default=list)
+    points: Mapped[list[dict[str, Any]]] = mapped_column(default=list)
+    removed: Mapped[int] = mapped_column(default=0)  # points that rest on nothing in the papers
+    model: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Conversation(Base):
+    """A series of questions about one paper, or a question to all papers of a workspace.
+
+    The first question serves as the title.
+    """
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint("(paper_id IS NULL) <> (workspace_id IS NULL)", name="one_subject"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    paper_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    workspace_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE")
+    )
     title: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -239,7 +283,7 @@ class Exchange(Base):
     )
     question: Mapped[str] = mapped_column(Text)
     search_query: Mapped[str] = mapped_column(Text)  # the question as understood in context
-    # [{text, citations: [{chunk_id, page, section, quote}]}]. Empty when the paper has no answer.
+    # [{text, citations: [{paper_id, chunk_id, page, section, quote}]}]. Empty without an answer.
     statements: Mapped[list[dict[str, Any]]]
     missing: Mapped[str | None] = mapped_column(Text)  # what the passages do not say
     removed: Mapped[int]  # statements dropped because no quote could be confirmed
@@ -262,7 +306,7 @@ class AgentRun(Base):
     agent: Mapped[AgentName] = mapped_column(str_enum(AgentName, "agent"))
     job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
-    # What it works on, besides the workspace: a paper, or a finished run.
+    # What it works on, besides the workspace.
     paper_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
     run_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("experiment_runs.id", ondelete="CASCADE")
@@ -270,12 +314,16 @@ class AgentRun(Base):
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("conversations.id", ondelete="CASCADE")
     )
+    comparison_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("comparisons.id", ondelete="CASCADE")
+    )
     goal: Mapped[str] = mapped_column(Text)  # the question or goal, in the user's words
     status: Mapped[AgentStatus] = mapped_column(
         str_enum(AgentStatus, "status"), default=AgentStatus.QUEUED
     )
     steps: Mapped[list[dict[str, Any]]] = mapped_column(default=list)  # app.agents.loop.Step
     result: Mapped[dict[str, Any] | None]  # what it made, by ID; see app/agents/service.py
+    tokens: Mapped[int] = mapped_column(default=0, server_default="0")  # read and written by LLMs
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[datetime | None]

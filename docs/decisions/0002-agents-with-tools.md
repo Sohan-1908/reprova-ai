@@ -1,7 +1,8 @@
 # 0002: Agents that choose their own steps
 
 Date: 2026-12-30. Status: accepted. Replaces two rows of [0001](0001-initial-stack.md): "Q&A in the API,
-not the worker" and "Two LangGraph graphs".
+not the worker" and "Two LangGraph graphs". Extended by [0003](0003-comparing-papers.md), which adds the analyst
+and the comparison.
 
 Until Milestone 6, code fixed the order of every step and the model only filled in forms. That is safe and
 cheap, but it searches once and cannot look again when the first search misses. It also stops at the first

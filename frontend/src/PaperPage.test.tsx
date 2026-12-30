@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Region } from "./api";
 import PaperPage from "./PaperPage";
@@ -14,6 +14,9 @@ vi.mock("./PdfViewer", () => ({
   ),
 }));
 
+beforeEach(() => {
+  analyses = [{ profile: null, work: null }];
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -44,10 +47,20 @@ const content = {
   chunks: [chunk("c1", "First passage", [3]), chunk("c2", "Second passage", [7, 8])],
 };
 
+const entry = {
+  aspect: "results",
+  text: "It reaches 92.5%.",
+  citations: [{ chunk_id: "c2", page: 8, section: null, quote: "ours | 92.5" }],
+};
+const noted = { entries: [entry], steps: [], model: "m", created_at: "2026-01-01T00:00:00Z" };
+let analyses: object[];
+
 function open(path: string, status = "ready") {
   const routes = [{ path: "/papers/:paperId", element: <PaperPage /> }];
-  return renderApp(routes, path, async (input) => {
+  return renderApp(routes, path, async (input, init) => {
     const url = String(input);
+    if (url.endsWith("/analysis"))
+      return Response.json(init?.method ? {} : analyses.length > 1 ? analyses.shift() : analyses[0]);
     if (url.endsWith("/conversations")) return Response.json([]);
     if (url.endsWith("/chat/settings"))
       return Response.json({ provider: "Groq", model: "m", ready: true });
@@ -86,4 +99,26 @@ test("choosing a section opens its page and clears the passage", async () => {
 test("a paper that is not ready says so", async () => {
   open("/papers/p", "parsing");
   await screen.findByText(/still being processed/);
+});
+
+test("the analyst reads the paper when asked, and its quotes open their passage", async () => {
+  const step = { agent: "analyst", tool: "take_notes", why: "The table has the results.", input: {}, outcome: null };
+  const work = { id: "a", status: "running", steps: [step], error: null };
+  analyses = [...analyses, { profile: null, work }, { profile: noted, work: { ...work, status: "done" } }];
+  const router = open("/papers/p");
+  fireEvent.click(await screen.findByRole("button", { name: "Analyse this paper" }));
+  await screen.findByText("The table has the results.");
+  await screen.findByText("It reaches 92.5%.", undefined, { timeout: 3000 });
+  screen.getByText(/Nothing noted on: problem, what is new, method/);
+  fireEvent.click(screen.getByText("“ours | 92.5”"));
+  await screen.findByText("viewer page 8, 2 highlights");
+  expect(router.state.location.search).toBe("?chunk=c2&page=8");
+});
+
+test("an analysis that stopped says why, and keeps the profile", async () => {
+  analyses = [{ profile: noted, work: { id: "a", status: "failed", steps: [], error: "Limit reached" } }];
+  open("/papers/p");
+  await screen.findByText("Limit reached");
+  screen.getByText("It reaches 92.5%.");
+  screen.getByRole("button", { name: "Read it again" });
 });

@@ -11,7 +11,7 @@ LOREM = (
 
 
 @cache
-def make_paper() -> bytes:
+def make_paper(title: str = "A Small Paper About Classifiers", rate: str = "0.25") -> bytes:
     """Two pages: two columns, headings, a captioned table, a running header and page numbers."""
     document = pymupdf.open()
     for _ in range(3):
@@ -30,7 +30,7 @@ def make_paper() -> bytes:
         text(page, 297, 780, str(number), 10)
     first.insert_text((25, 500), "arXiv:0000.00000v1 stamp", fontsize=18, rotate=90)
 
-    text(first, 150, 90, "A Small Paper About Classifiers", 16, "tibo")
+    text(first, 150, 90, title, 16, "tibo")
     text(first, 270, 130, "Abstract", 12, "tibo")
     paragraph(first, 60, 145, "We study a tiny model. " + LOREM, 480)
     text(first, 60, 240, "1", 12, "tibo")
@@ -39,7 +39,7 @@ def make_paper() -> bytes:
     text(first, 320, 240, "2 Experiments", 12, "tibo")
     paragraph(first, 320, 250, "Bravo section starts here. " + LOREM)
     text(first, 320, 400, "2.1 Setup", 10, "tibo")
-    paragraph(first, 320, 410, "We used a learning rate of 0.25 for five epochs. " + LOREM)
+    paragraph(first, 320, 410, f"We used a learning rate of {rate} for five epochs. " + LOREM)
 
     table = [("Model", "AG", "DBP"), ("ours", "91.5", "98.1"), ("bow", "88.8", "96.6")]
     for row, cells in enumerate(table):

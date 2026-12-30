@@ -79,11 +79,12 @@ class Agent(ABC):
         """Run a tool and say what came of it. Sets `done` when the work is finished."""
 
     def record(self, call: Tool) -> Step:
-        details = {
-            name: short(value) if isinstance(value, str) else value
-            for name, value in call.model_dump(mode="json", exclude={"why"}).items()
-            if isinstance(value, str | int | float)
-        }
+        details = {}
+        for name, value in call.model_dump(mode="json", exclude={"why"}).items():
+            if isinstance(value, list) and value and all(isinstance(v, int) for v in value):
+                value = ", ".join(map(str, value))
+            if isinstance(value, str | int | float):
+                details[name] = short(value) if isinstance(value, str) else value
         return Step(
             agent=self.name, tool=llm.tool_name(type(call)), why=short(call.why), input=details
         )

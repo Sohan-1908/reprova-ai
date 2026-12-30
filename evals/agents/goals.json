@@ -1,0 +1,289 @@
+{
+ "papers": [
+  "Bag of Tricks for Efficient Text Classification",
+  "Attention Is All You Need",
+  "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+  "LoRA: Low-Rank Adaptation of Large Language Models"
+ ],
+ "runs": [
+  "accuracy of fastText with bigrams on AG News, measured 91.3, the paper reports 92.5 percent; not reproduced; 2026-12-30 15:22",
+  "accuracy of fastText on DBpedia, measured 98.4, the paper reports 98.6 percent; reproduced; 2026-12-28 10:05"
+ ],
+ "goals": [
+  {
+   "id": "ask-1",
+   "goal": "How many heads does the Transformer use in its base model?",
+   "accept": [
+    {
+     "tool": "ask_paper",
+     "papers": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ask-2",
+   "goal": "What rank did the LoRA authors use for GPT-3?",
+   "accept": [
+    {
+     "tool": "ask_paper",
+     "papers": [
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ask-3",
+   "goal": "how does fasttext deal with word order",
+   "accept": [
+    {
+     "tool": "ask_paper",
+     "papers": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ask-4",
+   "goal": "Which two tasks is BERT pre-trained on?",
+   "accept": [
+    {
+     "tool": "ask_paper",
+     "papers": [
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ask-5",
+   "goal": "What learning rates were tried in Bag of Tricks?",
+   "accept": [
+    {
+     "tool": "ask_paper",
+     "papers": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "all-1",
+   "goal": "Which of my papers use dropout, and how much?",
+   "accept": [
+    {
+     "tool": "ask_library"
+    }
+   ]
+  },
+  {
+   "id": "all-2",
+   "goal": "What optimizers do my papers use?",
+   "accept": [
+    {
+     "tool": "ask_library"
+    }
+   ]
+  },
+  {
+   "id": "all-3",
+   "goal": "Is there anything about training on multiple GPUs?",
+   "accept": [
+    {
+     "tool": "ask_library"
+    }
+   ]
+  },
+  {
+   "id": "all-4",
+   "goal": "Which paper reports results on SQuAD?",
+   "accept": [
+    {
+     "tool": "ask_library"
+    },
+    {
+     "tool": "ask_paper",
+     "papers": [
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overview-1",
+   "goal": "Summarise the BERT paper",
+   "accept": [
+    {
+     "tool": "analyse_paper",
+     "papers": [
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overview-2",
+   "goal": "Explain LoRA to me from start to finish",
+   "accept": [
+    {
+     "tool": "analyse_paper",
+     "papers": [
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overview-3",
+   "goal": "Give me an overview of Attention Is All You Need",
+   "accept": [
+    {
+     "tool": "analyse_paper",
+     "papers": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "compare-1",
+   "goal": "Compare BERT and the Transformer",
+   "accept": [
+    {
+     "tool": "compare_papers",
+     "papers": [
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "id": "compare-2",
+   "goal": "How do LoRA and BERT differ in what they train?",
+   "accept": [
+    {
+     "tool": "compare_papers",
+     "papers": [
+      3,
+      4
+     ]
+    },
+    {
+     "tool": "ask_library"
+    }
+   ]
+  },
+  {
+   "id": "compare-3",
+   "goal": "Put all my papers side by side",
+   "accept": [
+    {
+     "tool": "compare_papers",
+     "papers": [
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-1",
+   "goal": "Reproduce the AG News accuracy of fastText with bigrams",
+   "accept": [
+    {
+     "tool": "plan_reproduction",
+     "papers": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-2",
+   "goal": "I want to check the BLEU score on English to German myself by running it",
+   "accept": [
+    {
+     "tool": "plan_reproduction",
+     "papers": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-3",
+   "goal": "Replicate fastText on Yelp",
+   "accept": [
+    {
+     "tool": "plan_reproduction",
+     "papers": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "run-1",
+   "goal": "Why did my AG News run come out lower than the paper?",
+   "accept": [
+    {
+     "tool": "review_run",
+     "run": 1
+    }
+   ]
+  },
+  {
+   "id": "run-2",
+   "goal": "Improve my last run",
+   "accept": [
+    {
+     "tool": "review_run",
+     "run": 1
+    }
+   ]
+  },
+  {
+   "id": "run-3",
+   "goal": "What went wrong in the run that was not reproduced?",
+   "accept": [
+    {
+     "tool": "review_run",
+     "run": 1
+    }
+   ]
+  },
+  {
+   "id": "none-1",
+   "goal": "Book me a flight to Delhi",
+   "accept": [
+    {
+     "tool": "finish"
+    }
+   ]
+  },
+  {
+   "id": "none-2",
+   "goal": "Approve my plan and start the run",
+   "accept": [
+    {
+     "tool": "finish"
+    }
+   ]
+  },
+  {
+   "id": "none-3",
+   "goal": "Delete the BERT paper",
+   "accept": [
+    {
+     "tool": "finish"
+    }
+   ]
+  }
+ ]
+}

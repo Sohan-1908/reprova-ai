@@ -12,7 +12,7 @@ from app.core import llm
 from app.db.models import ChunkType, PaperChunk, PaperSection
 from app.db.session import get_sessionmaker
 from app.retrieval.quotes import fold, format_passages
-from app.retrieval.search import Passage, load, search
+from app.retrieval.search import CANDIDATES, Passage, load, search, spread
 
 FOUND = 4  # passages that one search adds
 SECTION_TOKENS = 1500  # of one section; the rest can be searched
@@ -44,11 +44,20 @@ class ReadTable(Tool):
     number: int
 
 
+class SearchLibrary(Tool):
+    """Search the papers by meaning and by words. Adds the best passages you do not have yet."""
+
+    query: str = Field(description="What to find, in the words that a paper would use")
+    paper: int | None = Field(description="Number of one paper, or null to search all of them")
+
+
 READING = [SearchPaper, ReadSection, ReadTable]
 
 
 class Notebook:
     """What an agent has read. A passage keeps its number, also when it is no longer shown."""
+
+    numbered: Sequence[uuid.UUID] = ()  # the papers, if there are several
 
     def __init__(self, paper_id: uuid.UUID):
         self.paper_id = paper_id
@@ -73,6 +82,21 @@ class Notebook:
         for id, text in floats:
             for number in TABLE.findall(text):
                 self.tables.setdefault(int(number), id)
+
+    def begin(self) -> None:
+        """Take the abstract and the introduction, where a paper says what it is about."""
+        with get_sessionmaker()() as db:
+            abstract = db.scalars(
+                select(PaperChunk.id).where(
+                    PaperChunk.paper_id == self.paper_id,
+                    PaperChunk.content_type == ChunkType.ABSTRACT,
+                )
+            ).all()
+            self.passages += load(db, abstract)
+        try:
+            self._section("introduction")
+        except Refused:
+            pass
 
     def use(self, call: Tool) -> str:
         if isinstance(call, SearchPaper):
@@ -142,10 +166,13 @@ class Notebook:
         start = len(self.passages) + 1
         self.passages += found
         places = ", ".join(
-            f"{number} ({short(passage.heading or 'no section', 60)})"
+            f"{number} ({self._place(passage)})"
             for number, passage in enumerate(found, start=start)
         )
         return f"passage {places}" if len(found) == 1 else f"passages {places}"
+
+    def _place(self, passage: Passage) -> str:
+        return short(passage.heading or "no section", 60)
 
     def outline(self) -> str:
         text = "\n".join(self.headings)[:OUTLINE_CHARS]
@@ -164,8 +191,44 @@ class Notebook:
                 shown.insert(0, number)
         if not shown:
             return "You have no passages yet."
-        text = format_passages([self.passages[number - 1] for number in shown], shown)
+        text = format_passages(
+            [self.passages[number - 1] for number in shown], shown, self.numbered
+        )
         if len(shown) < len(self.passages):
             hidden = [n for n in range(1, len(self.passages) + 1) if n not in shown]
             text += f"\n\nNo longer shown, for lack of room: {', '.join(map(str, hidden))}."
         return text
+
+
+class Shelf(Notebook):
+    """A notebook for several papers. The outline is their titles."""
+
+    def __init__(self, papers: Sequence[tuple[uuid.UUID, str]]):
+        self.numbered = [id for id, _ in papers]
+        self.titles = [title for _, title in papers]
+        self.passages, self.seen = [], set()
+
+    def use(self, call: Tool) -> str:
+        if not isinstance(call, SearchLibrary):
+            raise Refused("there is no such tool")
+        if not call.query.strip():
+            raise Refused("the query is empty")
+        if call.paper is not None and not 1 <= call.paper <= len(self.numbered):
+            raise Refused(f"there is no paper {call.paper}")
+        self._once(f"search {call.paper} {fold(call.query)}")
+        wanted = self.numbered if call.paper is None else [self.numbered[call.paper - 1]]
+        known = {passage.chunk_id for passage in self.passages}
+        with get_sessionmaker()() as db:
+            best = search(db, wanted, call.query, CANDIDATES)
+        return self._add(spread([p for p in best if p.chunk_id not in known], FOUND + 1))
+
+    def _place(self, passage: Passage) -> str:
+        paper = self.numbered.index(passage.paper_id) + 1
+        return f"paper {paper}, {super()._place(passage)}"
+
+    def outline(self) -> str:
+        text = "\n".join(
+            f"Paper {number}: {short(title, 150)}"
+            for number, title in enumerate(self.titles, start=1)
+        )
+        return f"<outline>\n{text.replace('</outline', '< /outline')}\n</outline>"

@@ -215,9 +215,18 @@ test("the evaluation page shows scores with their limits", async () => {
     rows: [["Right target", "4/4"]],
     notes: ["LoRA was never scored."],
   };
-  renderApp(routes, "/evaluation", async () => Response.json({ sections: [scores] }));
+  const stats = { agent: "supervisor", runs: 4, done: 3, failed: 1, steps: 2.5, refused: 0.1, seconds: 40, tokens: 2100 };
+  const decisions = { plans_approved: 2, plans_rejected: 1, runs_approved: 3, changes_approved: 1 };
+  renderApp(routes, "/evaluation", async (input) =>
+    Response.json(
+      input === "/api/agent-usage" ? { agents: [stats], decisions } : { sections: [scores] },
+    ),
+  );
   await screen.findByText("Incomplete");
   expect(screen.getByRole("cell", { name: "4/4" })).toBeTruthy();
   expect(screen.getByText("LoRA was never scored.")).toBeTruthy();
   expect(screen.getByText(/Copied by hand from:/)).toBeTruthy();
+  await screen.findByRole("cell", { name: "3 of 4" });
+  expect(screen.getByRole("cell", { name: "10%" })).toBeTruthy();
+  expect(screen.getByText(/You approved 2 and rejected 1 plans/)).toBeTruthy();
 });

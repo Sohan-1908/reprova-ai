@@ -2,19 +2,21 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents import planner
+from app.agents.service import LISTED_PAPERS, forget_paper, title_of
 from app.core.config import get_settings
 from app.db.models import ExperimentPlan, Paper, PaperChunk, PaperSection, PaperStatus, Workspace
 from app.db.session import get_db
 from app.experiments.service import remove_files, runs_in
 from app.ingestion import service
 from app.ingestion.arxiv import parse_arxiv_id
-from app.schemas.paper import ArxivRequest, PaperContent, PaperRead
+from app.retrieval.search import CANDIDATES, search, spread
+from app.schemas.paper import ArxivRequest, FoundPassage, PaperContent, PaperEdit, PaperRead
 
 router = APIRouter(tags=["papers"])
 Db = Annotated[Session, Depends(get_db)]
@@ -73,8 +75,41 @@ def list_papers(workspace: InWorkspace, db: Db) -> Sequence[Paper]:
     return db.scalars(query.order_by(Paper.created_at.desc())).all()
 
 
+@router.get("/workspaces/{workspace_id}/passages")
+def search_passages(
+    workspace: InWorkspace, q: Annotated[str, Query(min_length=2, max_length=300)], db: Db
+) -> list[FoundPassage]:
+    """The passages of all papers that fit the words best. No LLM takes part."""
+    papers = db.scalars(
+        select(Paper)
+        .where(Paper.workspace_id == workspace.id, Paper.status == PaperStatus.READY)
+        .order_by(Paper.created_at.desc())
+        .limit(LISTED_PAPERS)
+    ).all()
+    titles = {paper.id: title_of(paper) for paper in papers}
+    found = search(db, list(titles), q, CANDIDATES) if titles else []
+    return [
+        FoundPassage(
+            paper_id=passage.paper_id,
+            paper_title=titles[passage.paper_id],
+            chunk_id=passage.chunk_id,
+            page=passage.regions[0]["page"],
+            section=passage.heading,
+            text=passage.text,
+        )
+        for passage in spread(found, 8, each=3)
+    ]
+
+
 @router.get("/papers/{paper_id}", response_model=PaperRead)
 def get_paper(paper: FoundPaper) -> Paper:
+    return paper
+
+
+@router.patch("/papers/{paper_id}", response_model=PaperRead)
+def edit_paper(paper: FoundPaper, body: PaperEdit, db: Db) -> Paper:
+    paper.tags = list({tag.casefold(): tag for tag in reversed(body.tags)}.values())[::-1]
+    db.commit()
     return paper
 
 
@@ -114,6 +149,7 @@ def remove_paper(db: Session, paper: Paper) -> None:
     """Delete a paper with its plans, code, runs, files and saved workflow steps."""
     plans = db.scalars(select(ExperimentPlan.id).where(ExperimentPlan.paper_id == paper.id)).all()
     runs = runs_in(db, ExperimentPlan.paper_id == paper.id)
+    forget_paper(db, paper)
     service.delete_paper(db, paper)
     remove_files(runs)
     planner.forget(plans)

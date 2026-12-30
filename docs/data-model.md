@@ -5,12 +5,14 @@
 | Table | Holds |
 |---|---|
 | `workspaces` | A named research project |
-| `papers` | Source, content hash, parse status and metadata. A file is unique per workspace |
+| `papers` | Source, content hash, parse status, metadata and the user's tags. A file is unique per workspace |
 | `paper_sections` | Section tree with 1-based page ranges |
 | `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding |
-| `conversations` | A series of questions about one paper |
+| `paper_profiles` | The analyst's notes on a paper: aspect, text and checked quotes, with its steps and model. At most one per paper |
+| `comparisons` | Two to four papers side by side: a copy of their notes, the points drawn from them, how many points were left out, and what the user wanted to know |
+| `conversations` | A series of questions about one paper, or a question to a whole workspace. A check allows only one of the two |
 | `exchanges` | Question, first search, checked statements with quotes, what was missing, passages used, the agent's steps and model |
-| `agent_runs` | Work of the supervisor, the research agent or the critic: goal, status, steps as they happen, result and error |
+| `agent_runs` | Work of the supervisor, research agent, analyst, comparison or critic: goal, status, steps as they happen, tokens used, result and error |
 | `experiment_plans` | Goal, status, the plan as drafted and as edited (JSON), its content hash, suggestions and the agent's steps |
 | `reported_results` | Numbers in the paper that match a plan's goal; one is chosen as the target |
 | `evidence` | Quote, page and section behind each value of a plan |
@@ -36,6 +38,9 @@ when the plan or code changes later.
 A run is itself the record of its approval: it exists only because the user approved the code and data
 with the hash it stores. Deleting a plan or project deletes its runs and their files. A dataset cannot
 be deleted while code refers to it.
+
+Deleting a paper also deletes its profile, every comparison that it is part of, and every answer to a
+question about the whole library that quotes it.
 
 ## Planned
 

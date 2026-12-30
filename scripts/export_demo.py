@@ -46,16 +46,19 @@ def main() -> None:
     workspace = record(f"/workspaces/{args.workspace}")
     summaries = client.get("/workspaces").raise_for_status().json()
     answers["/workspaces"] = [w for w in summaries if w["id"] == workspace["id"]]
-    for path in ("/chat/settings", "/evaluations", "/datasets/catalog"):
+    for path in ("/chat/settings", "/evaluations", "/datasets/catalog", "/agent-usage"):
         record(path)
 
     record(f"/workspaces/{workspace['id']}/goals")
+    for comparison in record(f"/workspaces/{workspace['id']}/comparisons"):
+        record(f"/comparisons/{comparison['id']}")
 
     files: dict[str, bytes] = {}
     runs, datasets = set(), {}
     for paper in record(f"/workspaces/{workspace['id']}/papers"):
         record(f"/papers/{paper['id']}")
         record(f"/papers/{paper['id']}/questions")
+        record(f"/papers/{paper['id']}/analysis")
         for conversation in record(f"/papers/{paper['id']}/conversations"):
             record(f"/conversations/{conversation['id']}")
         for plan in record(f"/papers/{paper['id']}/reproduction-plans"):
@@ -85,6 +88,12 @@ def main() -> None:
     recent = client.get("/runs").raise_for_status().json()
     answers["/runs"] = [run for run in recent if run["id"] in runs]
     answers["/datasets"] = list(datasets.values())
+    # Nobody can decide anything in the demo, and other workspaces stay private.
+    papers = client.get("/overview").raise_for_status().json()["papers"]
+    answers["/overview"] = {
+        "waiting": [],
+        "papers": [paper for paper in papers if paper["workspace_id"] == workspace["id"]],
+    }
 
     for path, answer in answers.items():
         name = path.split("?")[0] + ".json"

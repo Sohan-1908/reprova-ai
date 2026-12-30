@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { deleteAgentRun, isWorking, listGoals, setGoal, type Goal } from "./api";
@@ -47,18 +47,30 @@ function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
           {goal.error}
         </p>
       )}
-      {goal.answers.map(({ paper_id, paper_title, exchange }) => (
+      {goal.answers.map(({ papers, exchange }) => (
         <article key={exchange.id} className="space-y-2 border-l-2 border-line-strong pl-4">
           <p className="break-words text-sm text-muted">
-            {exchange.question !== goal.goal && `${exchange.question} `}Answered from{" "}
-            <Link to={`/papers/${paper_id}`} className="font-paper text-base text-accent hover:underline">
-              {paper_title ?? "Untitled paper"}
-            </Link>
+            {exchange.question !== goal.goal && exchange.question}
+            {papers.length > 0 && " Answered from "}
+            {papers.map((paper, index) => (
+              <Fragment key={paper.id}>
+                {index > 0 && ", "}
+                <Link
+                  to={`/papers/${paper.id}`}
+                  className="font-paper text-base text-accent hover:underline"
+                >
+                  {paper.title}
+                </Link>
+              </Fragment>
+            ))}
           </p>
           <Answer
             exchange={{ ...exchange, steps: [] }} // they are among the steps of the goal
             openChunk={null}
-            onOpen={(chunk, page) => navigate(`/papers/${paper_id}?chunk=${chunk}&page=${page}`)}
+            papers={papers}
+            onOpen={(chunk, page, paper) =>
+              navigate(`/papers/${paper ?? papers[0]!.id}?chunk=${chunk}&page=${page}`)
+            }
           />
         </article>
       ))}
@@ -83,6 +95,32 @@ function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
           </span>
         </p>
       )}
+      {goal.analysis && (
+        <p>
+          <Link
+            to={`/papers/${goal.analysis.paper.id}`}
+            className="font-medium text-accent hover:underline"
+          >
+            Open the overview: {goal.analysis.paper.title}
+          </Link>{" "}
+          <span className="text-soft">
+            {isWorking(goal.analysis) ? "The analyst is reading the paper." : "The analyst has finished."}
+          </span>
+        </p>
+      )}
+      {goal.comparison && (
+        <p>
+          <Link
+            to={`/comparisons/${goal.comparison.id}`}
+            className="font-medium text-accent hover:underline"
+          >
+            Open the comparison: {goal.comparison.title}
+          </Link>{" "}
+          <span className="text-soft">
+            {isWorking(goal.comparison) ? "The papers are being compared." : "It is ready."}
+          </span>
+        </p>
+      )}
       {goal.note && <p className="max-w-prose text-soft">{goal.note}</p>}
       {!working && <Steps steps={goal.steps} />}
     </li>
@@ -101,7 +139,7 @@ export function Goals({ workspaceId }: { workspaceId: string }) {
       state.data?.some(
         (goal) =>
           isWorking(goal) ||
-          (goal.review && isWorking(goal.review)) ||
+          [goal.review, goal.analysis, goal.comparison].some((item) => item && isWorking(item)) ||
           ["finding", "drafting"].includes(goal.plan?.status ?? ""),
       )
         ? 1000
@@ -133,14 +171,15 @@ export function Goals({ workspaceId }: { workspaceId: string }) {
     <section className="mt-8">
       <h2 className="text-lg font-semibold">What do you want to do?</h2>
       <p className="max-w-prose text-sm text-muted">
-        The supervisor passes your goal to the right agents. It cannot approve a plan or a run:
-        that stays with you.
+        For example “Which papers use dropout?”, “Compare BERT and LoRA” or “Reproduce the AG News
+        accuracy of fastText”. The supervisor passes it to the right agents. Approving a plan or a
+        run stays with you.
       </p>
       <form onSubmit={submit} className="mt-2.5 flex flex-wrap gap-2">
         <input
           aria-label="Your goal"
           maxLength={500}
-          placeholder="Reproduce the AG News accuracy of fastText"
+          placeholder="Ask, compare or reproduce, in your own words"
           value={text}
           onChange={(event) => setText(event.target.value)}
           className={`min-w-0 flex-1 basis-64 py-2 ${input}`}

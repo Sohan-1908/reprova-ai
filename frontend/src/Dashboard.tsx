@@ -5,9 +5,11 @@ import { Link } from "react-router";
 import {
   createWorkspace,
   DEMO,
+  getOverview,
   isActive,
   listRecentRuns,
   listWorkspaces,
+  type Overview,
   type RecentRun,
 } from "./api";
 import { panel, Rings, RingValues, round, RunBadge, when } from "./ui";
@@ -46,6 +48,65 @@ function Runs({ runs }: { runs: RecentRun[] }) {
               </p>
             )}
             <RunBadge run={run} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const DECIDE = {
+  target: { label: "Pick the number to reproduce", to: (id: string) => `/plans/${id}` },
+  plan: { label: "Check the plan and decide", to: (id: string) => `/plans/${id}` },
+  run: { label: "Read the code and approve a run", to: (id: string) => `/projects/${id}` },
+  change: { label: "Decide on the critic’s change", to: (id: string) => `/runs/${id}/report` },
+};
+
+/** What cannot go on without the user. */
+function WaitingForYou({ items }: { items: Overview["waiting"] }) {
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg font-semibold">Waiting for you</h2>
+      <ul className={`mt-2.5 divide-y divide-line ${panel}`}>
+        {items.map((item) => (
+          <li key={`${item.kind} ${item.id}`} className="px-5 py-3.5">
+            <Link
+              to={DECIDE[item.kind].to(item.id)}
+              className="break-words font-semibold hover:text-accent hover:underline"
+            >
+              {DECIDE[item.kind].label}: {item.title}
+            </Link>
+            <p className="break-words text-sm text-muted">
+              <span className="font-paper text-base">{item.paper_title}</span> · {when(item.since)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RecentPapers({ papers }: { papers: Overview["papers"] }) {
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg font-semibold">Recent papers</h2>
+      <ul className={`mt-2.5 divide-y divide-line ${panel}`}>
+        {papers.map((paper) => (
+          <li
+            key={paper.id}
+            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-3"
+          >
+            <Link
+              to={paper.status === "ready" ? `/papers/${paper.id}` : `/workspaces/${paper.workspace_id}`}
+              className="min-w-0 flex-1 basis-64 break-words font-paper text-lg font-semibold leading-snug hover:text-accent hover:underline"
+            >
+              {paper.title}
+            </Link>
+            <span className="text-sm text-muted">
+              {paper.status === "failed" && "Could not be read · "}
+              {!["ready", "failed"].includes(paper.status) && "Being processed · "}
+              {paper.workspace_name}
+            </span>
           </li>
         ))}
       </ul>
@@ -99,6 +160,12 @@ export function Dashboard() {
     queryKey: ["recent-runs"],
     queryFn: listRecentRuns,
     refetchInterval: ({ state }) => (state.data?.some(isActive) ? 3000 : false),
+  });
+  const overview = useQuery({
+    queryKey: ["overview"],
+    queryFn: getOverview,
+    refetchInterval: ({ state }) =>
+      state.data?.papers.some((paper) => !["ready", "failed"].includes(paper.status)) ? 3000 : false,
   });
   const create = useMutation({
     mutationFn: createWorkspace,
@@ -155,6 +222,7 @@ export function Dashboard() {
       </div>
 
       <div className="mx-auto max-w-6xl px-6">
+        {!!overview.data?.waiting.length && <WaitingForYou items={overview.data.waiting} />}
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Workspaces</h2>
           {workspaces.isPending && <p className="mt-2 text-muted">Loading workspaces…</p>}
@@ -203,6 +271,7 @@ export function Dashboard() {
           </p>
         )}
         {!!runs.data?.length && <Runs runs={runs.data} />}
+        {!!overview.data?.papers.length && <RecentPapers papers={overview.data.papers} />}
       </div>
     </main>
   );

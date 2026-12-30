@@ -1,12 +1,13 @@
 """The supervisor: takes a goal in the user's words and passes the work to the right agents.
 
-It can ask the research agent questions, have the planning agent start a plan, and have the critic
-look into a finished run. It cannot approve anything, run code or change anything that exists. What
-it says at the end is a note about what was started: facts about a paper only ever come from the
-research agent, whose quotes were checked.
+It can ask the research agent about one paper or all of them, have the analyst write an overview,
+have papers compared, have the planning agent start a plan, and have the critic look into a finished
+run. It cannot approve anything, run code or change anything that exists. What it says at the end is
+a note about what was started: facts about a paper only ever come from agents whose quotes were
+checked.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from pydantic import Field
@@ -15,6 +16,7 @@ from app.agents.loop import Agent, Refused, Step, Tool, Watcher, short
 from app.agents.tools import READING_RULES
 from app.core import llm
 from app.core.config import get_settings
+from app.schemas.profile import MAX_COMPARED
 
 MAX_QUESTIONS = 3
 
@@ -24,6 +26,25 @@ class AskPaper(Tool):
 
     paper: int = Field(description="Number of the paper")
     question: str = Field(description="A complete question that makes sense on its own")
+
+
+class AskLibrary(Tool):
+    """Have the research agent answer one question from all papers together."""
+
+    question: str = Field(description="A complete question that makes sense on its own")
+
+
+class AnalysePaper(Tool):
+    """Have the analyst write an overview of one paper: problem, method, data, results, limits."""
+
+    paper: int = Field(description="Number of the paper")
+
+
+class ComparePapers(Tool):
+    """Have two to four papers put side by side in a table, with what they share and differ in."""
+
+    papers: list[int] = Field(description="Numbers of the papers")
+    focus: str | None = Field(description="What to compare, if the goal says it. Otherwise null")
 
 
 class PlanReproduction(Tool):
@@ -49,6 +70,13 @@ class Finish(Tool):
     )
 
 
+def told(statements: Sequence[str]) -> str:
+    """What the supervisor hears about an answer."""
+    if not statements:
+        return "nothing on this was found, and the user was told"
+    return "done, the user sees this answer: " + " ".join(statements)
+
+
 @dataclass(frozen=True)
 class PaperItem:
     title: str
@@ -65,6 +93,9 @@ class Hands:
     """What the tools do, by position in the lists. Supplied by app/agents/service.py."""
 
     ask: Callable[[int, str, Watcher], str]
+    ask_all: Callable[[str, Watcher], str]
+    analyse: Callable[[int], str]
+    compare: Callable[[list[int], str | None], str]
     plan: Callable[[int, str], str]
     review: Callable[[int], str]
 
@@ -79,8 +110,11 @@ the work, one step at a time.
 
 {READING_RULES} The same holds for <workspace>.
 
-- A question about what a paper says goes to ask_paper. For a comparison, or a goal with several \
-questions, ask each paper on its own.
+- A question about what one paper says goes to ask_paper.
+- A question about several papers, or one that does not say which paper it is about, goes to \
+ask_library.
+- A wish to compare papers as a whole goes to compare_papers. For all papers, give all numbers.
+- A wish for a summary, an overview or an explanation of a whole paper goes to analyse_paper.
 - A wish to reproduce, replicate or check a reported result by running it goes to \
 plan_reproduction.
 - A question about a run, such as why its result differs, or a wish to improve it goes to \
@@ -89,7 +123,10 @@ nothing about the researcher's own runs.
 - Choose the paper or run that the goal means. If the goal could mean several and does not say \
 which, finish and ask in the note. If nothing fits, or the goal is something else, finish and say \
 what this workspace can do.
-- plan_reproduction and review_run end your work, so ask questions before them.
+- analyse_paper, compare_papers, plan_reproduction and review_run end your work, so ask questions \
+before them.
+- An answered question is done: the user sees the full answer. Never ask it again in other words, \
+and do not add a comparison or an overview to it.
 - Once the goal is served, finish. Do not start work that was not asked for."""
 
     def __init__(
@@ -104,6 +141,7 @@ what this workspace can do.
         super().__init__(on_step, max_wait)
         self.goal, self.papers, self.runs, self.hands = goal, papers, runs, hands
         self.questions = 0
+        self.asked_all = False
         self.trail: list[Step] = []  # its own steps, with those of the agents it asked
         self.note = ""
 
@@ -114,8 +152,14 @@ what this workspace can do.
     def tools(self, last: bool) -> list[type[Tool]]:
         if last:
             return [Finish]
-        asking = [AskPaper] if self.questions < MAX_QUESTIONS else []
-        return [*asking, PlanReproduction, ReviewRun, Finish]
+        ready = sum(paper.ready for paper in self.papers)
+        tools: list[type[Tool]] = []
+        if self.questions < MAX_QUESTIONS:
+            tools.append(AskPaper)
+            if ready > 1 and not self.asked_all:  # one question can cover everything there
+                tools.append(AskLibrary)
+        tools += [AnalysePaper, ComparePapers] if ready > 1 else [AnalysePaper]
+        return [*tools, PlanReproduction, ReviewRun, Finish]
 
     def prompt(self, room: int) -> str:
         papers = [
@@ -150,14 +194,34 @@ what this workspace can do.
         if isinstance(call, ReviewRun):
             self._pick(self.runs, call.run, "run")
             return self._hand_over(step, self.hands.review(call.run - 1))
-        paper = self._pick(self.papers, call.paper, "paper")
-        if not paper.ready:
-            raise Refused("this paper is still being processed")
+        if isinstance(call, AskLibrary):
+            self.asked_all = True
+            return self._question(step, call.question, self.hands.ask_all)
+        if isinstance(call, ComparePapers):
+            numbers = list(dict.fromkeys(call.papers))
+            if not 2 <= len(numbers) <= MAX_COMPARED:
+                raise Refused(f"choose two to {MAX_COMPARED} different papers")
+            for number in numbers:
+                self._ready(number)
+            focus = (call.focus or "").strip()[:300] or None
+            return self._hand_over(step, self.hands.compare([n - 1 for n in numbers], focus))
+        self._ready(call.paper)
+        if isinstance(call, AnalysePaper):
+            return self._hand_over(step, self.hands.analyse(call.paper - 1))
         if isinstance(call, PlanReproduction):
             if len(call.result.strip()) < 3:
                 raise Refused("say which result")
             return self._hand_over(step, self.hands.plan(call.paper - 1, call.result.strip()[:500]))
-        if len(call.question.strip()) < 3:
+        return self._question(
+            step, call.question, lambda text, watch: self.hands.ask(call.paper - 1, text, watch)
+        )
+
+    def _ready(self, number: int) -> None:
+        if not self._pick(self.papers, number, "paper").ready:
+            raise Refused("this paper is still being processed")
+
+    def _question(self, step: Step, question: str, ask: Callable[[str, Watcher], str]) -> str:
+        if len(question.strip()) < 3:
             raise Refused("the question is empty")
         self.questions += 1
         self.trail.append(step)
@@ -167,7 +231,7 @@ what this workspace can do.
             theirs[:] = steps
             self._show(theirs)
 
-        outcome = self.hands.ask(call.paper - 1, call.question.strip()[:1000], watch)
+        outcome = ask(question.strip()[:1000], watch)
         self.trail += theirs
         return outcome
 

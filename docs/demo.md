@@ -16,7 +16,9 @@ with the real app and show their stored results:
 4. Download AG News, let the AI write the code, read it, and approve a run. A run takes 1 to 2 minutes.
 5. Open the report and ask the critic. If it proposes a change, approve it only if its quote supports it.
    Then approve the next run.
-6. Leave one question unasked, so that you can ask it live. Keep about 30,000 tokens for it.
+6. If tokens are left, add a second paper, choose both and compare them. Reading two papers for the first
+   time can take about half of a day's limit, by estimate, so do this on another day.
+7. Leave one question unasked, so that you can ask it live. Keep about 30,000 tokens for it.
 
 If a step stops at the usage limit, press its retry button later. Finished steps are kept.
 
@@ -39,7 +41,7 @@ same result.
 
 ## Likely questions
 
-- **What makes this agentic?** Three agents choose their own next step from what they just read, and work
+- **What makes this agentic?** Four agents choose their own next step from what they just read, and work
   can go round: run, critic, change, run. Code limits what each may do, and only you can approve.
 - **Could the critic tune its way to 92.5?** Its change needs a quote or a fact that the code does not
   follow, the coding agent never gets the number, and the report names the earlier run.

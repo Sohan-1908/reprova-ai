@@ -7,12 +7,11 @@ import pytest
 from pydantic import Field
 
 from app.agents import service
+from app.agents.analyst import Analyst
 from app.agents.critic import Critic
 from app.agents.loop import Agent, Refused, Tool
-from app.agents.research import Researcher
-from app.agents.supervisor import (
-    Supervisor,
-)
+from app.agents.research import Librarian, Researcher
+from app.agents.supervisor import PaperItem, Supervisor
 from app.agents.tools import Notebook, ReadSection, ReadTable, SearchPaper
 from app.core import llm
 from app.db.models import AgentRun, ExperimentPlan, Job, JobStatus, Paper, PaperStatus
@@ -87,15 +86,20 @@ def test_what_a_tool_found_cannot_close_its_tag(fake_llm):
 
 def test_no_agent_has_a_tool_that_acts_outside():
     """Agents read, and hand in results. Approving, running and changing are the user's."""
+    state = SimpleNamespace(
+        questions=0, asked_all=False, papers=[PaperItem("A", True), PaperItem("B", True)]
+    )
     offered = {
         llm.tool_name(tool)
-        for agent in (Researcher, Critic, Supervisor)
+        for agent in (Researcher, Librarian, Analyst, Critic, Supervisor)
         for last in (True, False)
-        for tool in agent.tools(SimpleNamespace(questions=0), last)
+        for tool in agent.tools(state, last)
     }
-    reading = {"search_paper", "read_section", "read_table", "read_code", "read_log"}
-    finishing = {"answer", "conclude", "finish"}
-    handing_on = {"ask_paper", "plan_reproduction", "review_run"}
+    looking = {"search_paper", "search_library", "read_section", "read_table"}
+    reading = looking | {"read_code", "read_log"}
+    finishing = {"answer", "take_notes", "conclude", "finish"}
+    handing_on = {"ask_paper", "ask_library", "analyse_paper", "compare_papers"}
+    handing_on |= {"plan_reproduction", "review_run"}
     assert offered == reading | finishing | handing_on
 
 
@@ -232,8 +236,11 @@ def test_the_supervisor_has_limits(client, sessions, fake_llm, workspace, paper_
     fake_llm.answers = [*[ask, LOOK, ANSWER] * 3, use("finish", note="Done.")]
     fake_llm.prompts.clear()
     assert len(goal(client, sessions, workspace)["answers"]) == 3
-    assert "tools now: ask_paper, plan_reproduction, review_run, finish." in fake_llm.prompts[6]
-    assert "tools now: plan_reproduction, review_run, finish." in fake_llm.prompts[9]
+    assert (
+        "tools now: ask_paper, analyse_paper, plan_reproduction, review_run, finish."
+        in fake_llm.prompts[6]
+    )
+    assert "tools now: analyse_paper, plan_reproduction, review_run, finish." in fake_llm.prompts[9]
 
 
 def test_a_goal_that_fails_keeps_what_was_done(client, sessions, fake_llm, workspace):

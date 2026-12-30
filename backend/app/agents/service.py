@@ -5,8 +5,10 @@ so its work is not repeated by itself. The user can ask again.
 
 `AgentRun.result` holds:
     research    {conversation_id, exchange_id}
-    supervisor  {note, answers: [{paper_id, conversation_id, exchange_id}], plan_id, review_id},
-                also after a failure, with what was done until then
+    supervisor  {note, answers: [{paper_ids, conversation_id, exchange_id}], plan_id, review_id,
+                analysis_id, comparison_id}, also after a failure, with what was done until then
+    analyst     nothing; the profile is stored with the paper
+    comparer    nothing; it fills in the comparison it works on
     critic      nothing; its conclusion is stored with the report of the run
 """
 
@@ -15,19 +17,21 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.agents import critic, research
-from app.agents.loop import Refused, Step, Watcher
-from app.agents.supervisor import Hands, PaperItem, RunItem, Supervisor
+from app.agents import comparer, critic, research
+from app.agents.analyst import Analyst, in_order
+from app.agents.loop import Refused, Step, Watcher, short
+from app.agents.supervisor import Hands, PaperItem, RunItem, Supervisor, told
 from app.core import llm
 from app.core.config import get_settings
 from app.db.models import (
     AgentName,
     AgentRun,
     AgentStatus,
+    Comparison,
     Conversation,
     Exchange,
     ExperimentPlan,
@@ -36,6 +40,7 @@ from app.db.models import (
     Job,
     JobStatus,
     Paper,
+    PaperProfile,
     PaperStatus,
     RunReport,
 )
@@ -45,12 +50,14 @@ from app.experiments.service import run_dir
 from app.jobs import queue
 from app.planning import service as plans
 from app.schemas.experiment import ExperimentSpec
+from app.schemas.profile import ComparedPaper, ProfileEntry
 from app.schemas.report import Report
 
 log = logging.getLogger("reprova.agents")
 
 ACTIVE = [AgentStatus.QUEUED, AgentStatus.RUNNING]
 MAX_WAIT = 150  # seconds in all for the provider's limits, for each request
+LISTED_PAPERS = 20  # newest papers that a question to the whole library covers
 LISTED_RUNS = 8  # finished runs that the supervisor is told about
 
 
@@ -67,6 +74,7 @@ def start(
     paper_id: uuid.UUID | None = None,
     run_id: uuid.UUID | None = None,
     conversation_id: uuid.UUID | None = None,
+    comparison_id: uuid.UUID | None = None,
 ) -> AgentRun:
     """Queue the work. The caller commits."""
     work = AgentRun(
@@ -76,6 +84,7 @@ def start(
         paper_id=paper_id,
         run_id=run_id,
         conversation_id=conversation_id,
+        comparison_id=comparison_id,
     )
     db.add(work)
     db.flush()
@@ -96,9 +105,57 @@ def start_review(db: Session, run: ExperimentRun) -> AgentRun:
     )
 
 
-def latest_review(db: Session, run_id: uuid.UUID) -> AgentRun | None:
-    query = select(AgentRun).where(AgentRun.run_id == run_id)
+def start_analysis(db: Session, paper: Paper) -> AgentRun:
+    """Queue the analyst, or return its work if it is already on it. The caller commits."""
+    db.refresh(paper, with_for_update=True)
+    work = latest(db, AgentRun.paper_id == paper.id, AgentRun.agent == AgentName.ANALYST)
+    if work and work.status in ACTIVE:
+        return work
+    return start(db, AgentName.ANALYST, paper.workspace_id, title_of(paper), paper_id=paper.id)
+
+
+def start_comparison(db: Session, papers: Sequence[Paper], focus: str | None) -> Comparison:
+    """Queue it. The caller commits."""
+    made = Comparison(
+        workspace_id=papers[0].workspace_id, paper_ids=[str(p.id) for p in papers], focus=focus
+    )
+    db.add(made)
+    db.flush()
+    start(
+        db,
+        AgentName.COMPARER,
+        made.workspace_id,
+        " and ".join(title_of(paper) for paper in papers),
+        comparison_id=made.id,
+    )
+    return made
+
+
+def forget_paper(db: Session, paper: Paper) -> None:
+    """Remove what quotes this paper but does not belong to it alone. The caller commits."""
+    id = str(paper.id)
+    db.execute(delete(Comparison).where(Comparison.paper_ids.contains([id])))
+    quoting = select(Exchange.conversation_id).where(
+        Exchange.statements.contains([{"citations": [{"paper_id": id}]}])
+    )
+    db.execute(
+        delete(Conversation).where(
+            Conversation.workspace_id == paper.workspace_id, Conversation.id.in_(quoting)
+        )
+    )
+
+
+def title_of(paper: Paper) -> str:
+    return paper.title or paper.file_name or "Untitled"
+
+
+def latest(db: Session, *which: Any) -> AgentRun | None:
+    query = select(AgentRun).where(*which)
     return db.scalar(query.order_by(AgentRun.created_at.desc()).limit(1))
+
+
+def latest_review(db: Session, run_id: uuid.UUID) -> AgentRun | None:
+    return latest(db, AgentRun.run_id == run_id)
 
 
 def paper_of(db: Session, run: ExperimentRun) -> Paper:
@@ -125,18 +182,24 @@ def run_agent(payload: dict[str, Any]) -> None:
             db.commit()
 
     result: dict[str, Any] = {}
-    error = None
+    with llm.metered() as used:
+        error = _attempt(work, watch, result)
+    status = AgentStatus.FAILED if error else AgentStatus.DONE
+    _finish(AgentRun.id == id, status=status, error=error, result=result, tokens=used["tokens"])
+
+
+def _attempt(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> str | None:
+    """Do the work. Returns what to tell the user if it failed."""
     try:
         WORK[work.agent](work, watch, result)
+        return None
     except (llm.LlmError, AgentError) as exc:
-        error = str(exc)
+        return str(exc)
     except IntegrityError:
-        error = "What the agent worked on was deleted meanwhile."
+        return "What the agent worked on was deleted meanwhile."
     except Exception:
-        log.exception("agent run %s failed", id)
-        error = "Unexpected error. See the worker log."
-    status = AgentStatus.FAILED if error else AgentStatus.DONE
-    _finish(AgentRun.id == id, status=status, error=error, result=result)
+        log.exception("agent run %s failed", work.id)
+        return "Unexpected error. See the worker log."
 
 
 def _finish(which: Any, **values: Any) -> None:
@@ -180,9 +243,18 @@ def _answer(
             for e in (exchanges(db, conversation_id) if conversation_id else [])
         ]
     found = research.ask(paper_id, title, question, history, watch, MAX_WAIT)
+    about = conversation_id or Conversation(paper_id=paper_id, title=question)
+    return _store(about, question, found), found
+
+
+def _store(
+    conversation: uuid.UUID | Conversation, question: str, found: research.Findings
+) -> dict[str, Any]:
+    """Add an answer to a conversation, which can be a new one."""
     with get_sessionmaker()() as db:
-        if conversation_id is None:
-            conversation = Conversation(paper_id=paper_id, title=question)
+        if isinstance(conversation, uuid.UUID):
+            conversation_id = conversation
+        else:
             db.add(conversation)
             db.flush()
             conversation_id = conversation.id
@@ -199,8 +271,94 @@ def _answer(
         )
         db.add(exchange)
         db.commit()
-        ids = {"conversation_id": str(conversation_id), "exchange_id": str(exchange.id)}
-        return ids, found
+        return {"conversation_id": str(conversation_id), "exchange_id": str(exchange.id)}
+
+
+def _analyst(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
+    _analyse(work.paper_id, watch)
+
+
+def _analyse(paper_id: uuid.UUID, watch: Watcher) -> list[ProfileEntry]:
+    """Have the analyst write a profile, and store it."""
+    with get_sessionmaker()() as db:
+        title = db.get_one(Paper, paper_id).title
+    analyst = Analyst(paper_id, title, watch, MAX_WAIT)
+    failure = None
+    try:
+        analyst.run()
+    except llm.LlmError as exc:
+        failure = exc
+    entries = in_order(analyst.entries)
+    if not entries:
+        raise failure or AgentError("The analyst found nothing that it could quote. Try again.")
+    with get_sessionmaker()() as db:
+        # Half a profile is better than none, but not better than the one there is.
+        if not failure or db.get(PaperProfile, paper_id) is None:
+            db.merge(
+                PaperProfile(
+                    paper_id=paper_id,
+                    entries=[entry.model_dump(mode="json") for entry in entries],
+                    steps=[step.model_dump() for step in analyst.steps],
+                    model=get_settings().llm_model,
+                )
+            )
+            db.commit()
+    if failure:
+        raise failure
+    return entries
+
+
+def _comparer(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
+    trail: list[Step] = []
+    with get_sessionmaker()() as db:
+        made = db.get_one(Comparison, work.comparison_id)
+        id, paper_ids, focus = made.id, made.paper_ids, made.focus
+    papers = [_side(uuid.UUID(paper_id), trail, watch) for paper_id in paper_ids]
+
+    step = Step(agent="comparer", tool="find_differences")
+    trail.append(step)
+    watch(trail)
+    # The table is worth keeping, even if the last step fails.
+    _update(id, papers=[paper.model_dump(mode="json") for paper in papers])
+    points, removed = comparer.compare(papers, focus, MAX_WAIT)
+    step.outcome = f"{len(points)} points" + (f"; {removed} left out" if removed else "")
+    watch(trail)
+    _update(
+        id,
+        points=[point.model_dump(mode="json") for point in points],
+        removed=removed,
+        model=get_settings().llm_model,
+    )
+
+
+def _side(paper_id: uuid.UUID, trail: list[Step], watch: Watcher) -> ComparedPaper:
+    """One paper of a comparison. The analyst reads it now if it has no profile yet."""
+    with get_sessionmaker()() as db:
+        paper = db.get(Paper, paper_id)
+        if paper is None:
+            raise AgentError("One of the papers was deleted meanwhile.")
+        title, year, profile = title_of(paper), paper.year, db.get(PaperProfile, paper_id)
+        entries = [ProfileEntry.model_validate(e) for e in profile.entries] if profile else None
+    if entries is None:
+        step = Step(agent="comparer", tool="profile_paper", input={"paper": short(title)})
+        trail.append(step)
+        theirs: list[Step] = []
+
+        def follow(steps: list[Step]) -> None:
+            theirs[:] = steps
+            watch([*trail, *theirs])
+
+        follow([])
+        entries = _analyse(paper_id, follow)
+        step.outcome = f"{len(entries)} notes with confirmed quotes"
+        trail += theirs
+    return ComparedPaper(id=paper_id, title=title, year=year, entries=entries)
+
+
+def _update(comparison_id: uuid.UUID, **values: Any) -> None:
+    with get_sessionmaker()() as db:
+        db.execute(update(Comparison).where(Comparison.id == comparison_id).values(**values))
+        db.commit()
 
 
 def _critic(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
@@ -237,7 +395,9 @@ def _earlier_changes(db: Session, project: GeneratedProject) -> list[str]:
 
 
 def _supervise(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
-    result.update(note="", answers=[], plan_id=None, review_id=None)
+    result.update(
+        note="", answers=[], plan_id=None, review_id=None, analysis_id=None, comparison_id=None
+    )
     with get_sessionmaker()() as db:
         papers = db.scalars(
             select(Paper)
@@ -257,19 +417,37 @@ def _supervise(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
         run_ids = [run.id for run, _ in runs]
         listed_runs = [RunItem(_describe(run, found)) for run, found in runs]
         listed_papers = [
-            PaperItem(
-                paper.title or paper.file_name or "Untitled", paper.status is PaperStatus.READY
-            )
-            for paper in papers
+            PaperItem(title_of(paper), paper.status is PaperStatus.READY) for paper in papers
         ]
+        library = [(p.id, title_of(p)) for p in papers if p.status is PaperStatus.READY]
         paper_ids = [paper.id for paper in papers]
 
     def ask(index: int, question: str, theirs: Watcher) -> str:
         ids, found = _answer(paper_ids[index], question, None, theirs)
-        result["answers"].append({"paper_id": str(paper_ids[index]), **ids})
-        if not found.statements:
-            return "the paper does not seem to answer this"
-        return "answered, and shown to the user: " + " ".join(s.text for s in found.statements)
+        result["answers"].append({"paper_ids": [str(paper_ids[index])], **ids})
+        return told([s.text for s in found.statements])
+
+    def ask_all(question: str, theirs: Watcher) -> str:
+        found = research.ask_library(library[:LISTED_PAPERS], question, theirs, MAX_WAIT)
+        about = Conversation(workspace_id=work.workspace_id, title=question)
+        ids = _store(about, question, found)
+        cited = dict.fromkeys(str(c.paper_id) for s in found.statements for c in s.citations)
+        result["answers"].append({"paper_ids": list(cited), **ids})
+        return told([s.text for s in found.statements])
+
+    def analyse(index: int) -> str:
+        with get_sessionmaker()() as db:
+            started = start_analysis(db, db.get_one(Paper, paper_ids[index]))
+            result["analysis_id"] = str(started.id)
+            db.commit()
+        return "the analyst is reading it; its overview will be on the page of the paper"
+
+    def compare(indexes: list[int], focus: str | None) -> str:
+        with get_sessionmaker()() as db:
+            made = start_comparison(db, [db.get_one(Paper, paper_ids[i]) for i in indexes], focus)
+            result["comparison_id"] = str(made.id)
+            db.commit()
+        return "the papers are being compared; the table will open from here"
 
     def plan(index: int, goal: str) -> str:
         with get_sessionmaker()() as db:
@@ -287,9 +465,8 @@ def _supervise(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
             db.commit()
         return "the critic is looking into it; its findings will be in the report of the run"
 
-    supervisor = Supervisor(
-        work.goal, listed_papers, listed_runs, Hands(ask, plan, review), watch, MAX_WAIT
-    )
+    hands = Hands(ask, ask_all, analyse, compare, plan, review)
+    supervisor = Supervisor(work.goal, listed_papers, listed_runs, hands, watch, MAX_WAIT)
     supervisor.run()
     watch(supervisor.trail)
     result["note"] = supervisor.note
@@ -308,6 +485,8 @@ def _describe(run: ExperimentRun, found: RunReport) -> str:
 
 WORK = {
     AgentName.RESEARCH: _research,
+    AgentName.ANALYST: _analyst,
+    AgentName.COMPARER: _comparer,
     AgentName.CRITIC: _critic,
     AgentName.SUPERVISOR: _supervise,
 }

@@ -216,6 +216,8 @@ def test_an_approved_change_to_the_code(client, sessions, fake_llm, box, ready, 
     assert found["improved_by"] is None
     with sessions() as db:
         assert db.query(GeneratedProject).count() == 1  # nothing happens before the approval
+    [waiting] = client.get("/api/overview").json()["waiting"]
+    assert (waiting["kind"], waiting["id"]) == ("change", finished)
 
     assert accept(client, finished, change | {"content_hash": "x"}).status_code == 409
     response = accept(client, finished, change)
@@ -223,6 +225,7 @@ def test_an_approved_change_to_the_code(client, sessions, fake_llm, box, ready, 
     new = response.json()
     assert (new["status"], new["check"], new["change"]["applied"]) == ("writing", None, False)
     assert accept(client, finished, change).json()["id"] == new["id"]  # a second click
+    assert client.get("/api/overview").json()["waiting"] == []
     assert read(client, finished)["improved_by"] == new["id"]
 
     revised = {"file": "model.py", "find": LINE, "replace": f"{LINE}  # now random"}

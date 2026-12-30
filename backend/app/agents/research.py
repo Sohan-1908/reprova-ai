@@ -1,7 +1,8 @@
-"""The research agent: answers a question about one paper, and decides itself what to read.
+"""The research agent: answers a question about one or more papers, and decides itself what to read.
 
-It searches, opens sections and reads tables until the passages answer the question. Code checks
-every quote. A statement without a confirmed quote is sent back once and then left out.
+It searches, opens sections and reads tables until the passages answer the question. With several
+papers it searches all of them at once, or one by one. Code checks every quote. A statement without
+a confirmed quote is sent back once and then left out.
 """
 
 import uuid
@@ -10,7 +11,14 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from app.agents.loop import Agent, Step, Tool, Watcher, short
-from app.agents.tools import READING, READING_RULES, Notebook, SearchPaper
+from app.agents.tools import (
+    READING,
+    READING_RULES,
+    Notebook,
+    SearchLibrary,
+    SearchPaper,
+    Shelf,
+)
 from app.core import llm
 from app.retrieval.quotes import CheckedStatement, Quote, cite
 from app.retrieval.search import Passage
@@ -75,16 +83,16 @@ answer: return it as a statement only if you also say in "missing" what the pape
 
     def __init__(
         self,
-        paper_id: uuid.UUID,
-        title: str | None,
+        notebook: Notebook,
+        subject: str,
         question: str,
         history: list[tuple[str, str]] | None = None,
         on_step: Watcher | None = None,
         max_wait: float = llm.MAX_WAIT_SECONDS,
     ):
         super().__init__(on_step, max_wait)
-        self.title, self.question, self.earlier = title, question, (history or [])[-HISTORY:]
-        self.notebook = Notebook(paper_id)
+        self.subject, self.question, self.earlier = subject, question, (history or [])[-HISTORY:]
+        self.notebook = notebook
         self.findings = Findings(steps=self.steps)
         self.answers = 0
 
@@ -92,7 +100,7 @@ answer: return it as a statement only if you also say in "missing" what the pape
         return [Answer] if last else [*READING, Answer]
 
     def prompt(self, room: int) -> str:
-        task = f"Paper: {self.title or 'Untitled'}\n{self.notebook.outline()}"
+        task = f"{self.subject}\n{self.notebook.outline()}"
         if self.earlier:
             turns = "\n".join(f"Question: {q}\nAnswer: {short(a, 400)}" for q, a in self.earlier)
             task += f"\n\nEarlier in this conversation:\n<steps>\n{turns}\n</steps>"
@@ -107,7 +115,7 @@ answer: return it as a statement only if you also say in "missing" what the pape
 
     def act(self, call: Tool) -> str:
         if not isinstance(call, Answer):
-            if isinstance(call, SearchPaper) and not self.findings.query:
+            if isinstance(call, SearchPaper | SearchLibrary) and not self.findings.query:
                 self.findings.query = call.query
             return self.notebook.use(call)
 
@@ -128,8 +136,59 @@ answer: return it as a statement only if you also say in "missing" what the pape
             return f"{kept}; {len(removed)} sent back, because a quote is not in its passage"
         self.done = True
         if not found:
-            return "no answer found in the paper"
+            return "no answer found"
         return kept + (f"; {len(removed)} left out without one" if removed else "")
+
+
+class Librarian(Researcher):
+    """The research agent with a whole workspace of papers instead of one."""
+
+    max_steps = 8
+    rules = f"""You are a research agent. You answer questions about a small library of papers for \
+a researcher who will rely on the details. You work in steps: look at what you have, then choose \
+one tool.
+
+{READING_RULES}
+
+How to work:
+- Start with a search in all papers, in the words that a paper would use.
+- If the question names papers or compares them, also search each of these papers on its own, so \
+that none is left out.
+- After each step, ask yourself whether the passages answer every part of the question. If they \
+do, answer at once: more steps cost time.
+- Say that something is missing only after you looked for it in at least {MIN_LOOKS} different ways.
+
+How to answer:
+- Use only the passages. Do not add anything you know from elsewhere, even if you are sure of it.
+- Name the paper in each statement, by a short form of its title and not by its number.
+- One statement is about one paper. If papers disagree or used different settings, say what each \
+one reports, and never merge them into one claim.
+- Give each statement at least one quote that supports it, copied character for character from one \
+passage of that paper. For a table, copy the whole row, including the " | " separators.
+- Copy numbers and units exactly as printed.
+- In "missing", name the papers in which you found nothing on the question, if it asked for them.
+- Write plain text, without Markdown."""
+
+    def tools(self, last: bool) -> list[type[Tool]]:
+        return [Answer] if last else [SearchLibrary, Answer]
+
+
+def _run(agent: Researcher) -> Findings:
+    agent.run()
+    agent.findings.query = agent.findings.query or agent.question
+    agent.findings.passages = agent.notebook.passages
+    return agent.findings
+
+
+def ask_library(
+    papers: list[tuple[uuid.UUID, str]],
+    question: str,
+    on_step: Watcher | None = None,
+    max_wait: float = llm.MAX_WAIT_SECONDS,
+) -> Findings:
+    return _run(
+        Librarian(Shelf(papers), "The papers of the library:", question, None, on_step, max_wait)
+    )
 
 
 def ask(
@@ -140,8 +199,5 @@ def ask(
     on_step: Watcher | None = None,
     max_wait: float = llm.MAX_WAIT_SECONDS,
 ) -> Findings:
-    agent = Researcher(paper_id, title, question, history, on_step, max_wait)
-    agent.run()
-    agent.findings.query = agent.findings.query or question
-    agent.findings.passages = agent.notebook.passages
-    return agent.findings
+    subject = f"Paper: {title or 'Untitled'}"
+    return _run(Researcher(Notebook(paper_id), subject, question, history, on_step, max_wait))

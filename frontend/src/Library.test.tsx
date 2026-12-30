@@ -19,6 +19,7 @@ const base: Paper = {
   year: 2016,
   page_count: 5,
   extraction_warnings: [],
+  tags: [],
   created_at: "2026-01-01T00:00:00Z",
 };
 
@@ -47,6 +48,7 @@ function open(answer?: (path: string, init?: RequestInit) => Response | undefine
     if (custom) return custom;
     if (path === "/api/workspaces/w") return Response.json({ id: "w", name: "My space" });
     if (path.endsWith("/goals")) return Response.json(goals);
+    if (path.endsWith("/comparisons")) return Response.json([]);
     return Response.json(papers);
   });
 }
@@ -136,7 +138,7 @@ test("a goal shows the agents at work, and then what came of it", async () => {
   const search = { agent: "research", tool: "search_paper", why: null, input: { query: "learning rate" }, outcome: "passages 1, 2" };
   const goal: Goal = {
     id: "g1", goal: "Find the rate", status: "running", steps: [step, search], result: null, error: null,
-    created_at: "2026-01-01T00:00:00Z", note: "", answers: [], plan: null, review: null,
+    created_at: "2026-01-01T00:00:00Z", note: "", answers: [], plan: null, review: null, analysis: null, comparison: null,
   };
   const sent: unknown[] = [];
   open((path, init) => {
@@ -162,16 +164,17 @@ test("a goal shows the agents at work, and then what came of it", async () => {
       steps: [{ ...step, outcome: "answered" }, search],
       answers: [
         {
-          paper_id: "p1",
-          paper_title: "A Ready Paper",
+          papers: [{ id: "p1", title: "A Ready Paper" }, { id: "p2", title: "Second" }],
           exchange: {
             id: "e", conversation_id: "c", question: "Which rate?", search_query: "rate", missing: null, removed: 0, passages: [], steps: [],
-            statements: [{ text: "It was 0.25.", citations: [{ chunk_id: "k", page: 4, section: null, quote: "0.25" }] }],
+            statements: [{ text: "It was 0.25.", citations: [{ paper_id: "p2", chunk_id: "k", page: 4, section: null, quote: "0.25" }] }],
           },
         },
       ],
       plan: { id: "x", paper_title: "A Ready Paper", goal: "AG accuracy", status: "choosing" },
       review: { run_id: "r1", name: "ours on AG", status: "done", verdict: "not_reproduced" },
+      analysis: { paper: { id: "p1", title: "A Ready Paper" }, status: "running" },
+      comparison: { id: "c1", title: "One and Two", status: "done" },
     },
   ];
   await screen.findByText("It was 0.25.", undefined, { timeout: 3000 });
@@ -179,5 +182,64 @@ test("a goal shows the agents at work, and then what came of it", async () => {
   screen.getByText("Next: pick the number to reproduce.");
   expect(screen.getByRole("link", { name: "Open the report: ours on AG" }).getAttribute("href")).toBe("/runs/r1/report");
   screen.getByText("Pick the number next.");
+  screen.getByText("Second · Page 4"); // which of the papers the quote is from
+  screen.getByText("The analyst is reading the paper.");
+  expect(screen.getByRole("link", { name: "Open the comparison: One and Two" }).getAttribute("href")).toBe("/comparisons/c1");
   screen.getByText("2 steps by the supervisor and the research agent");
+});
+
+test("papers can be narrowed down, tagged and searched inside", async () => {
+  papers = [
+    { ...base, tags: ["text"] },
+    { ...base, id: "p2", title: "About Speed", authors: ["Zed"], abstract: "Faster heads." },
+  ];
+  const sent: unknown[] = [];
+  open((path, init) => {
+    if (init?.method === "PATCH") {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json(papers[1]);
+    }
+    if (path === "/api/workspaces/w/passages?q=heads")
+      return Response.json([
+        { paper_id: "p2", paper_title: "About Speed", chunk_id: "k", page: 3, section: "2 Method", text: "We use 8 heads." },
+      ]);
+    return undefined;
+  });
+  await screen.findByRole("link", { name: "About Speed" });
+  const find = screen.getByLabelText("Find papers");
+  fireEvent.click(screen.getByRole("button", { name: "text", pressed: false }));
+  expect(screen.queryByRole("link", { name: "About Speed" })).toBeNull();
+  fireEvent.change(find, { target: { value: "zed SPEED" } });
+  expect(screen.queryByRole("link", { name: "A Ready Paper" })).toBeNull();
+  fireEvent.change(find, { target: { value: "xyz" } });
+  screen.getByText(/No paper has “xyz”/);
+
+  fireEvent.change(find, { target: { value: "heads" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search inside the papers" }));
+  await screen.findByText("We use 8 heads.");
+  expect(screen.getByRole("link", { name: "About Speed, page 3 · 2 Method" }).getAttribute("href")).toBe("/papers/p2?chunk=k");
+
+  fireEvent.click(screen.getByRole("button", { name: "Add a tag to About Speed" }));
+  fireEvent.change(screen.getByLabelText("New tag"), { target: { value: " fast " } });
+  fireEvent.submit(screen.getByLabelText("New tag"));
+  await waitFor(() => expect(sent).toEqual([{ tags: ["fast"] }]));
+});
+
+test("ticked papers can be compared", async () => {
+  papers = [base, { ...base, id: "p2", title: "Second" }, { ...base, id: "p3", title: "Third", status: "parsing" }];
+  const sent: unknown[] = [];
+  open((path, init) => {
+    if (path !== "/api/workspaces/w/comparisons" || !init?.method) return undefined;
+    sent.push(JSON.parse(String(init.body)));
+    return Response.json({ detail: "Not now" }, { status: 503 });
+  });
+  fireEvent.click(await screen.findByLabelText("Choose A Ready Paper to compare"));
+  const button = screen.getByRole("button", { name: "Compare" });
+  expect(button).toHaveProperty("disabled", true);
+  expect(screen.getByLabelText("Choose Third to compare")).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByLabelText("Choose Second to compare"));
+  fireEvent.change(screen.getByLabelText("What to compare"), { target: { value: "speed" } });
+  fireEvent.click(button);
+  await screen.findByText("Not now");
+  expect(sent).toEqual([{ paper_ids: ["p1", "p2"], focus: "speed" }]);
 });

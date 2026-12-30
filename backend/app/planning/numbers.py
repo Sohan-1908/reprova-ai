@@ -53,6 +53,19 @@ def states(quote: str, value: float) -> bool:
     return any(math.isclose(abs(value), n, rel_tol=1e-9) for n in numbers_in(quote) + words)
 
 
+def not_stated(text: str, source: str) -> list[str]:
+    """Numbers in the text that the source does not have. Digits in a name such as word2vec
+    are not counted."""
+    missing = []
+    for match in NUMBER.finditer(text):
+        if match.start() and text[match.start() - 1].isalpha():
+            continue
+        written = match[0].strip()
+        if not any(states(source, reading) for reading in numbers_in(written)):
+            missing.append(written)
+    return missing
+
+
 def column_of(table: str, quote: str, value: float) -> str | None:
     """The header above a value in a quoted table row, or None when it is not certain.
 

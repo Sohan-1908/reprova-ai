@@ -38,7 +38,7 @@ Statuses are `queued`, `running`, `completed`, `failed`, `timed_out`, `out_of_me
 result was reproduced.
 
 A run can take an hour and an agent often waits for a usage limit. So the worker has three threads: one
-for runs, one for the supervisor, research agent and critic, and one for all other jobs. A page follows
+for runs, one for the supervisor, research agent, analyst, comparison and critic, and one for all other jobs. A page follows
 a run by asking for the log from the last byte it has.
 
 If the worker dies, its lease expires and the run is marked failed. The container also has its own
@@ -64,7 +64,7 @@ papers, and `evals/ingestion/check_locations.py` measures them on any PDF.
 
 ## Agents
 
-`app/agents/` holds five agents. Three of them choose their own steps and share one loop (`loop.py`), a
+`app/agents/` holds seven agents. Four of them choose their own steps and share one loop (`loop.py`), a
 LangGraph graph:
 
 ```text
@@ -73,8 +73,9 @@ think: the model picks one tool and fills in its form -> act: code runs the tool
 
 | Agent | Tools | Most steps |
 |---|---|---|
-| Supervisor | ask the research agent, start a plan, send a run to the critic, finish | 5, with at most 3 questions |
-| Research | search the paper, read a section, read a table, answer | 7 |
+| Supervisor | ask one paper, ask the library, have a paper analysed, compare papers, start a plan, send a run to the critic, finish | 5, with at most 3 questions, one of them to the library |
+| Research | search the paper, read a section, read a table, answer. For the library: search all papers or some, answer | 7; library 8 |
+| Analyst | the three reading tools, take notes | 8 |
 | Critic | read a file of the code, read the log, the three reading tools, conclude | 7 |
 
 - **The prompt is built anew for each step:** the task, the outline of the paper, the passages found so far
@@ -86,7 +87,11 @@ think: the model picks one tool and fills in its form -> act: code runs the tool
 - **An agent's work is one job that is never repeated** (`max_attempts=1`). After a crash it is marked as
   failed and the user starts it again.
 
-The planning and coding agents have a fixed order of steps, described below. Their steps are shown in the
+- **Tokens are counted** for each piece of work (`metered` in `app/core/llm.py`). The Evaluation page shows
+  how often each agent finished on this computer, with its steps, refusals, time and tokens. That says
+  nothing about whether the results were right.
+
+The planning and coding agents and the comparison have a fixed order of steps, described below. Their steps are shown in the
 same way.
 
 ## Goals and the supervisor
@@ -95,7 +100,7 @@ The user writes a goal in a workspace. The supervisor sees the titles of the pap
 finished run, and picks the agent. It uses the small model, because choosing is easy and that model has
 its own daily limit.
 
-Starting a plan or a review ends the supervisor's work: the other agent goes on in its own job, and then
+Starting a profile, a comparison, a plan or a review ends the supervisor's work: the other agent goes on in its own job, and then
 it is the user's turn. Answers appear under the goal with their quotes. The supervisor's own note may not
 state facts about a paper; its rules say so, but code does not check it.
 
@@ -119,6 +124,35 @@ A question takes 2 to 7 LLM calls. Before the research agent it was one search a
 answer is now slower and uses several times more tokens. `app/core/llm.py` waits for a limit to clear, up
 to a set time, and reports anything longer. Any server with an OpenAI-style API and JSON schema output can
 replace Groq. Only finished answers are stored.
+
+## Questions about the whole library
+
+The same agent and the same checks, with other tools: it searches the 20 newest papers of the workspace or
+only some of them. At most two passages come from one paper while others still have some, so that a long
+paper does not push out the others.
+Every quote says which paper it is from. Sections and tables can only be opened in a question about one
+paper. "Search inside the papers" on the library page uses the same search without an LLM.
+
+## Profiles and comparisons
+
+```text
+paper -> analyst -> notes, each with quotes -> profile
+profiles of 2 to 4 papers -> table side by side -> what they share, where they differ
+```
+
+**Profile** (`analyst.py`): notes on nine aspects, such as problem, method, data, training, results and
+limitations. The analyst starts with the abstract and introduction, then chooses what to read. It takes
+notes on the way, so that passages can leave the prompt again. Code refuses a note whose quote is not in the
+paper or does not hold every number of the note. If a usage limit stops the analyst, the notes so far are
+kept, unless there is already a full profile.
+
+**Comparison** (`comparer.py`): a paper without a profile is read first. The table is the notes side by
+side and needs no LLM. One request then looks for what the papers share and where they differ. Each point
+must name notes from at least two papers and may only use numbers found in them; the page says how many
+points were left out. An empty cell says "Not found", because the paper may still say it. A comparison
+is a snapshot: a new profile does not change it.
+
+[Decision 0003](decisions/0003-comparing-papers.md) gives the reasons.
 
 ## Planning a reproduction
 
@@ -254,6 +288,12 @@ The user's approval names the hash of the proposal on the screen. For a setting,
 approved with exactly that value, and the code stays the same. For the code, the coding agent makes the
 change in the files that ran. In both cases the new code starts as a new project and shows what changed.
 The later report says that the code was changed after an earlier run, and what that run had measured.
+
+## Start page
+
+`GET /overview` collects what waits for the user: a number to choose, a plan to approve, checked code that
+never ran, and a change proposed by the critic. It is worked out from the tables on each request, so nothing
+has to be marked as done. It also lists the papers added last.
 
 ## Evaluation results
 

@@ -16,7 +16,9 @@ The start page, in the dark theme:
 - **Quotes are checked by code.** Every statement and every setting "from the paper" carries a quote that
   was found in the PDF. Anything else is marked as an assumption or as not found.
 - **Agents choose their own steps, and you can watch them.** The research agent decides what to search
-  and read. The critic reads the code and the paper after a run, and proposes at most one change.
+  and read, in one paper or in your whole library. The critic reads the code and the paper after a run, and proposes at most one change.
+- **Papers side by side, with a source in every cell.** The analyst writes a profile of each paper, and a
+  note without a quote that holds its numbers is refused.
 - **Agents cannot approve anything.** You approve the plan, any change the critic proposes, and the exact
   code and data of each run.
 - **Generated code runs in a locked container:** no network, no host files, fixed limits.
@@ -38,7 +40,8 @@ calls it *reproduced*: the difference is within the tolerance of 0.5 set before 
 corrected the AI's plan before approving it. Earlier code gave 92.41% but only *partially reproduced*,
 because it never reads two settings of its plan. The two answer scores belong to the earlier version,
 which searched once and answered in one request. **Whether the research agent does better has not been
-measured yet.** The test sets are small and were written by an AI without human review, and only this
+measured yet.** Profiles, comparisons and library questions have not been measured either, and the
+analyst and the comparison have only been tested with scripted answers, not with a live AI. The test sets are small and were written by an AI without human review, and only this
 one experiment has been reproduced. The scores for planning are incomplete. The Evaluation page of the
 app and [evals/results.json](evals/results.json) give the method and limits of each number.
 
@@ -46,6 +49,7 @@ app and [evals/results.json](evals/results.json) give the method and limits of e
 
 ```text
 your goal -> supervisor -> research agent -> answer with checked quotes
+                        -> analyst -> profile of a paper -> comparison of several papers
                         -> planning agent -> [you approve the plan]
                              -> coding agent -> code, checked in the sandbox -> [you approve the run]
                                   -> run -> verdict by fixed rules -> report
@@ -66,15 +70,18 @@ agents use it as one of their tools. They are in [`agents/`](backend/app/agents)
 | Agent | What it decides itself | What it cannot do |
 |---|---|---|
 | [Supervisor](backend/app/agents/supervisor.py) | Which agent serves your goal, and on which paper or run | Approve anything, or answer from its own knowledge |
-| [Research](backend/app/agents/research.py) | What to search for, which section or table to open, when it knows enough | Give a statement without a quote that code found in the paper |
+| [Research](backend/app/agents/research.py) | What to search for, in one paper or in all, which section or table to open, when it knows enough | Give a statement without a quote that code found in the paper |
+| [Analyst](backend/app/agents/analyst.py) | What to read for a profile of the paper, and what is worth a note | Keep a note whose quote is not in the paper or lacks its numbers |
+| [Comparison](backend/app/agents/comparer.py) | Which shared points and differences matter | Make a point that does not rest on notes of two papers |
 | [Planning](backend/app/agents/planner.py) | Which numbers match your goal, the settings and the steps | Go on without your choice and your approval |
 | [Coding](backend/app/agents/coder.py) | The code and tests, and how to repair them after an error in the sandbox | Run on the full data, or see the paper's number |
 | [Critic](backend/app/agents/critic.py) | What to read in the code, log and paper, and which change to propose | Set the verdict, or try values just to get closer to the paper |
 
-The supervisor, research agent and critic choose one tool at a time in a loop
+The supervisor, research agent, analyst and critic choose one tool at a time in a loop
 ([`loop.py`](backend/app/agents/loop.py), a LangGraph graph). Their tools only read, or hand work to
 another agent. None has a shell, files or network. The planning agent is a LangGraph graph with fixed
-steps that stops for your decisions, and the coding agent is a write, check and repair loop. Each step
+steps that stops for your decisions, the coding agent is a write, check and repair loop, and the comparison is one
+request on top of the profiles. Each step
 appears in the app while the agent works.
 
 ## Limitations
@@ -140,10 +147,12 @@ needed; leave it out with `-m "not real_models"`.
 uv run --project backend python evals/rag/retrieval.py     # search only, no LLM
 uv run --project backend python evals/rag/answers.py       # the research agent, 4 to 5 days on Groq's free plan
 uv run --project backend python evals/planning/extraction.py   # about 8 minutes
+uv run --project backend python evals/agents/routing.py    # does the supervisor pick the right agent?
 ```
 
 The questions, with the quotes that answer them, are in `evals/rag/questions.json`, and the expected
-settings of five experiments in `evals/planning/labels.json`. Add `--save` to the first command to
+settings of five experiments in `evals/planning/labels.json`, and 24 goals with the agent they call for in
+`evals/agents/goals.json`. The last command has no published score yet. Add `--save` to the first command to
 publish its scores in `evals/results.json`. When the answers stop at a usage limit, `--more` continues
 with the questions that are left, and `--split test` asks only those on held-out papers. To score the
 saved answers again without an LLM:
@@ -158,5 +167,6 @@ uv run --project backend python evals/rag/answers.py --rescore evals/rag/answers
 - [Data model](docs/data-model.md)
 - [Threat model](docs/threat-model.md)
 - Decisions: [initial stack](docs/decisions/0001-initial-stack.md),
-  [agents that choose their own steps](docs/decisions/0002-agents-with-tools.md)
+  [agents that choose their own steps](docs/decisions/0002-agents-with-tools.md),
+  [papers side by side](docs/decisions/0003-comparing-papers.md)
 - [Original blueprint](docs/PROJECT_BLUEPRINT.md)

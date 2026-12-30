@@ -23,6 +23,7 @@ class Citation(BaseModel):
     page: int
     section: str | None
     quote: str
+    paper_id: uuid.UUID | None = None  # missing in answers from before Milestone 8
 
 
 class CheckedStatement(BaseModel):
@@ -30,13 +31,19 @@ class CheckedStatement(BaseModel):
     citations: list[Citation]
 
 
-def format_passages(passages: Sequence[Passage], numbers: Sequence[int] | None = None) -> str:
+def format_passages(
+    passages: Sequence[Passage],
+    numbers: Sequence[int] | None = None,
+    papers: Sequence[uuid.UUID] = (),
+) -> str:
+    """`papers` gives the order in which papers are numbered, if there are several."""
     blocks = []
     for number, passage in zip(numbers or range(1, len(passages) + 1), passages, strict=True):
         heading = (passage.heading or "").replace('"', "")
         # A passage cannot close its own tag. Spacing is ignored when quotes are checked.
         text = passage.text.replace("</passage", "< /passage")
-        blocks.append(f'<passage number="{number}" section="{heading}">\n{text}\n</passage>')
+        paper = f' paper="{papers.index(passage.paper_id) + 1}"' if papers else ""
+        blocks.append(f'<passage number="{number}"{paper} section="{heading}">\n{text}\n</passage>')
     return "\n\n".join(blocks)
 
 
@@ -54,6 +61,7 @@ def cite(quotes: Sequence[Quote], passages: Sequence[Passage]) -> list[Citation]
                     page=page,
                     section=passage.heading,
                     quote=quote.text,
+                    paper_id=passage.paper_id,
                 )
             )
     return citations

@@ -154,7 +154,7 @@ def test_it_looks_twice_before_it_says_that_there_is_no_answer(
     assert body["statements"] == []
     assert body["missing"] == "The paper does not give a batch size."
     assert body["steps"][1]["outcome"].startswith("Not accepted yet")
-    assert body["steps"][3]["outcome"] == "no answer found in the paper"
+    assert body["steps"][3]["outcome"] == "no answer found"
 
 
 def test_follow_up_sees_the_conversation(client, sessions, paper_id, fake_llm):

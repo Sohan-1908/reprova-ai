@@ -1,10 +1,10 @@
-"""Finds the passages of one paper that are most relevant to a question."""
+"""Finds the passages of one or more papers that are most relevant to a question."""
 
 import math
 import re
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -32,6 +32,7 @@ class Passage:
     heading: str | None
     text: str
     regions: list[dict[str, Any]]
+    paper_id: uuid.UUID | None = None
 
 
 def index_texts(passages: Sequence[tuple[str | None, str]]) -> list[str]:
@@ -70,9 +71,15 @@ def fuse(rankings: Sequence[Sequence[int]]) -> list[int]:
 
 def _passages() -> Select:
     return (
-        select(PaperChunk.id, PaperSection.heading, PaperChunk.text, PaperChunk.regions)
+        select(
+            PaperChunk.id,
+            PaperSection.heading,
+            PaperChunk.text,
+            PaperChunk.regions,
+            PaperChunk.paper_id,
+        )
         .outerjoin(PaperSection, PaperChunk.section_id == PaperSection.id)
-        .order_by(PaperChunk.position)
+        .order_by(PaperChunk.paper_id, PaperChunk.position)
     )
 
 
@@ -82,10 +89,15 @@ def load(db: Session, chunk_ids: Sequence[uuid.UUID]) -> list[Passage]:
 
 
 def search(
-    db: Session, paper_id: uuid.UUID, query: str, limit: int, mode: Mode = Mode.RERANKED
+    db: Session,
+    papers: uuid.UUID | Collection[uuid.UUID],
+    query: str,
+    limit: int,
+    mode: Mode = Mode.RERANKED,
 ) -> list[Passage]:
-    """The best passages of the paper, most relevant first."""
-    rows = db.execute(_passages().where(PaperChunk.paper_id == paper_id))
+    """The best passages of the paper, or of all these papers, most relevant first."""
+    wanted = PaperChunk.paper_id.in_([papers] if isinstance(papers, uuid.UUID | str) else papers)
+    rows = db.execute(_passages().where(wanted))
     passages = [Passage(*row) for row in rows]
     position = {passage.chunk_id: i for i, passage in enumerate(passages)}
     texts = index_texts([(p.heading, p.text) for p in passages])
@@ -95,7 +107,7 @@ def search(
         distance = PaperChunk.embedding.cosine_distance(models.embed_query(query))
         nearest = (
             select(PaperChunk.id)
-            .where(PaperChunk.paper_id == paper_id, PaperChunk.embedding.is_not(None))
+            .where(wanted, PaperChunk.embedding.is_not(None))
             .order_by(distance)
             .limit(CANDIDATES)
         )
@@ -112,3 +124,13 @@ def search(
         order = sorted(range(len(ranked)), key=lambda i: -relevance[i])
         ranked = [ranked[i] for i in order]
     return [passages[i] for i in ranked[:limit]]
+
+
+def spread(ranked: Sequence[Passage], limit: int, each: int = 2) -> list[Passage]:
+    """The best passages, with at most `each` from one paper while other papers have some."""
+    counts: Counter[uuid.UUID | None] = Counter()
+    first, rest = [], []
+    for passage in ranked:
+        counts[passage.paper_id] += 1
+        (first if counts[passage.paper_id] <= each else rest).append(passage)
+    return [*first, *rest][:limit]

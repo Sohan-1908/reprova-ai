@@ -53,6 +53,22 @@ def test_request_and_answer(server):
     assert schema["schema"]["additionalProperties"] is False
 
 
+def test_each_piece_of_work_counts_its_own_tokens(server):
+    counted = httpx.Response(
+        200,
+        json={
+            "choices": [{"message": {"content": '{"text": "hi"}'}}],
+            "usage": {"total_tokens": 7},
+        },
+    )
+    server.replies += [counted, counted, counted]
+    ask()
+    with llm.metered() as used:
+        ask()
+        ask()
+    assert used == {"requests": 2, "tokens": 14}
+
+
 def test_key_is_only_sent_to_groq(server, monkeypatch):
     for url in ("http://localhost:11434/v1", "https://api.groq.com.evil.example/v1"):
         monkeypatch.setattr(get_settings(), "llm_base_url", url)

@@ -9,9 +9,17 @@
 | 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
 | 5 Generate and run | Done | An approved plan runs end to end |
 | 6 Report and polish | Done | Full demo works without mocked steps |
-| 7 Agents | Built and tested; not fully seen with a live AI, comparison not measured | Agents choose their own steps, and one run is improved by the critic without help |
+| 7 Agents | Built and tested; not fully seen with a live AI, gain over the earlier version not measured | Agents choose their own steps, and one run is improved by the critic without help |
+| 8 Library | Built and tested with scripted answers; not seen with a live AI, routing not measured | Papers have a profile, and can be asked and compared with a source for everything |
+| 9 Rest of the blueprint | Not started | See below |
 
-After the MVP: comparing papers, finding related papers, login, MLflow, GPU workers, knowledge graph.
+**Milestone 9, still missing from the blueprint:** finding related papers; Precision@k, nDCG and whether
+quotes support the answers; complete planning scores; a check that a run and the paper use the same metric
+and protocol; live CPU and memory use, metric charts during a run and resuming a stopped run; a checklist
+that links each step of the plan to the code.
+
+After the MVP: login, MLflow, GPU workers, knowledge graph, reading equations and figures, more data
+sources.
 
 ## Works today
 
@@ -24,6 +32,12 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 - Read a paper with its outline, and open any extracted passage highlighted on its page
 - Give a goal in your own words. The supervisor passes it to the right agent: a question to the research
   agent, a reproduction to the planning agent, a finished run to the critic
+- Ask a question about all papers of a workspace at once, up to the 20 newest. Each quote names its paper
+- Get a profile of a paper, from the problem to the limitations. Every note has a checked quote
+- Compare two to four papers: a table with a source for each note, what they share and where they differ
+- Find papers by title, author, year or tag, and search inside all of them without an LLM
+- See on the start page what waits for your decision and which papers were added last
+- See how often each agent finished on your computer, with its steps, time and tokens
 - Watch each step of every agent while it works, with its reason and what came of it
 - Ask questions about a paper. The research agent decides what to search and read. Every statement shows quotes that were checked against the paper,
   with page and section; follow-ups and saved conversations work
@@ -71,9 +85,11 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
   (`10^4`), but not after letters
 - **Not measured: whether the research agent answers better than the single search before it.** All
   published answer scores are from the earlier version
-- The research agent reads one paper at a time and at most 7 steps. It can still miss the passage, or
-  answer from a passage about something else. The supervisor can ask several papers, but nothing
-  combines the answers
+- The research agent takes at most 7 steps, or 8 for the whole library. It can still miss the passage, or
+  answer from a passage about something else. In a large library it reads only a few passages of each paper
+- A profile covers what the analyst read in at most 8 steps, so "not found" does not mean that the paper
+  does not say it. A comparison only knows what is in the profiles
+- **Not measured: profiles, comparisons, library questions, and whether the supervisor picks the right agent**
 - The critic can be wrong. Code checks that its quote exists and holds the new number, not that it is
   about this setting. It proposes one change at a time and nothing repeats the loop by itself
 - The supervisor's note is not checked against the paper
@@ -89,6 +105,23 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 - Some headings are missed (see below); their text is then filed under the section before
 - Runs of the handwritten sample are never deleted from `storage/runs`. Other runs are deleted by the
   user, or with their code, plan or paper
+
+## Library features, 2026-12-30
+
+Built when the daily limits of both models were almost used up, so **no profile or comparison has been
+written by a live AI yet**.
+
+- **Automated tests** use a scripted AI. They cover the checks of notes and points, storing half a profile,
+  deleting a paper, and the supervisor's new tools.
+- **In a browser, with the real PDFs of fastText and BERT:** a question to the library, both profiles, a
+  comparison and the search inside papers, with handwritten answers in place of the AI. A planted note with
+  a false "99.9%" and a planted point without support were both left out. Checked at desktop and phone size.
+- **Live, before the limit:** one attempt at a single goal. The supervisor asked the library three times and
+  then started a comparison that nobody wanted. It can now ask the library once per goal, and its rules were
+  made clearer. This was not run live again.
+- **To run next:** `python evals/agents/routing.py` scores 24 labelled goals, about 50,000 tokens on the
+  small model. None is scored so far. The goals and labels were written by an AI, and no person has reviewed
+  them.
 
 ## Agents with a live AI, 2026-12-30
 

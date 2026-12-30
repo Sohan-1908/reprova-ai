@@ -3,6 +3,7 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
+import { ComparisonPage } from "./ComparisonPage";
 import { Dashboard } from "./Dashboard";
 import { EvaluationPage } from "./EvaluationPage";
 import "./index.css";
@@ -30,6 +31,7 @@ const routes = [
           </Suspense>
         ),
       },
+      { path: "/comparisons/:comparisonId", element: <ComparisonPage /> },
       { path: "/plans/:planId", element: <PlanPage /> },
       { path: "/projects/:projectId", element: <ProjectPage /> },
       { path: "/runs/:runId", element: <RunPage /> },

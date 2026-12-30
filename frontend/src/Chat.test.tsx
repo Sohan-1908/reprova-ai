@@ -90,7 +90,7 @@ test("an answer shows its quotes, and a quote opens its passage", async () => {
   await ask("Which rate?");
   await screen.findByText("It was 0.25.");
   fireEvent.click(screen.getByRole("button", { name: /Page 4 · 3 Setup.*a rate of 0.25/ }));
-  expect(onOpen).toHaveBeenCalledWith("k1", 4);
+  expect(onOpen).toHaveBeenCalledWith("k1", 4, undefined);
 
   // The next question continues the same conversation.
   await ask("And the batch size?");

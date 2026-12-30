@@ -10,7 +10,9 @@ import math
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
@@ -29,6 +31,7 @@ T = TypeVar("T", bound=BaseModel)
 Result = TypeVar("Result")
 
 spent: Counter[str] = Counter()  # tokens and requests of this process by model, for measuring
+_meter: ContextVar[Counter[str] | None] = ContextVar("meter", default=None)
 
 
 class BadForm(Exception):
@@ -36,6 +39,17 @@ class BadForm(Exception):
 
     def __init__(self, tool: str):
         self.tool = tool
+
+
+@contextmanager
+def metered() -> Iterator[Counter[str]]:
+    """Counts the requests and tokens of this piece of work, and not of other threads."""
+    used: Counter[str] = Counter()
+    token = _meter.set(used)
+    try:
+        yield used
+    finally:
+        _meter.reset(token)
 
 
 class LlmError(Exception):
@@ -283,8 +297,11 @@ def _request(
             try:
                 if response.status_code == 200:
                     answer = response.json()
+                    tokens = (answer.get("usage") or {}).get("total_tokens", 0)
                     spent[f"{model} requests"] += 1
-                    spent[f"{model} tokens"] += (answer.get("usage") or {}).get("total_tokens", 0)
+                    spent[f"{model} tokens"] += tokens
+                    if (used := _meter.get()) is not None:
+                        used.update(requests=1, tokens=tokens)
                     return read(answer["choices"][0]["message"])
             except (ValidationError, KeyError, IndexError, TypeError, ValueError):
                 log.warning("LLM output did not fit (attempt %s): %s", attempt, response.text[:600])

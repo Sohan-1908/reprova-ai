@@ -18,6 +18,7 @@ import {
   type Workspace,
 } from "./api";
 import { Goals } from "./Goals";
+import { CompareBar, Comparisons, Find, matches, MAX_COMPARED, Tags } from "./Papers";
 import { Badge, input, PageHead, panel, primary, quietDelete, smallButton, type Tone } from "./ui";
 
 const STATUS: Record<PaperStatus, { label: string; tone: Tone }> = {
@@ -107,6 +108,8 @@ export function Library() {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [words, setWords] = useState("");
+  const [ticked, setTicked] = useState<string[]>([]);
 
   const workspace = useQuery({
     queryKey: ["workspace", workspaceId],
@@ -143,6 +146,12 @@ export function Library() {
   const retry = useMutation({ ...options, mutationFn: retryPaper });
   const remove = useMutation({ ...options, mutationFn: deletePaper });
   const error = upload.error ?? arxiv.error ?? retry.error ?? remove.error;
+
+  const all = papers.data ?? [];
+  const shown = words.trim() ? all.filter((paper) => matches(paper, words.trim())) : all;
+  const tags = [...new Set(all.flatMap((paper) => paper.tags))].sort();
+  const comparable = all.filter((paper) => paper.status === "ready");
+  const chosen = ticked.filter((id) => comparable.some((paper) => paper.id === id));
 
   function submitArxiv(event: FormEvent) {
     event.preventDefault();
@@ -211,7 +220,11 @@ export function Library() {
         </p>
       )}
 
-      <div className="mt-6">
+      {all.length > 0 && (
+        <Find workspaceId={workspaceId} words={words} onWords={setWords} tags={tags} />
+      )}
+
+      <div className="mt-4">
         {papers.isPending && <p className="text-muted">Loading papers…</p>}
         {papers.isError && (
           <p role="alert" className="text-bad">
@@ -221,10 +234,32 @@ export function Library() {
         {papers.data?.length === 0 && (
           <p className="text-muted">No papers yet. Upload a PDF or add an arXiv link.</p>
         )}
-        {!!papers.data?.length && (
+        {all.length > 0 && shown.length === 0 && (
+          <p className="text-muted">No paper has “{words.trim()}” in its title, authors, abstract or tags.</p>
+        )}
+        {shown.length > 0 && (
           <ul className={`divide-y divide-line ${panel}`}>
-            {papers.data.map((paper) => (
+            {shown.map((paper) => (
               <li key={paper.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-5 py-4">
+                {comparable.length > 1 && (
+                  <input
+                    type="checkbox"
+                    aria-label={`Choose ${paperName(paper)} to compare`}
+                    checked={chosen.includes(paper.id)}
+                    disabled={
+                      paper.status !== "ready" ||
+                      (chosen.length >= MAX_COMPARED && !chosen.includes(paper.id))
+                    }
+                    onChange={(event) =>
+                      setTicked(
+                        event.target.checked
+                          ? [...chosen, paper.id]
+                          : chosen.filter((id) => id !== paper.id),
+                      )
+                    }
+                    className="-mr-3 mt-2 size-4 shrink-0 accent-accent"
+                  />
+                )}
                 <div className="min-w-0 flex-1 basis-72">
                   {paper.status === "ready" ? (
                     <Link
@@ -247,6 +282,7 @@ export function Library() {
                       .join(" · ")}
                   </p>
                   {paper.error && <p className="text-sm text-bad">{paper.error}</p>}
+                  <Tags paper={paper} />
                 </div>
                 <div className="flex shrink-0 items-center gap-3 text-sm">
                   <Badge {...STATUS[paper.status]} />
@@ -275,7 +311,11 @@ export function Library() {
             ))}
           </ul>
         )}
+        {chosen.length > 0 && (
+          <CompareBar workspaceId={workspaceId} selected={chosen} onClear={() => setTicked([])} />
+        )}
       </div>
+      {all.length > 0 && <Comparisons workspaceId={workspaceId} />}
     </main>
   );
 }
