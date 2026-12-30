@@ -28,7 +28,8 @@
    "09a240c1-0a2d-43a5-a281-004cffeb7694"
   ],
   "model": "openai/gpt-oss-120b",
-  "created_at": "2026-12-30T08:39:40.144613Z"
+  "created_at": "2026-12-30T08:39:40.144613Z",
+  "steps": []
  },
  {
   "id": "8c15ff92-e479-4244-a9b5-78dd548d0e80",
@@ -59,7 +60,8 @@
    "ad2cb6cb-a8d7-4b84-bbda-7d18068ce91b"
   ],
   "model": "openai/gpt-oss-120b",
-  "created_at": "2026-12-30T08:39:43.203668Z"
+  "created_at": "2026-12-30T08:39:43.203668Z",
+  "steps": []
  },
  {
   "id": "870f01a0-f9ab-409c-8c16-a0db7c8e60ec",
@@ -90,6 +92,7 @@
    "e9a27e76-6ee8-41bd-82d5-350daec44484"
   ],
   "model": "openai/gpt-oss-120b",
-  "created_at": "2026-12-30T08:39:46.245243Z"
+  "created_at": "2026-12-30T08:39:46.245243Z",
+  "steps": []
  }
 ]

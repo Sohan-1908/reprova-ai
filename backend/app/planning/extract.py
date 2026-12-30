@@ -14,12 +14,11 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.chat.graph import Quote, format_passages
-from app.chat.quotes import page_of
 from app.core import llm
 from app.core.config import get_settings
 from app.db.models import ChunkType, PaperChunk, ReportedResult
 from app.planning.numbers import column_of, numbers_in, states
+from app.retrieval.quotes import Quote, format_passages, page_of
 from app.retrieval.search import CANDIDATES, Passage, load, search
 from app.schemas.experiment import Dataset, Provenance, Sourced, TargetResult, Training
 

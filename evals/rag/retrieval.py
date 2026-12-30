@@ -95,9 +95,9 @@ def main() -> None:
     with paper_database() as papers:
         from sqlalchemy import select
 
-        from app.chat.quotes import page_of
         from app.db.models import PaperChunk
         from app.db.session import get_sessionmaker
+        from app.retrieval.quotes import page_of
         from app.retrieval.search import Mode, search
 
         db = get_sessionmaker()()

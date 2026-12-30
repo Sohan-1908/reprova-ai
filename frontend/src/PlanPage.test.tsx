@@ -81,6 +81,7 @@ const plan: Plan = {
   spec,
   content_hash: "h1",
   suggestions: { "training.batch_size": { value: 32, rationale: "A common size." } },
+  steps: [],
   blockers: ["Decide training.batch_size: it was not found in the paper."],
   approvals: [],
 };

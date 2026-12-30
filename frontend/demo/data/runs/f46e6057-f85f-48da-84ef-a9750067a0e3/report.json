@@ -318,7 +318,12 @@
     "check": "Apply the exact preprocessing pipeline used by the authors (e.g., use their tokenization script) and re‑evaluate to see if the accuracy gap disappears."
    }
   ],
-  "removed": 0
+  "removed": 0,
+  "change": null,
+  "refused": null,
+  "steps": []
  },
- "other_runs": []
+ "other_runs": [],
+ "review": null,
+ "improved_by": null
 }

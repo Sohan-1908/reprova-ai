@@ -36,6 +36,8 @@ const project: Project = {
   choices: ["Weights start at zero."],
   check: { passed: true, problem: null, log: "ok", estimated_seconds: 300 },
   repairs_left: 3,
+  steps: [],
+  change: null,
   content_hash: "hash-of-the-code",
   mentions_result: [],
   dataset,
@@ -246,4 +248,28 @@ test("data is only downloaded on request, and then used to write code", async ()
   fireEvent.click(write);
   await screen.findByText("model code");
   expect(sent).toEqual([["POST /plans/x/generate-project", { dataset_id: "d1" }]]);
+});
+
+test("changed code shows the change, the difference and the steps", async () => {
+  const changed: Project = {
+    ...project,
+    steps: [{ agent: "coder", tool: "change_code", why: null, input: {}, outcome: "It shuffles now." }],
+    change: {
+      run_id: "r0",
+      measured: 85,
+      kind: "code",
+      title: "Shuffle in each epoch",
+      because: "The plan says so.",
+      applied: true,
+      diff: "--- model.py\n+++ model.py\n+shuffle(train)",
+    },
+  };
+  renderApp([{ path: "/projects/:projectId", element: <ProjectPage /> }], "/projects/j1", async () =>
+    Response.json(changed),
+  );
+  await screen.findByText("Shuffle in each epoch");
+  screen.getByText("+shuffle(train)");
+  expect(screen.getByRole("link", { name: "Report of the earlier run" }).getAttribute("href")).toBe("/runs/r0/report");
+  screen.getByText("1 step by the coding agent");
+  screen.getByText(/It shuffles now/);
 });

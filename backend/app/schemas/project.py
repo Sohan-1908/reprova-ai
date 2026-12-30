@@ -4,8 +4,9 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, StringConstraints
 
+from app.agents.coder import MAX_FILE_CHARS
+from app.agents.loop import Step
 from app.db.models import DatasetStatus, ProjectStatus, RunStatus, Verdict
-from app.experiments.codegen import MAX_FILE_CHARS
 from app.schemas.experiment import ResourceLimits
 from app.schemas.plan import FromTable
 
@@ -42,6 +43,10 @@ class ProjectEdit(BaseModel):
     files: dict[str, Annotated[str, StringConstraints(max_length=MAX_FILE_CHARS)]]
 
 
+class ChangeApproval(BaseModel):
+    content_hash: str  # of the critic's change that was shown
+
+
 class RunApproval(BaseModel):
     content_hash: str  # of the code and data that were shown
     limits: ResourceLimits
@@ -73,6 +78,18 @@ class CheckRead(BaseModel):
     estimated_seconds: float | None
 
 
+class ChangeRead(BaseModel):
+    """The change from an earlier run that this code started with."""
+
+    run_id: uuid.UUID | None  # none if that run was deleted
+    measured: float
+    kind: str
+    title: str
+    because: str
+    applied: bool
+    diff: str  # from the code of that run to this code
+
+
 class ProjectRead(ProjectSummary):
     name: str
     paper_id: uuid.UUID
@@ -82,6 +99,8 @@ class ProjectRead(ProjectSummary):
     choices: list[str]
     check: CheckRead | None
     repairs_left: int
+    steps: list[Step]  # what the coding agent did
+    change: ChangeRead | None
     content_hash: str
     mentions_result: list[str]  # files that contain the number they should measure
     dataset: DatasetRead

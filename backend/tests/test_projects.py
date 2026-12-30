@@ -8,6 +8,7 @@ import re
 import pytest
 from sqlalchemy import select, update
 
+from app.agents import coder
 from app.core.llm import LlmError
 from app.db.models import (
     Dataset,
@@ -291,6 +292,41 @@ def test_code_that_stays_broken_fails_and_can_be_tried_again(
     client.post(f"/api/projects/{found['id']}/retry")
     run_one(sessions, 60)
     assert project(client, found["id"])["status"] == "review"
+
+
+@pytest.mark.parametrize("quotes", ['"""', "'''", "```"])
+def test_a_file_in_quotes_is_unwrapped(quotes):
+    body = "import csv\nROWS = 'a'\n"
+    for name in ("", "model.py", "python"):
+        assert coder.unwrap(f"{quotes}{name}\n{body}{quotes}\n") == body
+    with_docstring = f"{quotes}A perceptron.{quotes}\n{body}"
+    assert coder.unwrap(with_docstring) == with_docstring
+    two_strings = f"{quotes}First.{quotes}\nx = 1\n{quotes}Last.{quotes}"
+    assert coder.unwrap(two_strings) == two_strings
+    only_text = f"{quotes}Just a sentence\nover two lines.{quotes}"
+    assert coder.unwrap(only_text) == only_text
+
+
+def test_a_fix_sees_the_files_that_matter_when_not_all_fit(
+    client, sessions, approved, dataset, fake_llm, box, monkeypatch
+):
+    monkeypatch.setattr(coder, "COMFORTABLE_ANSWER_TOKENS", 4500)
+    long_model = MODEL + "\n".join(f"# {'word ' * 12}{i}" for i in range(180))
+    edit = {"file": "tests.py", "find": "import unittest", "replace": "import unittest  # fixed"}
+    fake_llm.answers = [
+        {**CODE, "model_py": long_model},
+        WRITTEN[1],
+        {"cause": "An import is missing.", "edits": [edit]},
+    ]
+    fake_llm.prompts.clear()
+    trace = 'File "/workspace/model.py", line 3\nFile "/workspace/tests.py", line 9\nNameError'
+    box.results = [broken(trace), passed()]
+    found = generate(client, sessions, approved, dataset)
+    assert found["status"] == "review", found["error"]
+    assert 'file="tests.py"' in fake_llm.prompts[2]
+    assert 'file="model.py"' not in fake_llm.prompts[2]
+    assert "Not shown, for lack of room: data.py, model.py" in fake_llm.prompts[2]
+    assert "# fixed" in found["files"]["tests.py"]
 
 
 def test_an_ignored_setting_is_only_fixed_when_asked(

@@ -4,7 +4,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.chat.graph import CheckedStatement
+from app.agents.loop import Step
+from app.retrieval.quotes import CheckedStatement
 
 
 class AskRequest(BaseModel):
@@ -26,6 +27,7 @@ class ExchangeRead(BaseModel):
     removed: int
     passages: list[uuid.UUID]
     model: str
+    steps: list[Step]  # what the research agent did
     created_at: datetime
 
 

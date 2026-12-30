@@ -4,7 +4,7 @@ import math
 import re
 import unicodedata
 
-from app.chat.quotes import fold
+from app.retrieval.quotes import fold
 
 WORDS = {
     word: number

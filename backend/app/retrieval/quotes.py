@@ -1,11 +1,62 @@
-"""Checks that a quote really comes from a passage, and finds its page."""
+"""Shows passages to a model, and checks that what it quotes really comes from them."""
 
 import re
 import unicodedata
+import uuid
 from collections.abc import Sequence
 from typing import Any
 
+from pydantic import BaseModel, Field
+
+from app.retrieval.search import Passage
+
 MIN_CHARS = 8  # shorter quotes, such as a lone number, would match by accident
+
+
+class Quote(BaseModel):
+    passage: int = Field(description="Number of the passage")
+    text: str = Field(description="Words copied exactly from that passage")
+
+
+class Citation(BaseModel):
+    chunk_id: uuid.UUID
+    page: int
+    section: str | None
+    quote: str
+
+
+class CheckedStatement(BaseModel):
+    text: str
+    citations: list[Citation]
+
+
+def format_passages(passages: Sequence[Passage], numbers: Sequence[int] | None = None) -> str:
+    blocks = []
+    for number, passage in zip(numbers or range(1, len(passages) + 1), passages, strict=True):
+        heading = (passage.heading or "").replace('"', "")
+        # A passage cannot close its own tag. Spacing is ignored when quotes are checked.
+        text = passage.text.replace("</passage", "< /passage")
+        blocks.append(f'<passage number="{number}" section="{heading}">\n{text}\n</passage>')
+    return "\n\n".join(blocks)
+
+
+def cite(quotes: Sequence[Quote], passages: Sequence[Passage]) -> list[Citation]:
+    """The quotes that are really in the passage they name."""
+    citations = []
+    for quote in quotes:
+        if not 1 <= quote.passage <= len(passages):
+            continue
+        passage = passages[quote.passage - 1]
+        if page := page_of(passage.text, passage.regions, quote.text):
+            citations.append(
+                Citation(
+                    chunk_id=passage.chunk_id,
+                    page=page,
+                    section=passage.heading,
+                    quote=quote.text,
+                )
+            )
+    return citations
 
 
 def fold(text: str) -> str:

@@ -4,14 +4,15 @@ import uuid
 import pytest
 from sqlalchemy import func, select, text
 
-from app.chat.quotes import contains
+from app.agents import planner
 from app.core import llm
 from app.core.config import get_settings
 from app.db.models import Evidence, ExperimentPlan, Job, JobStatus, PaperChunk, PlanStatus
 from app.jobs import queue
 from app.jobs.worker import run_one
-from app.planning import extract, service, workflow
+from app.planning import extract, service
 from app.planning.numbers import column_of, numbers_in, states
+from app.retrieval.quotes import contains
 from app.schemas.experiment import restates_result
 from tests.pdfs import make_paper
 
@@ -280,7 +281,7 @@ def test_every_reported_value_has_evidence_in_the_paper(client, sessions, paper_
 
     known = {e["id"] for e in plan["evidence"]}
     with sessions() as db:
-        spec = workflow.ExperimentSpec.model_validate(plan["spec"])
+        spec = planner.ExperimentSpec.model_validate(plan["spec"])
         for field in service.sourced_fields(spec).values():
             assert {str(id) for id in field.evidence_ids} <= known
             assert field.provenance != "reported" or field.evidence_ids
@@ -321,7 +322,7 @@ def test_unconfirmed_values_are_asked_for_once_more(client, sessions, paper_id, 
     assert set(training["other"]) == {"a", "b"}
     assert fake_llm.prompts[2].endswith("make the value null: epochs")
     # Every quote that is stored is used, and the other way round.
-    spec = workflow.ExperimentSpec.model_validate(plan["spec"])
+    spec = planner.ExperimentSpec.model_validate(plan["spec"])
     used = {str(id) for f in service.sourced_fields(spec).values() for id in f.evidence_ids}
     assert used == {e["id"] for e in plan["evidence"]}
 
@@ -370,7 +371,7 @@ def test_a_worker_crash_continues_where_it_stopped(client, sessions, paper_id, f
 def test_jobs_that_run_again_change_nothing(client, sessions, plan, fake_llm):
     calls = len(fake_llm.prompts)
     for _ in range(2):
-        workflow.advance_plan({"plan_id": plan["id"]})
+        planner.advance_plan({"plan_id": plan["id"]})
     assert get(client, plan["id"]) == plan
     assert len(fake_llm.prompts) == calls
 
@@ -396,9 +397,9 @@ def test_approval_needs_every_blocker_resolved(client, sessions, plan):
     [approval] = approved["approvals"]
     assert approval["content_hash"] == edited["content_hash"]
     assert run_one(sessions, 60)  # the workflow moves on
-    with workflow.checkpoints() as saver:
-        graph = workflow.GRAPH.compile(checkpointer=saver)
-        assert graph.get_state(workflow._config(uuid.UUID(plan["id"]))).next == ()
+    with planner.checkpoints() as saver:
+        graph = planner.GRAPH.compile(checkpointer=saver)
+        assert graph.get_state(planner._config(uuid.UUID(plan["id"]))).next == ()
 
 
 def test_an_edit_needs_a_new_approval(client, sessions, plan):

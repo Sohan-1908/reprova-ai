@@ -7,77 +7,13 @@ import {
   getChatSettings,
   getConversation,
   listConversations,
-  type Exchange,
+  getAgentRun,
+  isWorking,
+  listOpenQuestions,
 } from "./api";
+import { Answer } from "./Answer";
+import { Steps } from "./Steps";
 import { primary } from "./ui";
-
-function Answer({
-  exchange,
-  openChunk,
-  onOpen,
-}: {
-  exchange: Exchange;
-  openChunk: string | null;
-  onOpen: (chunkId: string, page: number) => void;
-}) {
-  const { statements, missing, removed } = exchange;
-  return (
-    <div className="space-y-3 text-sm">
-      {exchange.search_query !== exchange.question && (
-        <p className="text-xs text-muted">Understood as: {exchange.search_query}</p>
-      )}
-      {statements.map((statement, index) => (
-        <div key={index}>
-          <p className="whitespace-pre-line leading-relaxed">{statement.text}</p>
-          <ul className="mt-1 space-y-1">
-            {statement.citations.map((citation, position) => (
-              <li key={position}>
-                <button
-                  type="button"
-                  aria-pressed={citation.chunk_id === openChunk}
-                  onClick={() => onOpen(citation.chunk_id, citation.page)}
-                  className={`w-full break-words rounded border-l-4 px-2 py-1 text-left text-xs ${
-                    citation.chunk_id === openChunk
-                      ? "border-warn bg-warn-tint"
-                      : "border-accent bg-inset hover:bg-inset"
-                  }`}
-                >
-                  <span className="block font-semibold text-accent">
-                    Page {citation.page}
-                    {citation.section && ` · ${citation.section}`}
-                  </span>
-                  <span className="font-paper text-[0.95rem] leading-snug text-soft">“{citation.quote}”</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      {(statements.length === 0 || missing) && (
-        <div className="rounded-md border border-warn bg-warn-tint p-2">
-          <p className="font-medium">
-            {statements.length === 0
-              ? "No answer was found in the closest passages."
-              : "Not covered by the passages found:"}
-          </p>
-          {missing && <p className="mt-1">{missing}</p>}
-          {statements.length === 0 && (
-            <p className="mt-1 text-xs text-soft">
-              Only the {exchange.passages.length} best matches were read, so the paper may still
-              cover it. Try the paper's own words.
-            </p>
-          )}
-        </div>
-      )}
-      {removed > 0 && (
-        <p className="text-xs text-muted">
-          {removed === 1 ? "1 statement was" : `${removed} statements were`} left out because the
-          quote could not be found in the paper.
-        </p>
-      )}
-    </div>
-  );
-}
 
 export function Chat({
   paperId,
@@ -105,18 +41,40 @@ export function Chat({
   });
   const exchanges = conversationId ? (history.data ?? []) : [];
 
+  // A question is answered in the background. After a reload, the page picks it up again.
+  const open = useQuery({
+    queryKey: ["open-questions", paperId],
+    queryFn: () => listOpenQuestions(paperId),
+    staleTime: Infinity,
+  });
+  const [sentId, setSentId] = useState<string | null>(null);
+  const workId = sentId ?? open.data?.[0]?.id ?? null;
+  const work = useQuery({
+    queryKey: ["agent-run", workId],
+    queryFn: () => getAgentRun(workId!),
+    enabled: workId !== null,
+    refetchInterval: ({ state }) => (state.data && !isWorking(state.data) ? false : 1000),
+  });
   const ask = useMutation({
     mutationFn: (question: string) => askQuestion(paperId, question, conversationId),
-    onSuccess: (exchange) => {
-      client.setQueryData<Exchange[]>(["conversation", exchange.conversation_id], (earlier) => [
-        ...(earlier ?? []),
-        exchange,
-      ]);
-      setConversationId(exchange.conversation_id);
-      setDraft("");
-      return client.invalidateQueries({ queryKey: ["conversations", paperId] });
+    onSuccess: (sent) => {
+      client.setQueryData(["agent-run", sent.id], sent);
+      setSentId(sent.id);
     },
   });
+  const current = work.data;
+  const pending = ask.isPending || (!!current && isWorking(current));
+  const answered = current?.status === "done" ? (current.result?.conversation_id ?? null) : null;
+  useEffect(() => {
+    if (!answered) return;
+    void client.invalidateQueries({ queryKey: ["conversation", answered] });
+    void client.invalidateQueries({ queryKey: ["conversations", paperId] });
+    client.setQueryData(["open-questions", paperId], []);
+    setConversationId(answered);
+    setSentId(null);
+    setDraft("");
+  }, [answered, client, paperId]);
+
   const remove = useMutation({
     mutationFn: deleteConversation,
     onSuccess: () => {
@@ -126,13 +84,17 @@ export function Chat({
   });
 
   useEffect(() => {
-    if (exchanges.length > 0 || ask.isPending) end.current?.scrollIntoView({ block: "nearest" });
-  }, [exchanges.length, ask.isPending]);
+    if (exchanges.length > 0 || pending) end.current?.scrollIntoView({ block: "nearest" });
+  }, [exchanges.length, pending]);
 
-  const error = ask.error ?? remove.error ?? history.error ?? conversations.error;
+  const failed = current?.status === "failed" ? new Error(current.error ?? "It failed.") : null;
+  const error = ask.error ?? work.error ?? failed ?? remove.error ?? history.error ?? conversations.error;
   const send = () => {
-    if (draft.trim().length >= 3 && settings.data?.ready && !ask.isPending)
+    if (draft.trim().length >= 3 && settings.data?.ready && !pending)
+    {
+      setSentId(null);
       ask.mutate(draft.trim());
+    }
   };
 
   return (
@@ -142,9 +104,10 @@ export function Chat({
           <select
             aria-label="Conversation"
             value={conversationId ?? ""}
-            disabled={ask.isPending}
+            disabled={pending}
             onChange={(event) => {
               ask.reset();
+              setSentId(null);
               setConversationId(event.target.value || null);
             }}
             className="min-w-0 flex-1 rounded border border-line px-2 py-1"
@@ -159,7 +122,7 @@ export function Chat({
           {conversationId && (
             <button
               type="button"
-              disabled={ask.isPending || remove.isPending}
+              disabled={pending || remove.isPending}
               onClick={() => {
                 if (window.confirm("Delete this conversation?")) remove.mutate(conversationId);
               }}
@@ -172,10 +135,11 @@ export function Chat({
       )}
 
       <div aria-live="polite" className="min-h-0 flex-1 space-y-5 overflow-auto p-3">
-        {exchanges.length === 0 && !ask.isPending && !history.isFetching && (
+        {exchanges.length === 0 && !pending && !history.isFetching && (
           <p className="text-sm text-muted">
-            Ask something about this paper. Each answer shows the quotes it rests on. The quotes
-            are checked against the paper, but check that they support the answer.
+            Ask something about this paper. The research agent decides what to read, and each answer
+            shows the quotes it rests on. The quotes are checked against the paper, but check that
+            they support the answer.
           </p>
         )}
         {exchanges.map((exchange) => (
@@ -186,10 +150,12 @@ export function Chat({
             <Answer exchange={exchange} openChunk={openChunk} onOpen={onOpen} />
           </article>
         ))}
-        {ask.isPending && (
+        {pending && (
           <div className="space-y-2 text-sm">
-            <p className="rounded-md bg-inset px-3 py-2 font-medium">{ask.variables}</p>
-            <p className="text-muted">Reading the paper and checking quotes…</p>
+            <p className="rounded-md bg-inset px-3 py-2 font-medium">
+              {current?.goal ?? ask.variables}
+            </p>
+            <Steps steps={current?.steps ?? []} live />
           </div>
         )}
         {error && (
@@ -212,7 +178,7 @@ export function Chat({
           rows={2}
           maxLength={1000}
           value={draft}
-          disabled={ask.isPending}
+          disabled={pending}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -233,7 +199,7 @@ export function Chat({
           </p>
           <button
             type="submit"
-            disabled={!settings.data?.ready || draft.trim().length < 3 || ask.isPending}
+            disabled={!settings.data?.ready || draft.trim().length < 3 || pending}
             className={`${primary} text-sm`}
           >
             Ask

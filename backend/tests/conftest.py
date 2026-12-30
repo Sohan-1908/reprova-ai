@@ -14,8 +14,12 @@ from app.core import llm
 from app.core.config import REPO_ROOT, get_settings
 from app.db.models import Base
 from app.db.session import get_engine, get_sessionmaker
+from app.ingestion import service as ingestion
+from app.ingestion.service import parse_in_subprocess
 from app.retrieval import models
 from tests import fakes
+
+PARSED = {}
 
 
 @pytest.fixture(scope="session")
@@ -37,6 +41,10 @@ def database(tmp_path_factory, alembic_config) -> Iterator[None]:
 
         server = pgserver.get_server(tmp_path_factory.mktemp("pg"), cleanup_mode="stop")
         url = server.get_uri()
+        # The data is thrown away, so do not wait for the disk after every commit.
+        for setting in ("fsync", "synchronous_commit", "full_page_writes"):
+            server.psql(f"ALTER SYSTEM SET {setting} = off")
+        server.psql("SELECT pg_reload_conf()")
 
     os.environ["REPROVA_DATABASE_URL"] = url
     os.environ["REPROVA_STORAGE_DIR"] = str(tmp_path_factory.mktemp("storage"))
@@ -78,10 +86,26 @@ def fake_models(request, monkeypatch) -> None:
     monkeypatch.setattr(models, "rerank", fakes.rerank)
 
 
+@pytest.fixture(autouse=True)
+def parse_once(request, monkeypatch) -> None:
+    """Parsing starts a process. Outside the tests about papers, the same file is parsed once."""
+    if request.module.__name__.endswith("test_papers"):
+        return
+
+    def parse(path):
+        content = path.read_bytes()
+        if content not in PARSED:
+            PARSED[content] = parse_in_subprocess(path)
+        return PARSED[content]
+
+    monkeypatch.setattr(ingestion, "parse_in_subprocess", parse)
+
+
 @pytest.fixture
 def fake_llm(monkeypatch) -> fakes.FakeLlm:
     fake = fakes.FakeLlm()
     monkeypatch.setattr(llm, "complete", fake.complete)
+    monkeypatch.setattr(llm, "call_tool", fake.call_tool)
     return fake
 
 

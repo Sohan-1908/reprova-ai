@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents import planner
+from app.api.agents import NeedsAi
 from app.api.papers import FoundPaper
-from app.core import llm
 from app.db.models import (
     Approval,
     Decision,
@@ -18,7 +19,7 @@ from app.db.models import (
 )
 from app.db.session import get_db
 from app.experiments.service import remove_files, runs_in
-from app.planning import service, workflow
+from app.planning import service
 from app.schemas.experiment import ExperimentSpec, approval_blockers
 from app.schemas.plan import (
     PlanCreate,
@@ -58,18 +59,22 @@ def read(db: Session, plan: ExperimentPlan) -> PlanRead:
             "spec": spec,
             "content_hash": plan.content_hash,
             "suggestions": plan.suggestions,
+            "steps": plan.steps,
             "blockers": approval_blockers(spec) if spec else [],
             "approvals": rows(Approval, Approval.created_at),
         }
     )
 
 
-@router.post("/papers/{paper_id}/reproduction-plans", status_code=201, response_model=PlanSummary)
+@router.post(
+    "/papers/{paper_id}/reproduction-plans",
+    status_code=201,
+    response_model=PlanSummary,
+    dependencies=[NeedsAi],
+)
 def create_plan(paper: FoundPaper, body: PlanCreate, db: Db) -> ExperimentPlan:
     if paper.status is not PaperStatus.READY:
         raise HTTPException(409, "This paper is still being processed")
-    if not llm.provider().ready:
-        raise HTTPException(503, "No Groq key is set. Add REPROVA_GROQ_API_KEY to .env and restart")
     return service.create(db, paper, body.goal)
 
 
@@ -130,4 +135,4 @@ def delete_plan(plan: FoundPlan, db: Db) -> None:
     db.delete(plan)
     db.commit()
     remove_files(runs)
-    workflow.forget([plan.id])
+    planner.forget([plan.id])

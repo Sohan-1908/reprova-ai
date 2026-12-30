@@ -128,7 +128,7 @@
     },
     {
       "id": "answers",
-      "title": "Answers",
+      "title": "Answers (earlier version)",
       "question": "Are answers right, and does the app say so when the paper has none?",
       "headline": "27 of 30",
       "label": "answerable questions had every expected fact",
@@ -136,7 +136,7 @@
       "complete": true,
       "by_script": true,
       "command": "python evals/rag/answers.py --rescore evals/rag/answers-2026-12-29.json --save",
-      "method": "The same 30 questions and 10 that the papers do not answer, asked once each with openai/gpt-oss-120b. An answer is correct if it contains every expected fact. The answers are saved in evals/rag/answers-2026-12-29.json.",
+      "method": "These answers came from the version before the research agent, which searched once and answered in one request. The same 30 questions and 10 that the papers do not answer, asked once each with openai/gpt-oss-120b. An answer is correct if it contains every expected fact. The answers are saved in evals/rag/answers-2026-12-29.json.",
       "columns": [
         "Measure",
         "Tuning papers",
@@ -165,6 +165,7 @@
         ]
       ],
       "notes": [
+        "Not measured yet for the research agent, which now answers the questions: the AI provider's daily limit was used up. Two questions were tried with it; both were right, and one of them was wrong here.",
         "The answers came from three runs on one day. One prompt rule, the page numbers of quotes and the way powers are read changed afterwards, and the full set was not asked again.",
         "Held-out misses: one passage was not found, one real quote answered a different question, and one answer left out the value.",
         "A quote that was checked proves that the words are in the paper, not that they support the statement."

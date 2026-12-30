@@ -9,6 +9,7 @@
 | 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
 | 5 Generate and run | Done | An approved plan runs end to end |
 | 6 Report and polish | Done | Full demo works without mocked steps |
+| 7 Agents | Built and tested; not fully seen with a live AI, comparison not measured | Agents choose their own steps, and one run is improved by the critic without help |
 
 After the MVP: comparing papers, finding related papers, login, MLflow, GPU workers, knowledge graph.
 
@@ -21,7 +22,10 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 - Light and dark themes: the app follows the system setting until you switch, then remembers your choice
 - Add papers by PDF upload or arXiv link, and follow their processing in the Library
 - Read a paper with its outline, and open any extracted passage highlighted on its page
-- Ask questions about a paper. Every statement shows quotes that were checked against the paper,
+- Give a goal in your own words. The supervisor passes it to the right agent: a question to the research
+  agent, a reproduction to the planning agent, a finished run to the critic
+- Watch each step of every agent while it works, with its reason and what came of it
+- Ask questions about a paper. The research agent decides what to search and read. Every statement shows quotes that were checked against the paper,
   with page and section; follow-ups and saved conversations work
 - Plan a reproduction: describe a result, choose the matching number, then edit, approve or reject
   the plan. Values from the paper carry checked quotes; everything else is marked as an assumption or
@@ -36,8 +40,10 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 - Every ended run gets a report: a verdict set by fixed rules, the comparison with a chart, assumptions,
   values from the paper with quotes, limitations, other runs and the full record. It can be downloaded
   as Markdown or printed to PDF
-- Ask an AI for possible reasons for a difference. Each must build on recorded facts, and none can
-  change the verdict
+- Ask the critic why a result differs. It reads the code, the log and the paper, and gives possible reasons
+  that build on recorded facts, and at most one change. None can change the verdict
+- Approve that change with one click: the plan or code is changed and checked in the sandbox, and you
+  approve the next run. Its report names the earlier run
 - See recent runs with their verdicts on the start page, and the project's own scores on the Evaluation
   page
 - Durable job queue with retries and crash recovery
@@ -63,11 +69,17 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 - Authors and year are only known for arXiv papers
 - Equations come out as loose symbols, and figures are not read. Powers are kept after numbers
   (`10^4`), but not after letters
-- Questions cover one paper at a time, and only the 6 best passages are read. If search misses, the
-  app can wrongly say there is no answer, or answer from a passage about something else
+- **Not measured: whether the research agent answers better than the single search before it.** All
+  published answer scores are from the earlier version
+- The research agent reads one paper at a time and at most 7 steps. It can still miss the passage, or
+  answer from a passage about something else. The supervisor can ask several papers, but nothing
+  combines the answers
+- The critic can be wrong. Code checks that its quote exists and holds the new number, not that it is
+  about this setting. It proposes one change at a time and nothing repeats the loop by itself
+- The supervisor's note is not checked against the paper
 - A checked quote proves the words are in the paper, not that they support the statement
-- Groq's free plan allows roughly 50 questions a day and 2 a minute, or about 12 plans a day. Writing
-  code shares the same limit
+- Groq's free plan is tight for agents. One step takes about 4,000 to 7,000 tokens, of 8,000 a minute and
+  200,000 a day per model: roughly 30 steps, or 8 to 10 questions, a day. Plans and code share it
 - Planning reads part of a long paper, so "not found" can also mean "not read". There is no way yet
   to add a missed value with a quote from the paper; it has to be entered as an assumption
 - Code checks that a quote exists and has the right numbers, not that it is about this experiment.
@@ -78,7 +90,48 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 - Runs of the handwritten sample are never deleted from `storage/runs`. Other runs are deleted by the
   user, or with their code, plan or paper
 
+## Agents with a live AI, 2026-12-30
+
+One afternoon with the live models on fastText and AG News, through the API. The supervisor used
+`gpt-oss-20b`, the others `gpt-oss-120b` until its daily limit was used up, then `gpt-oss-20b`. Several
+faults were found and fixed on the way, so this was not one clean pass.
+
+| Part | Seen with a live AI |
+|---|---|
+| Research agent | Two goals and two test questions answered in 3 to 4 steps, all quotes confirmed. One of the two test questions (`resnet-3`) was wrong with the earlier version |
+| Supervisor | Sent a question, a reproduction and a review to the right agent. It also started a plan twice and asked the paper about the user's run. The rules that prevent this are tested, but were not run live |
+| Planning agent | Found 92.5 for "Reproduce the AG News accuracy of fastText with bigrams" and drafted a plan |
+| Coding agent | Wrote the code. Its first answer was wrapped in quotes, which is now handled. Repairs stopped at the usage limit, and `gpt-oss-20b` broke the indentation of one file, which was corrected by hand |
+| Critic | Found the planted mistake below twice, but proposed it in a form that is now refused |
+
+**The improve loop, with a mistake planted on purpose.** The approved plan had 100,000 hash bins, marked as
+an assumption. The paper says 10 million for bigrams.
+
+| Run | Hash bins | Accuracy | Verdict |
+|---|---|---|---|
+| 1 | 100,000 | 91.30% | Not reproduced: 1.2 points below the paper, tolerance 0.5 |
+| 2 | 10,000,000 | 92.24% | Partially reproduced: within the tolerance, but the code never reads the batch size |
+
+The critic, on `gpt-oss-20b` and not told about the mistake, named the hash bins as its first reason and
+quoted "10M bins if we only used bigrams, and 100M otherwise." It wanted to write the number into the code
+instead of changing the plan. The rules were changed to refuse that and to leave it a step to correct
+itself. Both daily limits were then used up. **So the proposal that led to run 2 was entered by hand**, from
+the critic's finding and through the same checks. The approval, the changed plan, the sandbox check and
+run 2 were real.
+
+**Not seen live yet:** the critic making an accepted proposal by itself, the coding agent making a change
+to the code, and the supervisor with its final rules. All three have automated tests with a scripted AI.
+
+**The comparison to run:** `python evals/rag/answers.py --split test` asks the 20 questions on held-out
+papers, about two days on the free plan, continued with `--more`. The earlier version had 12 of 15 correct and
+5 of 5 declined. With so few questions, only a difference of several would mean anything.
+
+The online demo still shows the pass from before the agents, with no agent steps.
+
 ## Question answering scores, 2026-12-29
+
+**These belong to the version before Milestone 7**, which searched once and answered in one request. The
+search is unchanged.
 
 The search scores were measured again in Milestone 6 with the same result. The answers were scored again
 from the saved file `evals/rag/answers-2026-12-29.json`, not asked again.

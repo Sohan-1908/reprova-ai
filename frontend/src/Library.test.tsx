@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { Paper } from "./api";
+import type { Goal, Paper } from "./api";
 import { Library } from "./Library";
 import { renderApp } from "./testing";
 
@@ -23,10 +23,12 @@ const base: Paper = {
 };
 
 let papers: Paper[];
+let goals: Goal[];
 let calls: string[];
 
 beforeEach(() => {
   papers = [];
+  goals = [];
   calls = [];
 });
 afterEach(() => {
@@ -44,6 +46,7 @@ function open(answer?: (path: string, init?: RequestInit) => Response | undefine
     const custom = answer?.(path, init);
     if (custom) return custom;
     if (path === "/api/workspaces/w") return Response.json({ id: "w", name: "My space" });
+    if (path.endsWith("/goals")) return Response.json(goals);
     return Response.json(papers);
   });
 }
@@ -125,4 +128,56 @@ test("a workspace can be renamed, and says what deleting it removes", async () =
   fireEvent.click(screen.getByRole("button", { name: "Delete workspace" }));
   await waitFor(() => expect(calls).toContain("DELETE /api/workspaces/w"));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining("also deletes its paper"));
+});
+
+test("a goal shows the agents at work, and then what came of it", async () => {
+  papers = [base];
+  const step = { agent: "supervisor", tool: "ask_paper", why: "It is a question.", input: { paper: 1, question: "Which rate?" }, outcome: null };
+  const search = { agent: "research", tool: "search_paper", why: null, input: { query: "learning rate" }, outcome: "passages 1, 2" };
+  const goal: Goal = {
+    id: "g1", goal: "Find the rate", status: "running", steps: [step, search], result: null, error: null,
+    created_at: "2026-01-01T00:00:00Z", note: "", answers: [], plan: null, review: null,
+  };
+  const sent: unknown[] = [];
+  open((path, init) => {
+    if (path !== "/api/workspaces/w/goals" || init?.method !== "POST") return undefined;
+    sent.push(JSON.parse(String(init.body)));
+    goals = [goal];
+    return Response.json(goal, { status: 202 });
+  });
+  fireEvent.change(await screen.findByLabelText("Your goal"), { target: { value: " Find the rate " } });
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  await screen.findByText("Search the paper");
+  expect(sent).toEqual([{ goal: "Find the rate" }]);
+  screen.getByText("It is a question.");
+  screen.getByText("Research agent");
+  screen.getByText("Deciding on the next step…");
+  expect(screen.getByRole("button", { name: "Working…" })).toHaveProperty("disabled", true);
+
+  goals = [
+    {
+      ...goal,
+      status: "done",
+      note: "Pick the number next.",
+      steps: [{ ...step, outcome: "answered" }, search],
+      answers: [
+        {
+          paper_id: "p1",
+          paper_title: "A Ready Paper",
+          exchange: {
+            id: "e", conversation_id: "c", question: "Which rate?", search_query: "rate", missing: null, removed: 0, passages: [], steps: [],
+            statements: [{ text: "It was 0.25.", citations: [{ chunk_id: "k", page: 4, section: null, quote: "0.25" }] }],
+          },
+        },
+      ],
+      plan: { id: "x", paper_title: "A Ready Paper", goal: "AG accuracy", status: "choosing" },
+      review: { run_id: "r1", name: "ours on AG", status: "done", verdict: "not_reproduced" },
+    },
+  ];
+  await screen.findByText("It was 0.25.", undefined, { timeout: 3000 });
+  expect(screen.getByRole("link", { name: "Open the plan: AG accuracy" }).getAttribute("href")).toBe("/plans/x");
+  screen.getByText("Next: pick the number to reproduce.");
+  expect(screen.getByRole("link", { name: "Open the report: ours on AG" }).getAttribute("href")).toBe("/runs/r1/report");
+  screen.getByText("Pick the number next.");
+  screen.getByText("2 steps by the supervisor and the research agent");
 });

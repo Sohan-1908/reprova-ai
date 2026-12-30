@@ -18,6 +18,7 @@ import {
 import { Code } from "./Code";
 import { PlanField, Quotes, ValueForm, type Kind } from "./PlanField";
 import { PlanBadge } from "./Reproduce";
+import { Steps } from "./Steps";
 import { Card, input, PageHead, panel, primary, quietDelete, smallButton, Trail } from "./ui";
 
 const DATASET: [keyof ExperimentSpec["dataset"], string, Kind][] = [
@@ -584,12 +585,17 @@ export function PlanPage() {
       {isPlanning(plan) && (
         <p role="status" className="mt-6">
           {plan.status === "finding"
-            ? "Looking for this result in the paper…"
-            : "Collecting the settings and drafting the plan…"}{" "}
+            ? "The planning agent is looking for this result in the paper…"
+            : "The planning agent is collecting the settings and drafting the plan…"}{" "}
           <span className="text-muted">
             This can take a minute or two. You can close the page; the work goes on.
           </span>
         </p>
+      )}
+      {plan.steps.length > 0 && (
+        <div className="mt-4">
+          <Steps key={String(isPlanning(plan))} steps={plan.steps} live={isPlanning(plan)} />
+        </div>
       )}
       {plan.status === "failed" && (
         <div className="mt-6">

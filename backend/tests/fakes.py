@@ -4,6 +4,7 @@ import hashlib
 
 import numpy as np
 
+from app.core import llm
 from app.retrieval.search import words
 
 
@@ -22,15 +23,31 @@ def rerank(query, texts):
 
 
 class FakeLlm:
-    """Answers calls from a list. A function is given the prompt and returns the answer."""
+    """Answers calls from a list. A function is given the prompt and returns the answer.
+
+    An agent's choice is `use("tool_name", ...)`.
+    """
 
     def __init__(self):
         self.answers = []
         self.prompts = []
 
     def complete(self, model, system, user, output, max_tokens, max_wait):
-        self.prompts.append(user)
+        return output.model_validate(self._next(user))
+
+    def call_tool(self, model, system, user, tools, max_tokens, max_wait):
+        name, form = self._next(user)
+        offered = {llm.tool_name(tool): tool for tool in tools}
+        assert name in offered, f"{name} is not offered, only {', '.join(offered)}"
+        return offered[name].model_validate({"why": "It helps."} | form)
+
+    def _next(self, prompt):
+        self.prompts.append(prompt)
         answer = self.answers.pop(0)
         if isinstance(answer, BaseException):
             raise answer
-        return output.model_validate(answer(user) if callable(answer) else answer)
+        return answer(prompt) if callable(answer) else answer
+
+
+def use(name, **form):
+    return name, form

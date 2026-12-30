@@ -114,6 +114,74 @@ def test_request_that_is_too_large_is_not_repeated(server):
         ask()
 
 
+class Look(BaseModel):
+    """Look something up."""
+
+    query: str
+
+
+class Point(BaseModel):
+    place: Answer
+
+
+def choice(name, form):
+    call = {"function": {"name": name, "arguments": json.dumps(form)}}
+    return httpx.Response(200, json={"choices": [{"message": {"tool_calls": [call]}}]})
+
+
+def choose(*tools):
+    return llm.call_tool("m", "rules", "question", tools or (Look, Point), max_tokens=10)
+
+
+def test_the_model_chooses_a_tool(server):
+    server.replies.append(choice("look", {"query": "x"}))
+    assert choose() == Look(query="x")
+    [request] = server.requests
+    body = json.loads(request.content)
+    assert body["tool_choice"] == "required"
+    look, point = (tool["function"] for tool in body["tools"])
+    assert (look["name"], look["description"]) == ("look", "Look something up.")
+    assert "$ref" not in json.dumps(point)  # models do not follow references
+    assert point["parameters"]["properties"]["place"]["required"] == ["text", "note"]
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        choice("point", {"place": "here"}),
+        httpx.Response(400, json={"error": {"failed_generation": '{"name": "point", "x": 1}'}}),
+    ],
+)
+def test_a_badly_filled_form_is_asked_for_again(server, refused):
+    server.replies += [refused, ok('{"place": {"text": "here", "note": null}}')]
+    assert choose() == Point(place=Answer(text="here"))
+    second = json.loads(server.requests[1].content)
+    assert "tools" not in second
+    assert second["response_format"]["json_schema"]["name"] == "Point"
+    assert "You chose point" in second["messages"][1]["content"]
+
+
+def test_a_prefix_before_the_name_of_a_tool_is_ignored(server):
+    server.replies.append(choice("functions.look", {"query": "x"}))
+    assert choose() == Look(query="x")
+
+
+def test_a_tool_that_was_not_offered_is_not_used(server):
+    refused = httpx.Response(400, json={"error": {"failed_generation": '{"name": "run_shell"}'}})
+    server.replies += [
+        choice("run_shell", {"command": "ls"}),
+        refused,
+        choice("look", {"query": "x"}),
+    ]
+    assert choose() == Look(query="x")
+    said = [json.loads(request.content)["messages"][1]["content"] for request in server.requests]
+    assert said[1] == "question"
+    assert said[2] == "question\n\nThere is no tool run_shell now. Choose one of: look, point."
+    server.replies += [choice("run_shell", {})] * llm.ATTEMPTS
+    with pytest.raises(llm.LlmError, match="usable"):
+        choose()
+
+
 def test_numbers_cost_more_tokens_than_words():
     words, numbers = "a sentence about training", "87.5 | 95.1 | 89.7 | 63.4"
     assert len(words) == len(numbers)

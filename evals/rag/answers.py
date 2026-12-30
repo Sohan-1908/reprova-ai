@@ -1,11 +1,12 @@
-"""Score the answers the app gives, using the configured LLM.
+"""Score the answers of the research agent, using the configured LLM.
 
-    uv run --project backend python evals/rag/answers.py [--split dev|test] [--only ID ...]
+    uv run --project backend python evals/rag/answers.py [--split dev|test] [--only ID ...] [--more]
     uv run --project backend python evals/rag/answers.py --rescore FILE [--save]
 
-Uses one LLM call per question (two if a quote had to be corrected). Groq's free limit is 8,000
-tokens a minute and 200,000 a day per model, so all 40 questions take about 25 minutes. Results are
-saved to storage/evals/answers.json after each question, for reading by hand. --rescore scores such
+The agent uses two to six LLM calls per question. Groq's free limits are 8,000 tokens a minute, and
+200,000 tokens and 100 requests a day per model, so all 40 questions can take more than a day.
+Results are saved to storage/evals/answers.json after each question, for reading by hand. --more
+keeps the answers in that file and asks only the questions that are not in it. --rescore scores such
 a file again without the LLM, and --save puts the scores in evals/results.json.
 
 correct      the answer has every expected fact (answerable questions)
@@ -103,6 +104,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=["dev", "test"])
     parser.add_argument("--only", nargs="*")
+    parser.add_argument("--more", action="store_true")
     parser.add_argument("--rescore", type=Path)
     parser.add_argument("--save", action="store_true")
     arguments = parser.parse_args()
@@ -117,24 +119,36 @@ def main() -> None:
         and (not arguments.only or q["id"] in arguments.only)
     ]
     cache_model_outputs()
-    results = []
+    saved = PDFS / "answers.json"
+    results = json.loads(saved.read_text(encoding="utf-8")) if arguments.more else []
+    done = {r["id"] for r in results}
     with paper_database() as papers:
-        from app.chat import graph
-        from app.chat.quotes import contains
+        from app.agents import research
+        from app.core import llm
         from app.core.config import get_settings
         from app.db.models import Paper
         from app.db.session import get_sessionmaker
+        from app.retrieval.quotes import contains
 
         with get_sessionmaker()() as db:
             titles = {name: db.get(Paper, paper_id).title for name, paper_id in papers.items()}
         print(f"model: {get_settings().llm_model}", flush=True)
         for q in questions:
-            started = time.perf_counter()
-            state = graph.ask(papers[q["paper"]], titles[q["paper"]], q["question"], max_wait=120)
-            texts = {p.chunk_id: p.text for p in state["passages"]}
+            if q["id"] in done:
+                continue
+            started, before = time.perf_counter(), llm.spent.copy()
+            try:
+                found = research.ask(
+                    papers[q["paper"]], titles[q["paper"]], q["question"], max_wait=150
+                )
+            except llm.LlmError as exc:
+                print(f"{q['id']}: {exc}\nStopped. Continue later with --more.")
+                break
+            spent = llm.spent - before
+            texts = {p.chunk_id: p.text for p in found.passages}
             odd = [
                 s.text
-                for s in state["statements"]
+                for s in found.statements
                 if numbers(s.text) - numbers(" ".join(texts[c.chunk_id] for c in s.citations))
             ]
             result = {
@@ -142,10 +156,12 @@ def main() -> None:
                 "split": q["split"],
                 "question": q["question"],
                 "expected": q["answer"],
-                "statements": [s.model_dump(mode="json") for s in state["statements"]],
-                "missing": state["reply"].missing,
-                "answers": state["answers"],
-                "unconfirmed": len(state["removed"]),
+                "statements": [s.model_dump(mode="json") for s in found.statements],
+                "missing": found.missing,
+                "steps": [step.model_dump() for step in found.steps],
+                "requests": sum(n for name, n in spent.items() if name.endswith("requests")),
+                "tokens": sum(n for name, n in spent.items() if name.endswith("tokens")),
+                "unconfirmed": len(found.removed),
                 "odd_numbers": odd,
                 "seconds": round(time.perf_counter() - started, 1),
             }
@@ -155,16 +171,25 @@ def main() -> None:
                     for chunk_id, text in texts.items()
                     if any(contains(text, e["quote"]) for e in q["evidence"])
                 }
-                cited = {c.chunk_id for s in state["statements"] for c in s.citations}
+                cited = {c.chunk_id for s in found.statements for c in s.citations}
                 result["found"] = bool(labelled)
                 result["cited"] = bool(labelled & cited)
                 result["correct"] = is_correct(q, result["statements"])
             else:
-                result["abstained"] = not state["statements"]
-                result["flagged"] = bool(state["reply"].missing)
+                result["abstained"] = not found.statements
+                result["flagged"] = bool(found.missing)
             results.append(result)
-            (PDFS / "answers.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
-            keys = ("found", "cited", "correct", "abstained", "flagged", "answers", "seconds")
+            saved.write_text(json.dumps(results, indent=1), encoding="utf-8")
+            keys = (
+                "found",
+                "cited",
+                "correct",
+                "abstained",
+                "flagged",
+                "requests",
+                "tokens",
+                "seconds",
+            )
             print(q["id"], {k: result[k] for k in keys if k in result}, flush=True)
 
     report(results)

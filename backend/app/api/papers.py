@@ -7,13 +7,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents import planner
 from app.core.config import get_settings
 from app.db.models import ExperimentPlan, Paper, PaperChunk, PaperSection, PaperStatus, Workspace
 from app.db.session import get_db
 from app.experiments.service import remove_files, runs_in
 from app.ingestion import service
 from app.ingestion.arxiv import parse_arxiv_id
-from app.planning import workflow
 from app.schemas.paper import ArxivRequest, PaperContent, PaperRead
 
 router = APIRouter(tags=["papers"])
@@ -116,7 +116,7 @@ def remove_paper(db: Session, paper: Paper) -> None:
     runs = runs_in(db, ExperimentPlan.paper_id == paper.id)
     service.delete_paper(db, paper)
     remove_files(runs)
-    workflow.forget(plans)
+    planner.forget(plans)
 
 
 @router.delete("/papers/{paper_id}", status_code=204)

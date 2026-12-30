@@ -1,8 +1,9 @@
 # Reprova AI
 
 Reprova takes a machine-learning paper and one of its reported results, and helps you try to reproduce
-it. It finds the settings in the paper, shows what the paper leaves open, has an AI write the code, runs
-it in a sandbox after your approval, and compares the result with the paper.
+it. You give it a goal. A small team of AI agents reads the paper, plans the experiment, writes the code
+and looks into the result. The code runs in a sandbox after your approval, and fixed rules compare the
+result with the paper.
 
 ![A reproducibility report: 92.105 percent measured against 92.5 percent in the paper](docs/images/report.png)
 
@@ -14,8 +15,10 @@ The start page, in the dark theme:
 
 - **Quotes are checked by code.** Every statement and every setting "from the paper" carries a quote that
   was found in the PDF. Anything else is marked as an assumption or as not found.
-- **You approve twice:** the plan, and then the exact code and data of each run. Any change needs a new
-  approval.
+- **Agents choose their own steps, and you can watch them.** The research agent decides what to search
+  and read. The critic reads the code and the paper after a run, and proposes at most one change.
+- **Agents cannot approve anything.** You approve the plan, any change the critic proposes, and the exact
+  code and data of each run.
 - **Generated code runs in a locked container:** no network, no host files, fixed limits.
 - **Fixed rules set the verdict, not an AI.** The tolerance is chosen before the result, and raising it
   later has no effect.
@@ -26,41 +29,53 @@ The start page, in the dark theme:
 |---|---|
 | fastText on AG News, code written by an AI | 92.11% accuracy; the paper reports 92.5% |
 | Search: a labelled passage is among the 6 the AI reads | 28 of 30 questions |
-| Answers have every expected fact | 27 of 30 (tuning papers 15/15, held-out papers 12/15) |
-| Says so when the paper has no answer | 10 of 10 questions |
+| Answers have every expected fact, *before* the research agent | 27 of 30 (tuning papers 15/15, held-out papers 12/15) |
+| Says so when the paper has no answer, *before* the research agent | 10 of 10 questions |
 | Extracted passages open at the right place | 820 of 820, on 11 papers |
 
-The fastText run went through the whole app with a live AI, from the arXiv link to the report, which calls
-it *reproduced*: the difference is within the tolerance of 0.5 set before the run. A person corrected the
-AI's plan before approving it. Earlier code gave 92.41% but only *partially reproduced*, because it never
-reads two settings of its plan. The test sets are small and were written by an AI without human review, and only this one
-experiment has been reproduced. The scores for planning are incomplete. The Evaluation page of the app
-and [evals/results.json](evals/results.json) give the method and limits of each number.
+The fastText run went through the whole app with a live AI, from the arXiv link to the report, which
+calls it *reproduced*: the difference is within the tolerance of 0.5 set before the run. A person
+corrected the AI's plan before approving it. Earlier code gave 92.41% but only *partially reproduced*,
+because it never reads two settings of its plan. The two answer scores belong to the earlier version,
+which searched once and answered in one request. **Whether the research agent does better has not been
+measured yet.** The test sets are small and were written by an AI without human review, and only this
+one experiment has been reproduced. The scores for planning are incomplete. The Evaluation page of the
+app and [evals/results.json](evals/results.json) give the method and limits of each number.
 
 ## How it works
 
 ```text
-PDF -> sections and passages -> questions with checked quotes
-                             -> plan -> [you approve] -> code and tests, checked in the sandbox
-                                     -> [you approve] -> run -> verdict and report
+your goal -> supervisor -> research agent -> answer with checked quotes
+                        -> planning agent -> [you approve the plan]
+                             -> coding agent -> code, checked in the sandbox -> [you approve the run]
+                                  -> run -> verdict by fixed rules -> report
+                        -> critic -> possible reasons, one change -> [you approve it] -> coding agent
 ```
 
 FastAPI, a separate worker, Postgres with pgvector, LangGraph and a React frontend. Search combines
-embeddings and BM25 with a reranker, all on the CPU. The language model is `gpt-oss-120b` on Groq; any
+embeddings and BM25 with a reranker, all on the CPU. The language models are `gpt-oss-120b` and, for the
+supervisor, `gpt-oss-20b` on Groq; any
 server with an OpenAI-style API can replace it. [Architecture](docs/architecture.md) explains the design,
 and the [threat model](docs/threat-model.md) covers what could go wrong.
 
 ### Where the RAG and the agents are
 
-| Part | Code | What it does |
-|---|---|---|
-| RAG | [`retrieval/`](backend/app/retrieval), [`chat/graph.py`](backend/app/chat/graph.py) | Searches the paper, answers from the passages, checks every quote, and answers again if a quote is wrong |
-| Planning agent | [`planning/workflow.py`](backend/app/planning/workflow.py) | Finds the result and its settings, drafts a plan, and stops twice for your decision. Its place is saved in Postgres |
-| Coding agent | [`experiments/codegen.py`](backend/app/experiments/codegen.py), [`experiments/projects.py`](backend/app/experiments/projects.py) | Writes code and tests, runs them in the sandbox, reads the error and repairs the code, up to 3 times |
+RAG is in [`retrieval/`](backend/app/retrieval): search in the paper, and the check of every quote. The
+agents use it as one of their tools. They are in [`agents/`](backend/app/agents):
 
-The first two are LangGraph graphs; the coding agent is a loop over background jobs. Code fixes the
-order of the steps and what each may do. The language model fills in forms and never picks its own tools,
-because it reads untrusted papers and its code is executed.
+| Agent | What it decides itself | What it cannot do |
+|---|---|---|
+| [Supervisor](backend/app/agents/supervisor.py) | Which agent serves your goal, and on which paper or run | Approve anything, or answer from its own knowledge |
+| [Research](backend/app/agents/research.py) | What to search for, which section or table to open, when it knows enough | Give a statement without a quote that code found in the paper |
+| [Planning](backend/app/agents/planner.py) | Which numbers match your goal, the settings and the steps | Go on without your choice and your approval |
+| [Coding](backend/app/agents/coder.py) | The code and tests, and how to repair them after an error in the sandbox | Run on the full data, or see the paper's number |
+| [Critic](backend/app/agents/critic.py) | What to read in the code, log and paper, and which change to propose | Set the verdict, or try values just to get closer to the paper |
+
+The supervisor, research agent and critic choose one tool at a time in a loop
+([`loop.py`](backend/app/agents/loop.py), a LangGraph graph). Their tools only read, or hand work to
+another agent. None has a shell, files or network. The planning agent is a LangGraph graph with fixed
+steps that stops for your decisions, and the coding agent is a write, check and repair loop. Each step
+appears in the app while the agent works.
 
 ## Limitations
 
@@ -86,8 +101,9 @@ uv run --project backend python scripts/dev.py
 The first paper you add also downloads the search models (225 MB). To ask questions or
 plan an experiment, copy `.env.example` to `.env` and add a free
 [Groq](https://console.groq.com/keys) key. Passages from the paper are sent to Groq, so do not use it
-for confidential papers. The free plan allows about 12 plans or 50 questions a day; writing code for a
-plan uses about as much as one or two plans.
+for confidential papers. An agent sends about 4,000 to 7,000 tokens per step, and the free plan allows
+8,000 a minute and 200,000 a day for each model. That is roughly 30 steps a day, or 8 to 10 questions, so
+an agent often waits for a minute between two steps.
 
 Then open http://127.0.0.1:5173. Add `--check` to the second command to start everything, smoke
 test it and stop.
@@ -122,13 +138,15 @@ needed; leave it out with `-m "not real_models"`.
 
 ```
 uv run --project backend python evals/rag/retrieval.py     # search only, no LLM
-uv run --project backend python evals/rag/answers.py       # about 25 minutes on Groq's free plan
+uv run --project backend python evals/rag/answers.py       # the research agent, 4 to 5 days on Groq's free plan
 uv run --project backend python evals/planning/extraction.py   # about 8 minutes
 ```
 
 The questions, with the quotes that answer them, are in `evals/rag/questions.json`, and the expected
 settings of five experiments in `evals/planning/labels.json`. Add `--save` to the first command to
-publish its scores in `evals/results.json`. To score the saved answers again without an LLM:
+publish its scores in `evals/results.json`. When the answers stop at a usage limit, `--more` continues
+with the questions that are left, and `--split test` asks only those on held-out papers. To score the
+saved answers again without an LLM:
 
 ```
 uv run --project backend python evals/rag/answers.py --rescore evals/rag/answers-2026-12-29.json
@@ -139,5 +157,6 @@ uv run --project backend python evals/rag/answers.py --rescore evals/rag/answers
 - [Architecture](docs/architecture.md)
 - [Data model](docs/data-model.md)
 - [Threat model](docs/threat-model.md)
-- [Decisions](docs/decisions/0001-initial-stack.md)
+- Decisions: [initial stack](docs/decisions/0001-initial-stack.md),
+  [agents that choose their own steps](docs/decisions/0002-agents-with-tools.md)
 - [Original blueprint](docs/PROJECT_BLUEPRINT.md)

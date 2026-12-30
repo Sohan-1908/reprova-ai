@@ -1,5 +1,7 @@
 """Builds small PDFs with a known layout, so no copyrighted paper is needed in the repository."""
 
+from functools import cache
+
 import pymupdf
 
 LOREM = (
@@ -8,6 +10,7 @@ LOREM = (
 )
 
 
+@cache
 def make_paper() -> bytes:
     """Two pages: two columns, headings, a captioned table, a running header and page numbers."""
     document = pymupdf.open()

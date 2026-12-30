@@ -94,6 +94,19 @@ class Verdict(StrEnum):
     INCONCLUSIVE = "inconclusive"  # nothing was measured, or it cannot be trusted
 
 
+class AgentName(StrEnum):
+    SUPERVISOR = "supervisor"
+    RESEARCH = "research"
+    CRITIC = "critic"
+
+
+class AgentStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -232,7 +245,40 @@ class Exchange(Base):
     removed: Mapped[int]  # statements dropped because no quote could be confirmed
     passages: Mapped[list[str]]  # chunk IDs given to the model, best first
     model: Mapped[str] = mapped_column(String(200))
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
+class AgentRun(Base):
+    """One piece of work by an agent. Its steps are stored while it works, so a page can follow."""
+
+    __tablename__ = "agent_runs"
+    __table_args__ = (
+        Index("ix_agent_runs_workspace_id", "workspace_id"),
+        Index("ix_agent_runs_run_id", "run_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    agent: Mapped[AgentName] = mapped_column(str_enum(AgentName, "agent"))
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    # What it works on, besides the workspace: a paper, or a finished run.
+    paper_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("experiment_runs.id", ondelete="CASCADE")
+    )
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE")
+    )
+    goal: Mapped[str] = mapped_column(Text)  # the question or goal, in the user's words
+    status: Mapped[AgentStatus] = mapped_column(
+        str_enum(AgentStatus, "status"), default=AgentStatus.QUEUED
+    )
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(default=list)  # app.agents.loop.Step
+    result: Mapped[dict[str, Any] | None]  # what it made, by ID; see app/agents/service.py
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[datetime | None]
 
 
 class ExperimentPlan(Base):
@@ -255,6 +301,8 @@ class ExperimentPlan(Base):
     content_hash: Mapped[str | None] = mapped_column(String(64))  # of `spec`
     # {path: {value, rationale}} proposed by the model for values the paper does not give
     suggestions: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # What the planning agent did, as app.agents.loop.Step
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -359,6 +407,10 @@ class GeneratedProject(Base):
     # {passed, problem, log, estimated_seconds} of the latest files; null until they are checked
     check_result: Mapped[dict[str, Any] | None]
     repairs_left: Mapped[int]
+    # What the coding agent did, as app.agents.loop.Step
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
+    # Set if this code improves on an earlier run: {run_id, measured, change, base, applied}
+    change: Mapped[dict[str, Any] | None]
     edited_files: Mapped[list[str]] = mapped_column(
         default=list, server_default="[]"
     )  # by the user

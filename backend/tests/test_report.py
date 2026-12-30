@@ -1,16 +1,16 @@
 # ruff: noqa: F811 (pytest fixtures are used by naming them)
-"""The verdict on a run, the report and the reasons an LLM may add. The sandbox is replaced."""
+"""The verdict on a run, and the report. The sandbox is replaced."""
 
 import json
 
 import pytest
 from sqlalchemy import delete
 
-from app.core.llm import LlmError
 from app.db.models import RunReport, RunStatus, Verdict
 from app.experiments import report, sandbox
 from app.experiments.service import run_dir
 from app.jobs.worker import run_one
+from tests.fakes import use
 from tests.test_planning import decide, edit, get, key, paper_id, plan  # noqa: F401
 from tests.test_projects import (  # noqa: F401
     CODE,
@@ -210,48 +210,13 @@ def test_raising_the_tolerance_after_a_result_does_not_help(
     assert again(0.5)["report"]["tolerance"] == 0.5  # stricter is fine
 
 
-def test_reasons_must_build_on_recorded_facts(client, sessions, ready, fake_llm, box):
-    run_id = run(client, sessions, box, ready, measured(85))
-    known = report.facts(report.Report.model_validate(read(client, run_id)["report"]))
-    batch = next(i for i, fact in enumerate(known, start=1) if "My choice" in fact)
-    fake_llm.answers = [
-        {
-            "reasons": [
-                {"text": "The batch size may differ.", "facts": [batch, 999], "check": "Try 32."},
-                {"text": "The authors cheated.", "facts": [], "check": "Ask them."},
-                {"text": "Bad data.", "facts": [0, -1, 999], "check": "Look."},
-            ]
-        }
-    ]
-    path = f"/api/runs/{run_id}/report"
-    found = client.post(f"{path}/explanation").json()
-    assert found["report"]["verdict"] == "not_reproduced"
-    (reason,) = found["explanation"]["reasons"]
-    assert reason["facts"] == [known[batch - 1]]
-    assert found["explanation"]["removed"] == 2
-    assert "85 percent" in fake_llm.prompts[-1]
-
-    fake_llm.answers = [{"reasons": []}]
-    assert client.post(f"{path}/explanation").status_code == 503
-    fake_llm.answers = [LlmError("Limit reached")]
-    assert client.post(f"{path}/explanation").json()["detail"] == "Limit reached"
-    assert read(client, run_id) == found  # the earlier answer stays
-
-
-def test_there_is_nothing_to_explain_without_a_result(client, sessions, ready, fake_llm, box):
-    run_id = run(client, sessions, box, ready, broken())
-    prompts = len(fake_llm.prompts)
-    assert client.post(f"/api/runs/{run_id}/report/explanation").status_code == 409
-    assert len(fake_llm.prompts) == prompts
-
-
 def test_export(client, sessions, ready, fake_llm, box):
     first = run(client, sessions, box, ready, measured(85))
     run_id = run(client, sessions, box, ready, measured(91))
-    fake_llm.answers = [
-        {"reasons": [{"text": "May be <b>\n# Reproduced|x", "facts": [1], "check": "Look."}]}
-    ]
-    client.post(f"/api/runs/{run_id}/report/explanation")
+    reason = {"text": "May be <b>\n# Reproduced|x", "facts": [1], "check": "Look."}
+    fake_llm.answers = [use("conclude", reasons=[reason], change=None)]
+    client.post(f"/api/runs/{run_id}/review")
+    assert run_one(sessions, 60)
     response = client.get(f"/api/runs/{run_id}/report.md")
     assert response.headers["content-type"] == "text/markdown; charset=utf-8"
     assert run_id in response.headers["content-disposition"]

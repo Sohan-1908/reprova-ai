@@ -1,16 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import {
-  explainReport,
   getReport,
+  isWorking,
   reportFileUrl,
   type Report,
   type ReportSetting,
-  type RunReport,
 } from "./api";
 import { Comparison } from "./Comparison";
+import { Critic } from "./Critic";
 import { Quotes, show } from "./PlanField";
 import {
   Card,
@@ -78,62 +78,6 @@ function Settings({ settings, report }: { settings: ReportSetting[]; report: Rep
   );
 }
 
-function Explanation({ found }: { found: RunReport }) {
-  const queryClient = useQueryClient();
-  const ask = useMutation({
-    mutationFn: () => explainReport(found.run_id),
-    onSuccess: (updated) => queryClient.setQueryData(["report", found.run_id], updated),
-  });
-  const { explanation } = found;
-  return (
-    <section className={`mt-6 ${explanation ? "" : "print:hidden"}`}>
-      <h2 className="font-semibold">Possible reasons for the difference</h2>
-      {explanation ? (
-        <>
-          <p className="text-sm text-muted">
-            Guesses by {explanation.model}, not findings. Each one builds on facts recorded in this
-            report.
-            {explanation.removed > 0 && ` Left out because they did not: ${explanation.removed}.`}
-          </p>
-          <ol className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
-            {explanation.reasons.map((reason) => (
-              <li key={reason.text} className="space-y-1 break-words p-4">
-                <p>{reason.text}</p>
-                <p className="text-sm text-soft">To check: {reason.check}</p>
-                <ul className="text-sm text-muted">
-                  {reason.facts.map((fact) => (
-                    <li key={fact} className="border-l-2 border-line pl-3">
-                      {fact}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : (
-        <p className="text-sm text-muted">
-          An AI can suggest what may explain the difference, using one request. The verdict stays as
-          it is.
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={ask.isPending}
-        onClick={() => ask.mutate()}
-        className={`${smallButton} mt-2 print:hidden`}
-      >
-        {ask.isPending ? "Asking…" : explanation ? "Ask again" : "Suggest possible reasons"}
-      </button>
-      {ask.isError && (
-        <p role="alert" className="mt-2 text-bad">
-          {ask.error.message}
-        </p>
-      )}
-    </section>
-  );
-}
-
 const named = (value: unknown) =>
   value !== null && typeof value === "object"
     ? Object.entries(value).map(([name, version]) => `${name} ${version}`).join(", ")
@@ -171,7 +115,12 @@ function record(runId: string, report: Report): [string, ReactNode][] {
 
 export function ReportPage() {
   const { runId = "" } = useParams();
-  const query = useQuery({ queryKey: ["report", runId], queryFn: () => getReport(runId) });
+  const query = useQuery({
+    queryKey: ["report", runId],
+    queryFn: () => getReport(runId),
+    refetchInterval: ({ state }) =>
+      state.data?.review && isWorking(state.data.review) ? 1000 : false,
+  });
   if (query.isError)
     return (
       <p role="alert" className="p-6 text-bad">
@@ -294,7 +243,7 @@ export function ReportPage() {
       <Card title="Limitations">
         <List items={report.limitations} />
       </Card>
-      {measured !== null && <Explanation found={query.data} />}
+      {measured !== null && <Critic found={query.data} />}
       {others.length > 0 && (
         <Card title="Other runs for the same result">
           <ul className="divide-y divide-line">

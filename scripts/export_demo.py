@@ -49,10 +49,13 @@ def main() -> None:
     for path in ("/chat/settings", "/evaluations", "/datasets/catalog"):
         record(path)
 
+    record(f"/workspaces/{workspace['id']}/goals")
+
     files: dict[str, bytes] = {}
     runs, datasets = set(), {}
     for paper in record(f"/workspaces/{workspace['id']}/papers"):
         record(f"/papers/{paper['id']}")
+        record(f"/papers/{paper['id']}/questions")
         for conversation in record(f"/papers/{paper['id']}/conversations"):
             record(f"/conversations/{conversation['id']}")
         for plan in record(f"/papers/{paper['id']}/reproduction-plans"):

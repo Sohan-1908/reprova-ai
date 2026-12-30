@@ -13,6 +13,7 @@ import {
   type Limits,
   type Project,
 } from "./api";
+import { Steps } from "./Steps";
 import {
   Card,
   duration,
@@ -132,6 +133,49 @@ function Files({
               </div>
             )}
           </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** What the critic wanted changed after an earlier run, and what the coding agent made of it. */
+function Change({ change }: { change: NonNullable<Project["change"]> }) {
+  return (
+    <Card title="Changed after an earlier run">
+      <div className="space-y-2 p-4">
+        <p className="break-words font-medium">{change.title}</p>
+        <p className="max-w-prose break-words text-sm text-soft">
+          {change.because}{" "}
+          {change.run_id ? (
+            <Link to={`/runs/${change.run_id}/report`} className="text-accent hover:underline">
+              Report of the earlier run
+            </Link>
+          ) : (
+            "The earlier run was deleted."
+          )}
+        </p>
+        {change.diff ? (
+          <pre
+            tabIndex={0}
+            aria-label="Differences from the earlier code"
+            className="max-h-96 overflow-auto rounded bg-code p-3 text-xs text-code-ink"
+          >
+            {change.diff.split("\n").map((line, index) => (
+              <span
+                key={index}
+                className={`block ${line.startsWith("+") ? "bg-good/25" : line.startsWith("-") ? "bg-bad/25" : "opacity-80"}`}
+              >
+                {line || " "}
+              </span>
+            ))}
+          </pre>
+        ) : (
+          <p className="text-sm text-muted">
+            {change.kind === "setting"
+              ? "The code is the same. It reads the new value from config.json."
+              : "The code has not been changed yet."}
+          </p>
         )}
       </div>
     </Card>
@@ -298,7 +342,10 @@ export function ProjectPage() {
     );
   if (!project) return <p className="p-6 text-muted">Loading…</p>;
 
-  const fixing = project.status === "writing" && "tests.py" in project.files;
+  const fixing =
+    project.status === "writing" &&
+    "tests.py" in project.files &&
+    (project.change?.applied ?? true);
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6">
       <Trail
@@ -324,13 +371,20 @@ export function ProjectPage() {
           {project.status === "checking"
             ? "Running the tests and a small trial in the sandbox…"
             : fixing
-              ? "The check found a problem. The AI is correcting the code…"
-              : "Writing the code…"}{" "}
+              ? "The check found a problem. The coding agent is repairing the code…"
+              : project.change
+                ? "The coding agent is making the change…"
+                : "The coding agent is writing the code…"}{" "}
           <span className="text-muted">
             This can take a few minutes, because of the AI provider's limits. You can close the
             page; the work goes on.
           </span>
         </p>
+      )}
+      {project.steps.length > 0 && (
+        <div className="mt-4">
+          <Steps key={String(isBuilding(project))} steps={project.steps} live={isBuilding(project)} />
+        </div>
       )}
       {project.outdated && (
         <p className="mt-6 rounded-md bg-warn-tint p-3 text-warn">
@@ -370,6 +424,7 @@ export function ProjectPage() {
           </ul>
         </Card>
       )}
+      {project.change && <Change change={project.change} />}
       {project.mentions_result.length > 0 && (
         <p role="alert" className="mt-6 rounded-md bg-bad-tint p-3 text-bad">
           The number that the paper reports appears in {project.mentions_result.join(", ")}. Check

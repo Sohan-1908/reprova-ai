@@ -1,6 +1,7 @@
 # 0001: Initial stack
 
-Date: 2026-12-29. Status: accepted.
+Date: 2026-12-29. Status: accepted, except for two rows marked below, which
+[0002](0002-agents-with-tools.md) replaced.
 
 | Decision | Reason |
 |---|---|
@@ -8,7 +9,7 @@ Date: 2026-12-29. Status: accepted.
 | Separate worker with a Postgres job table | FastAPI background tasks are lost on restart |
 | API and worker run on the host, only Postgres in Compose | Avoids giving a container control of Docker |
 | Embedded Postgres (`pgserver`) as a development fallback | Work and tests don't depend on Docker. It runs an older pgvector, so CI tests the Compose image |
-| Two LangGraph graphs | Q&A and reproduction have different lifetimes and approval needs |
+| Two LangGraph graphs (replaced) | Q&A and reproduction have different lifetimes and approval needs |
 | Groq behind an adapter for the runtime LLM | A 4 GB GPU only fits small local models. Checked 2026-12-29: 100 requests a day and 8,000 tokens a minute per model |
 | Tolerance fixed at plan approval | Prevents choosing it after seeing the result |
 | Sandbox proven before RAG | It is the riskiest part |
@@ -17,7 +18,7 @@ Date: 2026-12-29. Status: accepted.
 | ONNX Runtime for the search models, not PyTorch | A much smaller install for the same models on a CPU |
 | BM25 in Python, not Postgres full-text search | A paper has a few hundred chunks, and Postgres ranking is not BM25 |
 | Citations checked by exact quote, not by a second LLM | Free, repeatable and cannot be talked round |
-| Q&A in the API, not the worker | A long experiment in the worker must not block questions |
+| Q&A in the API, not the worker (replaced) | A long experiment in the worker must not block questions |
 | The user chooses the target before settings are extracted | A paper describes several experiments, and settings only make sense for one |
 | Unknown settings stay empty, with a suggestion beside them | A default that fills itself in is easily mistaken for a fact |
 | LangGraph's checkpoints hold the place in the workflow, the app's tables hold decisions | The API can show and change plans without running the graph, and repeated jobs are harmless |

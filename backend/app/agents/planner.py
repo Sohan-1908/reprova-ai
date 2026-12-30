@@ -1,4 +1,4 @@
-"""The reproduction workflow. Runs in the worker and keeps its place in Postgres.
+"""The planning agent, as a LangGraph workflow. Runs in the worker and keeps its place in Postgres.
 
     find results -> [user chooses the target] -> extract facts -> draft plan -> [user approves]
 
@@ -21,6 +21,7 @@ from psycopg.rows import dict_row
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.agents.loop import Step, short
 from app.core.config import get_settings
 from app.core.llm import LlmError
 from app.db.models import Evidence, ExperimentPlan, Paper, PlanStatus, ReportedResult
@@ -33,6 +34,7 @@ from app.schemas.experiment import (
     ResourceLimits,
     TargetResult,
     Training,
+    label,
     restates_result,
 )
 
@@ -69,6 +71,12 @@ def _target(db: Session, plan: ExperimentPlan) -> ReportedResult | None:
     )
 
 
+def _did(plan: ExperimentPlan, tool: str, outcome: str) -> None:
+    """Record a step, for the page of the plan."""
+    step = Step(agent="planner", tool=tool, outcome=short(outcome))
+    plan.steps = [*plan.steps, step.model_dump()]
+
+
 def _add_evidence(db: Session, plan: ExperimentPlan, evidence: list[extract.Evidence]) -> None:
     db.add_all(Evidence(plan_id=plan.id, **item.model_dump()) for item in evidence)
 
@@ -103,6 +111,12 @@ def find_results(state: State) -> State:
             )
         plan.model = get_settings().llm_model
         plan.status = PlanStatus.CHOOSING
+        _did(
+            plan,
+            "find_results",
+            f"read {len(passages)} passages; numbers that fit the goal: "
+            + ", ".join(f"{r.value:g} ({r.method}, {r.dataset})" for r in results),
+        )
         db.commit()
     return {}
 
@@ -122,11 +136,18 @@ def extract_facts(state: State) -> State:
         result = _target(db, plan)
         queries = extract.fact_queries(result)
         passages = extract.gather(db, plan.paper_id, queries, extract.fact_budget(), settings=True)
-    return {
-        "facts": extract.find_facts(extract.describe(result), title, passages).model_dump(
-            mode="json"
+    facts = extract.find_facts(extract.describe(result), title, passages)
+    missing = [label(path) for path, field in facts.fields.items() if field.value is None]
+    found = len(facts.fields) + len(facts.other) - len(missing)
+    with get_sessionmaker()() as db:
+        _did(
+            _load(db, state, lock=True),
+            "extract_settings",
+            f"read {len(passages)} passages; {found} settings with a confirmed quote; "
+            f"not found: {', '.join(missing) or 'none'}",
         )
-    }
+        db.commit()
+    return {"facts": facts.model_dump(mode="json")}
 
 
 def draft_plan(state: State) -> State:
@@ -191,6 +212,12 @@ def draft_plan(state: State) -> State:
         service.store_spec(plan, spec)
         plan.draft = plan.spec
         plan.suggestions = suggestions
+        _did(
+            plan,
+            "draft_plan",
+            f"{len(spec.implementation_steps)} steps, {len(spec.risks)} risks, "
+            f"{len(suggestions)} suggested values for you to check",
+        )
         plan.status = PlanStatus.REVIEW
         db.commit()
     return {}

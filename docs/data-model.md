@@ -9,16 +9,17 @@
 | `paper_sections` | Section tree with 1-based page ranges |
 | `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding |
 | `conversations` | A series of questions about one paper |
-| `exchanges` | Question, how it was understood, checked statements with quotes, what was missing, passages used and model |
-| `experiment_plans` | Goal, status, the plan as drafted and as edited (JSON), its content hash and suggestions |
+| `exchanges` | Question, first search, checked statements with quotes, what was missing, passages used, the agent's steps and model |
+| `agent_runs` | Work of the supervisor, the research agent or the critic: goal, status, steps as they happen, result and error |
+| `experiment_plans` | Goal, status, the plan as drafted and as edited (JSON), its content hash, suggestions and the agent's steps |
 | `reported_results` | Numbers in the paper that match a plan's goal; one is chosen as the target |
 | `evidence` | Quote, page and section behind each value of a plan |
 | `approvals` | Each decision on a plan, with the hash and a copy of what was decided on |
 | `datasets` | Uploaded or downloaded data: file names, sizes, rows and hashes. Files are in `storage/datasets/<id>` |
-| `generated_projects` | Code for one plan and dataset: all files, the plan hash it was written for, the AI's own choices, the files the user edited and the last check |
+| `generated_projects` | Code for one plan and dataset: all files, the plan hash it was written for, the AI's own choices, the files the user edited, the last check, the agent's steps, and the critic's change and earlier run it started from, if any |
 | `jobs` | Background work: status, attempts, lease and error |
 | `experiment_runs` | Project, approved hash, code hash, data hashes, config, limits, environment, status, exit code and times |
-| `run_reports` | Verdict and full report of an ended run (JSON), and the reasons an LLM suggested, if asked |
+| `run_reports` | Verdict and full report of an ended run (JSON), and the critic's reasons and proposed change, if asked |
 | `run_metrics` | Name, value, unit and split. One value per name and split |
 | `run_artifacts` | Name, size and hash of each file in `storage/runs/<id>/artifacts` |
 

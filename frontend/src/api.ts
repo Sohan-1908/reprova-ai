@@ -89,6 +89,49 @@ export interface Citation {
   quote: string;
 }
 
+/** One decision of an agent. It has no outcome while its tool is running. */
+export interface AgentStep {
+  agent: string;
+  tool: string;
+  why: string | null;
+  input: Record<string, string | number | boolean>;
+  outcome: string | null;
+}
+
+/** Work that an agent does in the background. */
+export interface AgentRun {
+  id: string;
+  goal: string;
+  status: "queued" | "running" | "done" | "failed";
+  steps: AgentStep[];
+  result: { conversation_id?: string } | null;
+  error: string | null;
+  created_at: string;
+}
+
+/** A goal for the supervisor, with what came of it. */
+export interface Goal extends AgentRun {
+  note: string;
+  answers: { paper_id: string; paper_title: string | null; exchange: Exchange }[];
+  plan: { id: string; paper_title: string | null; goal: string; status: PlanStatus } | null;
+  review: { run_id: string; name: string; status: AgentRun["status"]; verdict: Verdict } | null;
+}
+
+/** What the critic wants to try next. */
+export interface ProposedChange {
+  content_hash: string;
+  kind: "code" | "setting";
+  title: string;
+  instruction: string;
+  because: string;
+  code: { file: string; text: string }[];
+  facts: string[];
+  evidence: Citation[];
+  setting: string | null;
+  value: string | null;
+  old_value: string | null;
+}
+
 /** A question with its answer. Every citation was checked against the paper's text. */
 export interface Exchange {
   id: string;
@@ -99,6 +142,7 @@ export interface Exchange {
   missing: string | null;
   removed: number;
   passages: string[];
+  steps: AgentStep[];
 }
 
 export type PlanStatus =
@@ -182,6 +226,7 @@ export interface Plan extends PlanSummary {
   content_hash: string | null;
   suggestions: Record<string, { value: FieldValue; rationale: string }>;
   blockers: string[];
+  steps: AgentStep[];
   approvals: { decision: "approved" | "rejected"; content_hash: string; created_at: string }[];
 }
 
@@ -257,6 +302,17 @@ export interface Project extends ProjectSummary {
     estimated_seconds: number | null;
   } | null;
   repairs_left: number;
+  steps: AgentStep[];
+  /** Set if this code started from an earlier run, with a change of the critic. */
+  change: {
+    run_id: string | null;
+    measured: number;
+    kind: "code" | "setting";
+    title: string;
+    because: string;
+    applied: boolean;
+    diff: string;
+  } | null;
   content_hash: string;
   /** Files that contain the number they are supposed to measure. */
   mentions_result: string[];
@@ -356,7 +412,14 @@ export interface RunReport {
     model: string;
     reasons: { text: string; facts: string[]; check: string }[];
     removed: number;
+    change: ProposedChange | null;
+    refused: string | null;
+    steps: AgentStep[];
   } | null;
+  /** The critic's latest work. */
+  review: AgentRun | null;
+  /** The code that was made with the critic's change. */
+  improved_by: string | null;
   other_runs: OtherRun[];
 }
 
@@ -434,10 +497,21 @@ export const getConversation = (id: string) => request<Exchange[]>(`/conversatio
 export const deleteConversation = (id: string) =>
   request<void>(`/conversations/${id}`, { method: "DELETE" });
 export const askQuestion = (paperId: string, question: string, conversationId: string | null) =>
-  request<Exchange>(
+  request<AgentRun>(
     `/papers/${paperId}/questions`,
     postJson({ question, conversation_id: conversationId }),
   );
+
+export const listOpenQuestions = (paperId: string) =>
+  request<AgentRun[]>(`/papers/${paperId}/questions`);
+
+export const getAgentRun = (id: string) => request<AgentRun>(`/agent-runs/${id}`);
+export const deleteAgentRun = (id: string) =>
+  request<void>(`/agent-runs/${id}`, { method: "DELETE" });
+export const listGoals = (workspaceId: string) =>
+  request<Goal[]>(`/workspaces/${workspaceId}/goals`);
+export const setGoal = (workspaceId: string, goal: string) =>
+  request<Goal>(`/workspaces/${workspaceId}/goals`, postJson({ goal }));
 
 export const listPlans = (paperId: string) =>
   request<PlanSummary[]>(`/papers/${paperId}/reproduction-plans`);
@@ -505,12 +579,17 @@ export const runFileUrl = (id: string, name: string) => {
 
 export const listRecentRuns = () => request<RecentRun[]>("/runs");
 export const getReport = (id: string) => request<RunReport>(`/runs/${id}/report`);
-export const explainReport = (id: string) =>
-  request<RunReport>(`/runs/${id}/report/explanation`, { method: "POST" });
+export const reviewRun = (id: string) =>
+  request<RunReport>(`/runs/${id}/review`, { method: "POST" });
+/** Approves the critic's change. The coding agent makes it in a copy of the code. */
+export const approveChange = (id: string, contentHash: string) =>
+  request<Project>(`/runs/${id}/change`, postJson({ content_hash: contentHash }));
 export const reportFileUrl = (id: string) =>
   DEMO ? demoFile(`/runs/${id}/report.md`) : `/api/runs/${id}/report.md`;
 export const getEvaluations = () => request<{ sections: Evaluation[] }>("/evaluations");
 
+export const isWorking = (work: Pick<AgentRun, "status">) =>
+  work.status === "queued" || work.status === "running";
 export const isBuilding = (project: ProjectSummary) =>
   project.status === "writing" || project.status === "checking";
 export const isActive = (run: { status: RunStatus }) => run.status === "queued" || run.status === "running";

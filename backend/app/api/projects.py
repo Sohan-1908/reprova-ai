@@ -1,6 +1,7 @@
 """Generated code and its runs. Nothing here executes code: that is the worker's job."""
 
 import codecs
+import difflib
 import uuid
 from typing import Annotated
 
@@ -9,8 +10,10 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents import coder
+from app.agents import service as agents
+from app.api.agents import NeedsAi
 from app.api.plans import FoundPlan, attempt
-from app.core import llm
 from app.core.config import get_settings
 from app.db.models import (
     Dataset,
@@ -24,10 +27,12 @@ from app.db.models import (
     RunStatus,
 )
 from app.db.session import get_db
-from app.experiments import codegen, projects, report, service
+from app.experiments import projects, report, service
 from app.planning.service import is_approved
 from app.schemas.experiment import ExperimentSpec, ResourceLimits
 from app.schemas.project import (
+    ChangeApproval,
+    ChangeRead,
     LogRead,
     ProjectCreate,
     ProjectEdit,
@@ -67,6 +72,32 @@ def _summary(db: Session, project: GeneratedProject, plan: ExperimentPlan) -> Pr
     return ProjectSummary.model_validate({**project.__dict__, "outdated": not current})
 
 
+def _change(db: Session, project: GeneratedProject) -> ChangeRead | None:
+    if not project.change:
+        return None
+    stored, change = project.change, project.change["change"]
+    diff = [
+        line
+        for name in coder.WRITTEN
+        for line in difflib.unified_diff(
+            stored["base"].get(name, "").splitlines(),
+            project.files.get(name, "").splitlines(),
+            f"{name} (earlier run)",
+            f"{name} (this code)",
+            lineterm="",
+        )
+    ]
+    return ChangeRead(
+        run_id=stored["run_id"] if db.get(ExperimentRun, uuid.UUID(stored["run_id"])) else None,
+        measured=stored["measured"],
+        kind=change["kind"],
+        title=change["title"],
+        because=change["because"],
+        applied=stored["applied"],
+        diff="\n".join(diff),
+    )
+
+
 def read(db: Session, project: GeneratedProject) -> ProjectRead:
     db.refresh(project)
     plan = db.get_one(ExperimentPlan, project.plan_id)
@@ -86,12 +117,14 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
             "paper_id": plan.paper_id,
             "model": project.model,
             "files": project.files,
-            "editable": codegen.WRITTEN,
+            "editable": coder.WRITTEN,
             "choices": project.choices,
             "check": project.check_result,
             "repairs_left": project.repairs_left,
+            "steps": project.steps,
+            "change": _change(db, project),
             "content_hash": projects.content_hash(project, dataset),
-            "mentions_result": codegen.mentions_result(spec, project.files),
+            "mentions_result": coder.mentions_result(spec, project.files),
             "dataset": dataset,
             "limits": spec.limits,
             "max_limits": ResourceLimits(
@@ -104,10 +137,8 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
     )
 
 
-@router.post("/plans/{plan_id}/generate-project", status_code=201)
+@router.post("/plans/{plan_id}/generate-project", status_code=201, dependencies=[NeedsAi])
 def create_project(plan: FoundPlan, body: ProjectCreate, db: Db) -> ProjectRead:
-    if not llm.provider().ready:
-        raise HTTPException(503, "No Groq key is set. Add REPROVA_GROQ_API_KEY to .env and restart")
     return read(db, attempt(projects.create, db, plan, body.dataset_id))
 
 
@@ -202,6 +233,12 @@ def get_run(run: FoundRun, db: Db) -> RunRead:
     )
 
 
+def _improved_by(db: Session, run: ExperimentRun, stored: RunReport) -> uuid.UUID | None:
+    change = (stored.explanation or {}).get("change")
+    made = change and projects.made_from(db, run.id, change["content_hash"])
+    return made.id if made else None
+
+
 def _report(db: Session, run: ExperimentRun) -> ReportRead:
     if run.project_id is None:
         raise HTTPException(404, "This run does not belong to a paper")
@@ -214,6 +251,8 @@ def _report(db: Session, run: ExperimentRun) -> ReportRead:
         plan_id=db.get_one(GeneratedProject, run.project_id).plan_id,
         report=stored.content,
         explanation=stored.explanation,
+        review=agents.latest_review(db, run.id),
+        improved_by=_improved_by(db, run, stored),
         other_runs=report.other_runs(db, run),
     )
 
@@ -236,18 +275,22 @@ def export_report(run: FoundRun, db: Db) -> Response:
     )
 
 
-@router.post("/runs/{run_id}/report/explanation")
-def explain_report(run: FoundRun, db: Db) -> ReportRead:
-    """Ask the LLM for possible reasons for the difference. The verdict stays as it is."""
+@router.post("/runs/{run_id}/review", status_code=202, dependencies=[NeedsAi])
+def review_run(run: FoundRun, db: Db) -> ReportRead:
+    """Have the critic look into the difference. The verdict stays as it is."""
     if _report(db, run).report.measured_value is None:
-        raise HTTPException(409, "There is no result to explain")
-    if not llm.provider().ready:
-        raise HTTPException(503, "No Groq key is set. Add REPROVA_GROQ_API_KEY to .env and restart")
-    try:
-        report.explain(db, run)
-    except llm.LlmError as exc:
-        raise HTTPException(503, str(exc)) from exc
-    return _report(db, find_run(run.id, db))
+        raise HTTPException(409, "There is no result to look into")
+    agents.start_review(db, run)
+    db.commit()
+    return _report(db, run)
+
+
+@router.post("/runs/{run_id}/change", status_code=201, dependencies=[NeedsAi])
+def approve_change(run: FoundRun, body: ChangeApproval, db: Db) -> ProjectRead:
+    """The user approves the critic's change: the coding agent makes it in a copy of the code."""
+    _report(db, run)
+    base = report.code_that_ran(run)
+    return read(db, attempt(projects.improve, db, run, base, body.content_hash))
 
 
 @router.get("/runs/{run_id}/log")

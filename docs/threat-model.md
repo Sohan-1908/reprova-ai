@@ -17,22 +17,29 @@ listen on localhost only. Do not expose them to a network.
 | Generated code changes how it is run or judged | The LLM can only write three files; names and unit of the metric come from the plan | Tested |
 | The tolerance is raised after seeing a result | The strictest tolerance that was in force when an earlier run showed a result counts | Tested |
 | An LLM talks up a result | It cannot set the verdict; reasons that name no recorded fact are removed; the rest is labelled as guesses | Tested |
+| The critic tunes the experiment until it matches | It can only propose a change that rests on lines of the code and on a quote or a recorded fact; a new value for a setting must be in the quote, and only an assumed setting can change; the coding agent never gets the paper's number; the next report names the earlier run and its result | Tested |
+| An agent acts without the user | No agent has a tool to approve a plan, a change or a run. The approval of a change names the hash of the proposal on the screen | Tested |
+| An agent never stops or uses up the AI limit | A fixed number of steps and questions; its job is never repeated | Tested |
 | Text in a report breaks out of the downloaded file | Markdown and HTML signs are escaped; the browser only saves the file | Tested |
 | A downloaded dataset was replaced | Fixed commit, size and SHA-256; other content is discarded | Tested |
 | Uploaded data with hostile names or size | Text files only, safe names, count and size limits | Tested |
 | Output of generated code attacks the browser | Logs shown as plain text; files only served as downloads | Tested |
 | A plan is approved that the user did not see | Approval names the content hash on the screen; the server recomputes it, and any edit withdraws the approval | Tested |
 | A plan claims something the paper does not say | Quote and numbers checked by code; the API refuses edited values that are marked as reported | Tested |
-| Paper contains prompt injection | Paper text delimited as data; fixed output form; the model has no tools; quotes checked by code; answers shown as plain text | Tested for questions and planning |
+| Paper contains prompt injection | Paper text delimited as data; tools are fixed forms that only read this paper, code and log, or start work that waits for the user; no shell, files or network; quotes checked by code; answers shown as plain text | Tested with a real AI for questions and planning, before the agents chose their own steps; not repeated since |
 | Malicious or huge PDF | Type, size and page limits; server-chosen file names; parsing in a separate process with a timeout | Tested |
 | arXiv link used to reach other hosts | Accept arXiv IDs and build the URL ourselves; redirects only to arXiv over HTTPS | Tested |
 | A website reaches the local API by pointing its name at this machine | Only `localhost` and `127.0.0.1` host names are accepted | Tested |
-| Paper text sent to an LLM provider | Shown next to the question box; only the question, title and 6 passages are sent, plus earlier turns for a follow-up. Planning sends the goal, title and more passages, which can be all of a short paper; another server can be set in `.env`. Writing code sends the plan and two rows of each data file, and the end of the log when a check fails. Asking for possible reasons sends the settings and limitations in the report | In place |
+| Paper text sent to an LLM provider | Shown next to the question box; the question, title, outline and the passages the agent reads are sent, plus earlier turns for a follow-up. A goal is sent with the titles of all papers in the workspace and a line for each finished run. Planning sends the goal, title and more passages, which can be all of a short paper; another server can be set in `.env`. Writing code sends the plan and two rows of each data file, and the end of the log when a check fails. The critic sends the settings, limitations, both numbers, the code and the end of the log it reads | In place |
 | LLM key leaks | Kept in `.env`, sent only to Groq, never logged or returned by the API | Tested |
 | Search models are replaced upstream | Downloaded at a pinned revision as ONNX files, which hold no Python code | In place |
 
 **Remaining risks**
 
+- A hostile paper can waste an agent's steps, or steer what it searches for next.
+- The supervisor's own note is not checked against the paper. Its rules forbid facts in it.
+- A quote with the right number can be about something else, so the critic's proposal can still be wrong.
+  The user sees the quote before approving it.
 - A hostile paper can still steer an answer by stating false things, and its quotes will be real.
   Quotes are shown so the reader can judge them.
 - The steps of a plan are written by a model that has read the paper, and guide code generation. The

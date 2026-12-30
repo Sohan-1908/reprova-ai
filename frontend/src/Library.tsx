@@ -17,6 +17,7 @@ import {
   type PaperStatus,
   type Workspace,
 } from "./api";
+import { Goals } from "./Goals";
 import { Badge, input, PageHead, panel, primary, quietDelete, smallButton, type Tone } from "./ui";
 
 const STATUS: Record<PaperStatus, { label: string; tone: Tone }> = {
@@ -160,7 +161,10 @@ export function Library() {
         <PageHead title={workspace.isError ? workspace.error.message : "Loading…"} />
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+      {!!papers.data?.length && <Goals workspaceId={workspaceId} />}
+
+      {!!papers.data?.length && <h2 className="mt-10 text-lg font-semibold">Papers</h2>}
+      <div className={`flex flex-wrap items-center gap-3 ${papers.data?.length ? "mt-2.5" : "mt-6"}`}>
         <label className={`cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${primary}`}>
           {upload.isPending ? "Uploading…" : "Upload PDF"}
           <input

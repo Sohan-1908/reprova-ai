@@ -9,6 +9,8 @@ from typing import Any
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.agents.planner import advance_plan
+from app.agents.service import fail_lost_agents, run_agent
 from app.core.config import get_settings
 from app.db.models import Job
 from app.db.session import get_sessionmaker
@@ -19,7 +21,6 @@ from app.experiments.service import execute_run, fail_lost_runs
 from app.ingestion.service import fail_lost_papers, ingest_paper
 from app.jobs import queue
 from app.planning.service import fail_lost_plans
-from app.planning.workflow import advance_plan
 
 log = logging.getLogger("reprova.worker")
 
@@ -42,8 +43,10 @@ HANDLERS: dict[str, Handler] = {
     "advance_plan": advance_plan,
     "download_dataset": download_dataset,
     "build_project": build_project,
+    "agent_run": run_agent,
 }
 RUNS = {"experiment_run"}
+AGENTS = {"agent_run"}
 
 
 def _renew_lease(
@@ -122,17 +125,14 @@ def work(kinds: Collection[str], clean_up: Collection[Callable[[], None]]) -> No
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    # A run can take an hour, so papers, plans and code are handled next to it. That thread may die
-    # with the process at any time: its jobs are safe to repeat.
-    others = threading.Thread(
-        target=work,
-        args=(
-            HANDLERS.keys() - RUNS,
-            [fail_lost_papers, fail_lost_plans, fail_lost_downloads, fail_lost_projects],
-        ),
-        daemon=True,
-    )
-    others.start()
+    # A run can take an hour and code a few minutes, so questions and goals do not wait for them.
+    # The extra threads may die with the process at any time: their jobs are repeated, or closed.
+    others = [fail_lost_papers, fail_lost_plans, fail_lost_downloads, fail_lost_projects]
+    for kinds, clean_up in (
+        (HANDLERS.keys() - RUNS - AGENTS, others),
+        (AGENTS, [fail_lost_agents]),
+    ):
+        threading.Thread(target=work, args=(kinds, clean_up), daemon=True).start()
     log.info("worker ready")
     try:
         work(RUNS, [fail_lost_runs])

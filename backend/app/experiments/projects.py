@@ -5,8 +5,11 @@
                                    +-- fix -+
 
 The approval of the plan allows writing and checking code. A run needs its own approval, which names
-the hash of the exact code and data. Every step is stored before the next one starts, so a job that
-is repeated after a crash continues where it stopped.
+the hash of the exact code and data. A change that the critic proposes starts new code from the code
+of its run, once the user approves the change; that code is checked and approved like any other.
+
+Every step is stored before the next one starts, so a job that is repeated after a crash continues
+where it stopped.
 """
 
 import hashlib
@@ -20,11 +23,14 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.agents import coder, critic
+from app.agents.loop import Step, short
 from app.core.config import get_settings
 from app.core.llm import LlmError
 from app.db.models import (
     Dataset,
     DatasetStatus,
+    Decision,
     Evidence,
     ExperimentPlan,
     ExperimentRun,
@@ -32,13 +38,16 @@ from app.db.models import (
     Job,
     JobStatus,
     ProjectStatus,
+    RunReport,
     RunStatus,
 )
 from app.db.session import get_sessionmaker
-from app.experiments import codegen, datasets, sandbox, service
+from app.experiments import datasets, sandbox, service
 from app.jobs import queue
+from app.planning import service as plans
 from app.planning.service import InvalidEdit, PlanConflict, is_approved
-from app.schemas.experiment import ExperimentSpec, ResourceLimits
+from app.schemas.experiment import ExperimentSpec, ResourceLimits, label
+from app.schemas.report import Explanation, ProposedChange, Report
 
 log = logging.getLogger("reprova.projects")
 
@@ -100,12 +109,90 @@ def create(db: Session, plan: ExperimentPlan, dataset_id: uuid.UUID) -> Generate
     return project
 
 
+def made_from(db: Session, run_id: uuid.UUID, change_hash: str) -> GeneratedProject | None:
+    """The latest code that was made with this change of the critic."""
+    query = select(GeneratedProject).where(
+        GeneratedProject.change["run_id"].astext == str(run_id),
+        GeneratedProject.change["change"]["content_hash"].astext == change_hash,
+    )
+    return db.scalar(query.order_by(GeneratedProject.created_at.desc()).limit(1))
+
+
+def improve(db: Session, run: ExperimentRun, base: dict[str, str], seen: str) -> GeneratedProject:
+    """The user's approval of a change the critic proposed. `base` is the code that ran.
+
+    Starts new code with that change. It still needs its own approval to run.
+    """
+    report = db.get_one(RunReport, run.id)
+    explanation = report.explanation and Explanation.model_validate(report.explanation)
+    change = explanation and explanation.change
+    if not change or change.content_hash != seen:
+        raise PlanConflict("The critic's proposal has changed. Reload it and look again.")
+    old = db.get_one(GeneratedProject, run.project_id)
+    plan = db.get_one(ExperimentPlan, old.plan_id, with_for_update=True)
+    if made := made_from(db, run.id, seen):
+        return made  # approved twice
+    if not is_approved(db, plan) or plan.content_hash != old.plan_hash:
+        raise PlanConflict("The plan was changed after this run, so the change no longer fits it.")
+    measured = Report.model_validate(report.content).measured_value
+    dataset_id, choices, edited, model = old.dataset_id, old.choices, old.edited_files, old.model
+    if change.kind == "setting":
+        _change_setting(db, plan, change)
+        plan = db.get_one(ExperimentPlan, plan.id, with_for_update=True)
+    spec = ExperimentSpec.model_validate(plan.spec)
+    evidence = list(db.scalars(select(Evidence).where(Evidence.plan_id == plan.id)))
+    choices = [*choices, f"Changed after an earlier run: {change.title}"]
+    project = GeneratedProject(
+        plan_id=plan.id,
+        dataset_id=dataset_id,
+        plan_hash=plan.content_hash,
+        repairs_left=MAX_REPAIRS,
+        files=coder.fixed_files(spec, evidence, choices) | base,
+        choices=choices,
+        edited_files=edited,
+        model=model,
+        change={
+            "run_id": str(run.id),
+            "measured": measured,
+            "change": change.model_dump(mode="json"),
+            "base": base,
+            "applied": change.kind == "setting",  # code takes it from config.json
+        },
+    )
+    if change.kind == "setting":
+        project.steps = [_step("change_setting", f"{label(change.setting)}: {change.value}")]
+    db.add(project)
+    db.flush()
+    applied = project.change["applied"]
+    _queue(db, project, ProjectStatus.CHECKING if applied else ProjectStatus.WRITING)
+    db.commit()
+    return project
+
+
+def _change_setting(db: Session, plan: ExperimentPlan, change: ProposedChange) -> None:
+    """Changes the plan and approves it: the user approved exactly this value. Commits."""
+    quote = change.evidence[0]
+    reason = f"Changed after a run. The paper says on page {quote.page}: “{short(quote.quote)}”"
+    spec = ExperimentSpec.model_validate(plan.spec)
+    new = critic.with_setting(spec, change.setting, change.value, reason)
+    plans.edit(db, plan, plan.content_hash, new)
+    plans.decide(db, plan, new.content_hash(), Decision.APPROVED)
+
+
+def _step(tool: str, outcome: str) -> dict[str, Any]:
+    return Step(agent="coder", tool=tool, outcome=short(outcome)).model_dump()
+
+
+def _lines(files: dict[str, str], *names: str) -> str:
+    return ", ".join(f"{name} ({files[name].count(chr(10)) + 1} lines)" for name in names)
+
+
 def edit(db: Session, project: GeneratedProject, seen: str, changes: dict[str, str]) -> None:
     """The user's own changes. They are checked, but the AI does not touch them."""
     _lock(db, project, ProjectStatus.REVIEW, ProjectStatus.FAILED)
     _same(db, project, seen)
-    if not set(changes) <= set(codegen.WRITTEN) or not set(codegen.WRITTEN) <= set(project.files):
-        raise InvalidEdit(f"Only {', '.join(codegen.WRITTEN)} can be changed.")
+    if not set(changes) <= set(coder.WRITTEN) or not set(coder.WRITTEN) <= set(project.files):
+        raise InvalidEdit(f"Only {', '.join(coder.WRITTEN)} can be changed.")
     if any(not text.strip() or "\0" in text for text in changes.values()):
         raise InvalidEdit("A file cannot be empty.")
     project.files = project.files | {
@@ -123,7 +210,8 @@ def retry(db: Session, project: GeneratedProject) -> None:
     _lock(db, project, ProjectStatus.FAILED, ProjectStatus.REVIEW)
     if project.status is ProjectStatus.REVIEW and not project.check_result["problem"]:
         raise PlanConflict("The check found nothing to fix.")
-    unchecked = "tests.py" in project.files and project.check_result is None
+    waiting = project.change and not project.change["applied"]
+    unchecked = "tests.py" in project.files and project.check_result is None and not waiting
     project.repairs_left = max(project.repairs_left, 1)
     _queue(db, project, ProjectStatus.CHECKING if unchecked else ProjectStatus.WRITING)
     db.commit()
@@ -175,7 +263,7 @@ def build_project(payload: dict[str, Any]) -> None:
             pass
     except ProjectDeleted:
         pass
-    except (ProjectError, codegen.CodegenError, LlmError, sandbox.SandboxError) as exc:
+    except (ProjectError, coder.CoderError, LlmError, sandbox.SandboxError) as exc:
         _fail(GeneratedProject.id == project_id, str(exc))
     except Exception:
         log.exception("could not build project %s", project_id)
@@ -216,30 +304,45 @@ def _advance(project_id: uuid.UUID) -> bool:
             "status": ProjectStatus.WRITING if fix else done,
             "error": None if fix or result["passed"] else "The code did not pass its check.",
         }
+        outcome = "passed" if result["passed"] else "did not pass"
+        if result["problem"]:
+            outcome += f"; {result['problem']}"
+        step = _step("run_tests", outcome)
     elif "model.py" not in project.files:
-        written = codegen.write_code(spec, datasets.preview(dataset), rows)
+        written = coder.write_code(spec, datasets.preview(dataset), rows)
         choices = [choice.strip() for choice in written.choices if choice.strip()]
         values = {
-            "files": codegen.fixed_files(spec, evidence, choices)
+            "files": coder.fixed_files(spec, evidence, choices)
             | {"data.py": written.data_py, "model.py": written.model_py},
             "choices": choices,
             "model": get_settings().llm_model,
         }
+        step = _step("write_code", _lines(values["files"], "data.py", "model.py"))
     elif "tests.py" not in project.files:
-        tests = codegen.write_tests(spec, datasets.preview(dataset), project.files)
+        tests = coder.write_tests(spec, datasets.preview(dataset), project.files)
         values = {
             "files": project.files | {"tests.py": tests},
             "status": ProjectStatus.CHECKING,
         }
+        step = _step("write_tests", _lines(values["files"], "tests.py"))
+    elif project.change and not project.change["applied"]:
+        revised, note = coder.revise(spec, project.files, project.change["change"], rows)
+        values = {
+            "files": project.files | revised,
+            "change": project.change | {"applied": True},
+            "status": ProjectStatus.CHECKING,
+        }
+        step = _step("change_code", note)
     else:
         problem = (project.check_result or {}).get("problem") or "Unknown problem"
-        fixed = codegen.fix(spec, project.files, problem, rows)
+        fixed, cause = coder.fix(spec, project.files, problem, rows)
         values = {
             "files": project.files | fixed,
             "check_result": None,
             "repairs_left": project.repairs_left - 1,
             "status": ProjectStatus.CHECKING,
         }
+        step = _step("repair_code", cause)
 
     with get_sessionmaker()() as db:
         project = _load(db, project_id, lock=True)
@@ -247,6 +350,7 @@ def _advance(project_id: uuid.UUID) -> bool:
             return False  # another job got here first
         for name, value in values.items():
             setattr(project, name, value)
+        project.steps = [*project.steps, step]
         db.commit()
     return True
 
@@ -296,13 +400,13 @@ def _check(project: GeneratedProject, dataset: Dataset, spec: ExperimentSpec) ->
     estimate = None if seconds is None else seconds * factor
     problems = []
     if not passed:
-        problems.append(f"{error}. End of the log:\n{text[-codegen.PROBLEM_CHARS :]}")
+        problems.append(f"{error}. End of the log:\n{text[-coder.PROBLEM_CHARS :]}")
     if estimate is not None and estimate > spec.limits.timeout_seconds:
         problems.append(
             f"Too slow: the trial suggests about {estimate:.0f} seconds on the full data, and the "
             f"limit is {spec.limits.timeout_seconds}. Make the slowest part much faster."
         )
-    if unused := codegen.unused_settings(spec, project.files):
+    if unused := coder.unused_settings(spec, project.files):
         problems.append(f"data.py and model.py never read these settings: {', '.join(unused)}")
     return {
         "passed": passed,

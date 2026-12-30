@@ -3,7 +3,7 @@
 ```text
 React UI --/api--> FastAPI ----> PostgreSQL + pgvector <---- Worker ----> sandbox container
                                  data, vectors, jobs,        ingestion,
-                                 graph checkpoints           graphs, runs
+                                 agent steps                 agents, runs
 ```
 
 - **API** validates requests, records approvals and enqueues jobs. It never runs generated code.
@@ -37,8 +37,9 @@ Statuses are `queued`, `running`, `completed`, `failed`, `timed_out`, `out_of_me
 `cancelled`. `completed` means the code exited cleanly with valid metrics. It does **not** mean a
 result was reproduced.
 
-A run can take an hour, so the worker handles runs in one thread and all other jobs in another. A
-page follows a run by asking for the log from the last byte it has.
+A run can take an hour and an agent often waits for a usage limit. So the worker has three threads: one
+for runs, one for the supervisor, research agent and critic, and one for all other jobs. A page follows
+a run by asking for the log from the last byte it has.
 
 If the worker dies, its lease expires and the run is marked failed. The container also has its own
 timer, so it stops even if no worker returns.
@@ -61,34 +62,67 @@ overlap. Tables are kept apart from prose, joined to their caption, with cells s
 Sections are found from numbering, font size and weight. The rules were written against LaTeX
 papers, and `evals/ingestion/check_locations.py` measures them on any PDF.
 
-## Questions about a paper
+## Agents
 
-`app/chat/graph.py` is a LangGraph graph that runs inside the API request:
+`app/agents/` holds five agents. Three of them choose their own steps and share one loop (`loop.py`), a
+LangGraph graph:
 
 ```text
-[rewrite follow-up] -> search -> answer -> check quotes -> (answer once more) -> done
+think: the model picks one tool and fills in its form -> act: code runs the tool -> think again, or end
 ```
 
-1. **Rewrite:** only for follow-ups. A small model turns "and for how long?" into a full question.
-2. **Search** (`app/retrieval/search.py`): the 20 nearest chunks by embedding and the 20 best by
-   BM25 are fused by rank. A cross-encoder reorders the top 20, and the best 6 are kept.
-3. **Answer:** the LLM fills in a fixed form: statements, each with quotes from numbered passages,
-   and what is missing. It has no tools.
-4. **Check:** code, not a model, looks for each quote in the passage it names, ignoring case,
-   spacing and character variants. Statements without a confirmed quote go back to the model once
-   and are then dropped. The user is told how many.
+| Agent | Tools | Most steps |
+|---|---|---|
+| Supervisor | ask the research agent, start a plan, send a run to the critic, finish | 5, with at most 3 questions |
+| Research | search the paper, read a section, read a table, answer | 7 |
+| Critic | read a file of the code, read the log, the three reading tools, conclude | 7 |
+
+- **The prompt is built anew for each step:** the task, the outline of the paper, the passages found so far
+  and what each earlier step gave. Passages take at most about 3,500 tokens, because every step sends them
+  again.
+- **A tool can refuse.** The agent reads why and can try again. The last steps only offer the tool that
+  hands in the result, so an agent always ends.
+- **Steps are stored as they happen** in `agent_runs`. The page asks for them while the agent works.
+- **An agent's work is one job that is never repeated** (`max_attempts=1`). After a crash it is marked as
+  failed and the user starts it again.
+
+The planning and coding agents have a fixed order of steps, described below. Their steps are shown in the
+same way.
+
+## Goals and the supervisor
+
+The user writes a goal in a workspace. The supervisor sees the titles of the papers and one line for each
+finished run, and picks the agent. It uses the small model, because choosing is easy and that model has
+its own daily limit.
+
+Starting a plan or a review ends the supervisor's work: the other agent goes on in its own job, and then
+it is the user's turn. Answers appear under the goal with their quotes. The supervisor's own note may not
+state facts about a paper; its rules say so, but code does not check it.
+
+## Questions about a paper
+
+The research agent (`research.py`) starts with a search or opens a section or table, and goes on until the
+passages answer the question.
+
+1. **Search** (`app/retrieval/search.py`): the 20 nearest chunks by embedding and the 20 best by BM25 are
+   fused by rank. A cross-encoder reorders the top 20, and the best are kept.
+2. **Answer:** statements, each with quotes from numbered passages, and what is missing. The agent may
+   only say that there is no answer after looking in two different ways.
+3. **Check** (`app/retrieval/quotes.py`): code, not a model, looks for each quote in the passage it names,
+   ignoring case, spacing and character variants. Statements without a confirmed quote go back to the
+   agent once and are then dropped. The user is told how many.
 
 A confirmed quote proves the words are in the paper. It does not prove that the statement follows
 from them, so the quote is always shown next to the statement.
 
-One question is normally one LLM call, because Groq's free plan allows 100 requests a day and 8,000
-tokens a minute per model. `app/core/llm.py` waits up to 30 seconds for a limit to clear and reports
-anything longer. Any server with an OpenAI-style API and JSON schema output can replace Groq. Only
-finished answers are stored; a failed question stays in the text box.
+A question takes 2 to 7 LLM calls. Before the research agent it was one search and normally one call, so an
+answer is now slower and uses several times more tokens. `app/core/llm.py` waits for a limit to clear, up
+to a set time, and reports anything longer. Any server with an OpenAI-style API and JSON schema output can
+replace Groq. Only finished answers are stored.
 
 ## Planning a reproduction
 
-`app/planning/workflow.py` is a second LangGraph graph. It runs in the worker and saves every
+`app/agents/planner.py` is a LangGraph graph with fixed steps. It runs in the worker and saves every
 finished step to Postgres:
 
 ```text
@@ -137,13 +171,13 @@ write code -> write tests -> check in the sandbox -> [user reviews and approves 
 
 `app/experiments/projects.py` moves a project through these steps and stores each one before the next
 starts, so a crash or a usage limit does not repeat finished LLM calls. It is a plain loop, not a
-third LangGraph graph: its whole state is one table row that the user can also edit.
+LangGraph graph: its whole state is one table row that the user can also edit.
 
 **Data** (`datasets.py`): runs have no network, so the user first uploads text files or downloads an
 entry of a short catalog, now only AG News. Catalog files come from a fixed commit and must match a
 known hash. Nothing is downloaded before the user clicks.
 
-**Who writes what** (`codegen.py`):
+**Who writes what** (`app/agents/coder.py`):
 
 | Files | Written by |
 |---|---|
@@ -191,12 +225,35 @@ When a run ends, the worker compares it with the paper and stores a report
 - **Other runs are listed.** The report names every other run for the same number, so that a lucky one
   does not stand alone. A run the user deleted is gone from there too.
 
-**Possible reasons** come from an LLM, only when the user asks, in one call. It gets the two numbers
-and a numbered list of recorded facts: settings, assumptions, choices in the code and limitations.
-Code removes every reason that does not name a fact. The rest is shown as guesses, each with its facts
-and a way to check it. Nothing from this call can reach the verdict.
-
 The report can be downloaded as Markdown or printed to PDF from the browser.
+
+## The critic and the next run
+
+After a run with a measured result, the user can ask the critic (`critic.py`), directly or through a goal.
+It gets the two numbers and a numbered list of recorded facts, and decides which files, log and parts of
+the paper to read. It gives up to four possible reasons and at most one change.
+
+- **Reasons** must name a recorded fact, or code removes them. They are shown as guesses, each with its
+  facts and a way to check it.
+- **A change must correct a mismatch, not chase the number.** Code refuses it otherwise:
+
+| Kind | Accepted only if |
+|---|---|
+| Code | The lines to change are really in the code, and it names a quote from the paper or a fact that the code does not follow |
+| Setting | The plan marked the value as assumed, and a quote from the paper contains the new number |
+
+- A setting of the plan may not be changed by writing its value into the code.
+- The paper's number is removed from the instruction that the coding agent gets.
+- Nothing from the critic can reach the verdict.
+
+```text
+run -> critic -> [user approves the change] -> new code, checked in the sandbox -> [user approves the run]
+```
+
+The user's approval names the hash of the proposal on the screen. For a setting, the plan is changed and
+approved with exactly that value, and the code stays the same. For the code, the coding agent makes the
+change in the files that ran. In both cases the new code starts as a new project and shows what changed.
+The later report says that the code was changed after an earlier run, and what that run had measured.
 
 ## Evaluation results
 

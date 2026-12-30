@@ -4,6 +4,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from app.agents.loop import Step
 from app.db.models import Decision, PlanStatus
 from app.schemas.experiment import ExperimentSpec
 
@@ -74,4 +75,5 @@ class PlanRead(PlanSummary):
     content_hash: str | None
     suggestions: dict[str, dict[str, Any]]
     blockers: list[str]
+    steps: list[Step]  # what the planning agent did
     approvals: list[ApprovalRead]

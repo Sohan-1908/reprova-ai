@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Evaluation, RunReport } from "./api";
+import type { AgentRun, Evaluation, ProposedChange, RunReport } from "./api";
 import { ticks } from "./Comparison";
 import { EvaluationPage } from "./EvaluationPage";
 import { ReportPage } from "./ReportPage";
@@ -50,6 +50,8 @@ const found: RunReport = {
     environment: { image: "sandbox" },
   },
   explanation: null,
+  review: null,
+  improved_by: null,
   other_runs: [
     { id: "r0", status: "completed", verdict: "not_reproduced", measured_value: 88, created_at: "2026-01-01T00:00:00Z" },
     { id: "r2", status: "failed", verdict: "inconclusive", measured_value: null, created_at: "2026-01-01T00:00:00Z" },
@@ -86,23 +88,94 @@ test("a report shows the verdict with its reasons, conditions and evidence", asy
   );
 });
 
-test("the AI is only asked for reasons on request", async () => {
+const explanation: NonNullable<RunReport["explanation"]> = {
+  model: "m",
+  reasons: [{ text: "Seeds may matter.", facts: ["Assumed, seed: 0"], check: "Try five." }],
+  removed: 1,
+  change: null,
+  refused: null,
+  steps: [{ agent: "critic", tool: "conclude", why: null, input: {}, outcome: "1 possible reason" }],
+};
+const review: AgentRun = {
+  id: "a1",
+  goal: "fastText",
+  status: "running",
+  steps: [{ agent: "critic", tool: "read_code", why: "Compare it.", input: { file: "model.py" }, outcome: null }],
+  result: null,
+  error: null,
+  created_at: "",
+};
+const change: ProposedChange = {
+  content_hash: "hash-of-the-change",
+  kind: "code",
+  title: "Shuffle in each epoch",
+  instruction: "Shuffle the rows before each epoch.",
+  because: "The plan says so.",
+  code: [{ file: "model.py", text: "for row in train:" }],
+  facts: ["Step of the plan: Shuffle"],
+  evidence: [{ chunk_id: "c1", page: 3, section: null, quote: "shuffled every epoch" }],
+  setting: null,
+  value: null,
+  old_value: null,
+};
+
+test("the critic works on request, and its steps are shown", async () => {
   const sent: string[] = [];
+  let reads = 0;
   renderApp(routes, "/runs/r1/report", async (input, init) => {
-    sent.push(`${init?.method ?? "GET"} ${input}`);
-    if (init?.method !== "POST") return Response.json(found);
-    if (sent.length === 2) return Response.json({ detail: "Limit reached" }, { status: 503 });
-    const reason = { text: "Seeds may matter.", facts: ["Assumed, seed: 0"], check: "Try five." };
-    return Response.json({ ...found, explanation: { model: "m", reasons: [reason], removed: 1 } });
+    if (init?.method === "POST") {
+      sent.push(String(input));
+      if (sent.length === 1) return Response.json({ detail: "Limit reached" }, { status: 503 });
+      return Response.json({ ...found, review }, { status: 202 });
+    }
+    if (reads++ === 0) return Response.json(found);
+    return Response.json({ ...found, explanation, review: { ...review, status: "done" } });
   });
-  const button = await screen.findByRole("button", { name: "Suggest possible reasons" });
-  expect(sent).toEqual(["GET /api/runs/r1/report"]);
+  const button = await screen.findByRole("button", { name: "Ask the critic" });
+  expect(sent).toEqual([]);
   fireEvent.click(button);
   expect((await screen.findByRole("alert")).textContent).toBe("Limit reached");
   fireEvent.click(button);
-  await screen.findByText("Seeds may matter.");
+  await screen.findByText("Read the code");
+  screen.getByText(": model.py");
+  await screen.findByText("Seeds may matter.", undefined, { timeout: 3000 });
+  expect(sent).toEqual(["/api/runs/r1/review", "/api/runs/r1/review"]);
   expect(screen.getByText("Assumed, seed: 0")).toBeTruthy();
-  expect(screen.getByText(/Guesses by m, not findings.*Left out because they did not: 1/)).toBeTruthy();
+  expect(screen.getByText(/Guesses by the critic \(m\), not findings.*Left out because they did not: 1/)).toBeTruthy();
+  expect(screen.getByText("It found nothing that should be changed.")).toBeTruthy();
+});
+
+test("a proposed change needs approval, which names exactly that change", async () => {
+  const sent: unknown[] = [];
+  const router = renderApp(
+    [...routes, { path: "/projects/:id", element: <p>New code</p> }],
+    "/runs/r1/report",
+    async (input, init) => {
+      if (init?.method !== "POST") return Response.json({ ...found, explanation: { ...explanation, change } });
+      sent.push([String(input), JSON.parse(String(init.body))]);
+      return Response.json({ id: "j2" }, { status: 201 });
+    },
+  );
+  await screen.findByText("Shuffle in each epoch");
+  screen.getByText("for row in train:");
+  screen.getByText(/shuffled every epoch/);
+  screen.getByText("Step of the plan: Shuffle");
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Approve this change" }));
+  await screen.findByText("New code");
+  expect(sent).toEqual([["/api/runs/r1/change", { content_hash: "hash-of-the-change" }]]);
+  expect(router.state.location.pathname).toBe("/projects/j2");
+});
+
+test("a change of a setting shows both values, and an approved one leads to its code", async () => {
+  const setting = { ...change, kind: "setting" as const, code: [], setting: "training.seed", old_value: "0", value: "7" };
+  renderApp(routes, "/runs/r1/report", async () =>
+    Response.json({ ...found, explanation: { ...explanation, change: setting }, improved_by: "j2" }),
+  );
+  const text = await screen.findByText(/Setting in the plan: seed/);
+  expect(text.textContent).toBe("Setting in the plan: seed, from 0 to 7.");
+  expect(screen.queryByRole("button", { name: "Approve this change" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Open the changed code" }).getAttribute("href")).toBe("/projects/j2");
 });
 
 test("a run without a result has nothing to compare or explain", async () => {
@@ -117,7 +190,7 @@ test("a run without a result has nothing to compare or explain", async () => {
   await screen.findByText("Inconclusive");
   expect(screen.getByText("Nothing")).toBeTruthy();
   expect(screen.queryByRole("figure")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Suggest possible reasons" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Ask the critic" })).toBeNull();
 });
 
 test("the axis has round values", () => {
