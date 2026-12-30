@@ -1,303 +1,307 @@
 {
- "sections": [
-  {
-   "id": "demo",
-   "title": "Demo reproduction",
-   "question": "Does the whole path give a result close to the paper?",
-   "headline": "92.41%",
-   "label": "measured on AG News; the paper reports 92.5%",
-   "date": "2026-12-29",
-   "complete": true,
-   "by_script": false,
-   "command": null,
-   "method": "fastText with bigrams, written by an AI from an approved plan and run in the sandbox on 120,000 training and 7,600 test examples with 2 CPUs. The value is the share of test examples with the right label.",
-   "columns": [
-    "Result",
-    "Test accuracy"
-   ],
-   "rows": [
-    [
-     "Reported in the paper",
-     "92.5%"
-    ],
-    [
-     "Measured, the same in every run",
-     "92.41%"
-    ]
-   ],
-   "notes": [
-    "One experiment with one seed. No other paper has been tried.",
-    "Settings that the paper leaves open were chosen by us: learning rate 0.25, batch size 1 and the preprocessing.",
-    "The verdict is \"Partially reproduced\": the number is well within the tolerance of 0.5, but the code never reads two settings of the plan, the batch size and how the learning rate was selected.",
-    "The AI's answers came from separate live calls, some of them by a smaller model. The whole path was run with those answers replayed, not with a live AI in one go."
-   ]
-  },
-  {
-   "id": "search",
-   "title": "Search",
-   "question": "Is the passage that answers a question among those the AI reads?",
-   "headline": "28 of 30",
-   "label": "questions had a labelled passage among the 6 the AI reads",
-   "date": "2026-12-29",
-   "complete": true,
-   "by_script": true,
-   "command": "python evals/rag/retrieval.py --save",
-   "method": "30 questions on six papers, each labelled with the page and quote that answer it. Design choices were made on the tuning papers (fastText, Adam, Transformer). ResNet, BERT and LoRA are held out. Top k: share of questions with a labelled passage among the first k. MRR: mean of 1 / rank of the first one.",
-   "columns": [
-    "Search",
-    "Papers",
-    "Top 1",
-    "Top 3",
-    "Top 6",
-    "MRR"
-   ],
-   "rows": [
-    [
-     "Embeddings",
-     "Tuning",
-     "0.47",
-     "0.87",
-     "0.93",
-     "0.67"
-    ],
-    [
-     "Embeddings",
-     "Held-out",
-     "0.27",
-     "0.73",
-     "0.80",
-     "0.51"
-    ],
-    [
-     "Keywords (BM25)",
-     "Tuning",
-     "0.73",
-     "0.87",
-     "1.00",
-     "0.81"
-    ],
-    [
-     "Keywords (BM25)",
-     "Held-out",
-     "0.53",
-     "0.67",
-     "0.80",
-     "0.62"
-    ],
-    [
-     "Both",
-     "Tuning",
-     "0.60",
-     "0.93",
-     "0.93",
-     "0.76"
-    ],
-    [
-     "Both",
-     "Held-out",
-     "0.40",
-     "0.80",
-     "0.87",
-     "0.62"
-    ],
-    [
-     "Both, then reranker (used)",
-     "Tuning",
-     "0.60",
-     "0.73",
-     "1.00",
-     "0.73"
-    ],
-    [
-     "Both, then reranker (used)",
-     "Held-out",
-     "0.60",
-     "0.80",
-     "0.87",
-     "0.71"
-    ]
-   ],
-   "notes": [
-    "The questions were written by an AI that had read the papers, and no person has reviewed them. This may favour keyword search.",
-    "With 15 questions per group, one question moves a score by 0.07. The reranker's lead over hybrid or keyword search is one question, which proves nothing."
-   ]
-  },
-  {
-   "id": "answers",
-   "title": "Answers",
-   "question": "Are answers right, and does the app say so when the paper has none?",
-   "headline": "27 of 30",
-   "label": "answerable questions had every expected fact",
-   "date": "2026-12-29",
-   "complete": true,
-   "by_script": true,
-   "command": "python evals/rag/answers.py --rescore evals/rag/answers-2026-12-29.json --save",
-   "method": "The same 30 questions and 10 that the papers do not answer, asked once each with openai/gpt-oss-120b. An answer is correct if it contains every expected fact. The answers are saved in evals/rag/answers-2026-12-29.json.",
-   "columns": [
-    "Measure",
-    "Tuning papers",
-    "Held-out papers"
-   ],
-   "rows": [
-    [
-     "Correct",
-     "15/15",
-     "12/15"
-    ],
-    [
-     "Cites a labelled passage",
-     "15/15",
-     "12/15"
-    ],
-    [
-     "Gives no answer when the paper has none",
-     "5/5",
-     "5/5"
-    ],
-    [
-     "Statements removed because a quote was not found",
-     "0, 23 kept",
-     "0, 17 kept"
-    ]
-   ],
-   "notes": [
-    "The answers came from three runs on one day. One prompt rule, the page numbers of quotes and the way powers are read changed afterwards, and the full set was not asked again.",
-    "Held-out misses: one passage was not found, one real quote answered a different question, and one answer left out the value.",
-    "A quote that was checked proves that the words are in the paper, not that they support the statement."
-   ]
-  },
-  {
-   "id": "planning",
-   "title": "Planning",
-   "question": "Does a plan hold the paper's settings, and leave the others empty?",
-   "headline": "4 of 4",
-   "label": "tuning goals got the right target number, or correctly none",
-   "date": "2026-12-29",
-   "complete": false,
-   "by_script": false,
-   "command": "python evals/planning/extraction.py",
-   "method": "Seven labelled goals on five papers. The daily limit of the AI provider ran out before all of them could be scored, so these numbers cover two tuning papers with the main model, on an earlier version of the prompts.",
-   "columns": [
-    "Measure",
-    "fastText and Transformer"
-   ],
-   "rows": [
-    [
-     "Right target number, or correctly none",
-     "4/4"
-    ],
-    [
-     "Settings in the paper: correct",
-     "3/4"
-    ],
-    [
-     "Settings not in the paper: left empty",
-     "9/9"
-    ],
-    [
-     "Wrong values",
-     "0"
-    ],
-    [
-     "Extra settings found",
-     "5/7"
-    ]
-   ],
-   "notes": [
-    "Incomplete: the settings of LoRA and BERT were never scored, and ResNet was only scored with a smaller model (1/1 target, 3/3 settings).",
-    "The final version was scored once, on fastText: 2 of 2 settings correct and 6 of 6 left empty, but it also gave an extra setting from another experiment in the paper. This is why a person has to review each value.",
-    "The labels were written by an AI, and no person has reviewed them."
-   ]
-  },
-  {
-   "id": "ingestion",
-   "title": "Reading PDFs",
-   "question": "Does every extracted passage open at the right place?",
-   "headline": "820 of 820",
-   "label": "passages were where the app says they are",
-   "date": "2026-12-29",
-   "complete": true,
-   "by_script": false,
-   "command": "python evals/ingestion/check_locations.py FILE.pdf",
-   "method": "11 arXiv papers. The app reads them with PyMuPDF, and the check reads the same regions again with PDFium.",
-   "columns": [
-    "Paper",
-    "Right place",
-    "Text kept",
-    "Bookmarks missed as headings"
-   ],
-   "rows": [
-    [
-     "fastText",
-     "21/21",
-     "99.8%",
-     "0/8"
-    ],
-    [
-     "Transformer",
-     "48/48",
-     "96.2%",
-     "0/22"
-    ],
-    [
-     "Adam",
-     "41/41",
-     "97.5%",
-     "no bookmarks"
-    ],
-    [
-     "ResNet",
-     "64/64",
-     "96.5%",
-     "no bookmarks"
-    ],
-    [
-     "BERT",
-     "70/70",
-     "98.5%",
-     "no bookmarks"
-    ],
-    [
-     "word2vec",
-     "39/39",
-     "99.9%",
-     "0/19"
-    ],
-    [
-     "VGG",
-     "63/63",
-     "98.7%",
-     "1/21"
-    ],
-    [
-     "BatchNorm",
-     "49/49",
-     "99.5%",
-     "0/14"
-    ],
-    [
-     "GPT-3",
-     "248/248",
-     "99.9%",
-     "0/32"
-    ],
-    [
-     "ViT",
-     "75/75",
-     "95.4%",
-     "0/30"
-    ],
-    [
-     "LoRA",
-     "102/102",
-     "98.8%",
-     "2/37"
-    ]
-   ],
-   "notes": [
-    "The first five papers were used to write the rules. Two fixes were made after seeing the results of the other six, so this is not a fully independent test.",
-    "Text not kept is mostly page headers, page numbers and labels inside figures."
-   ]
-  }
- ]
+  "sections": [
+    {
+      "id": "demo",
+      "title": "Demo reproduction",
+      "question": "Does the whole path give a result close to the paper?",
+      "headline": "92.11%",
+      "label": "measured on AG News; the paper reports 92.5%",
+      "date": "2026-12-30",
+      "complete": true,
+      "by_script": false,
+      "command": null,
+      "method": "fastText with bigrams, written by an AI from an approved plan and run in the sandbox on 120,000 training and 7,600 test examples with 2 CPUs. The value is the share of test examples with the right label. The second row is one pass through the whole app with a live AI, from the arXiv link to the report.",
+      "columns": [
+        "Result",
+        "Test accuracy"
+      ],
+      "rows": [
+        [
+          "Reported in the paper",
+          "92.5%"
+        ],
+        [
+          "Whole path in one go, 2026-12-30",
+          "92.11%, reproduced"
+        ],
+        [
+          "Earlier code, step by step, 2026-12-29",
+          "92.41%, partially reproduced"
+        ]
+      ],
+      "notes": [
+        "One experiment, two versions of the code, one seed each. No other paper has been tried.",
+        "Settings that the paper leaves open were chosen by us: learning rate 0.25, batch size 1 and the preprocessing.",
+        "In the live pass, the AI's plan had 100 dimensions and embeddings that are not trained, which is not what the paper does. This was corrected by hand before approval.",
+        "The verdict of the earlier code is \"Partially reproduced\", because it never reads two settings of its plan: the batch size and how the learning rate was selected. The later plan does not list that selection."
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search",
+      "question": "Is the passage that answers a question among those the AI reads?",
+      "headline": "28 of 30",
+      "label": "questions had a labelled passage among the 6 the AI reads",
+      "date": "2026-12-29",
+      "complete": true,
+      "by_script": true,
+      "command": "python evals/rag/retrieval.py --save",
+      "method": "30 questions on six papers, each labelled with the page and quote that answer it. Design choices were made on the tuning papers (fastText, Adam, Transformer). ResNet, BERT and LoRA are held out. Top k: share of questions with a labelled passage among the first k. MRR: mean of 1 / rank of the first one.",
+      "columns": [
+        "Search",
+        "Papers",
+        "Top 1",
+        "Top 3",
+        "Top 6",
+        "MRR"
+      ],
+      "rows": [
+        [
+          "Embeddings",
+          "Tuning",
+          "0.47",
+          "0.87",
+          "0.93",
+          "0.67"
+        ],
+        [
+          "Embeddings",
+          "Held-out",
+          "0.27",
+          "0.73",
+          "0.80",
+          "0.51"
+        ],
+        [
+          "Keywords (BM25)",
+          "Tuning",
+          "0.73",
+          "0.87",
+          "1.00",
+          "0.81"
+        ],
+        [
+          "Keywords (BM25)",
+          "Held-out",
+          "0.53",
+          "0.67",
+          "0.80",
+          "0.62"
+        ],
+        [
+          "Both",
+          "Tuning",
+          "0.60",
+          "0.93",
+          "0.93",
+          "0.76"
+        ],
+        [
+          "Both",
+          "Held-out",
+          "0.40",
+          "0.80",
+          "0.87",
+          "0.62"
+        ],
+        [
+          "Both, then reranker (used)",
+          "Tuning",
+          "0.60",
+          "0.73",
+          "1.00",
+          "0.73"
+        ],
+        [
+          "Both, then reranker (used)",
+          "Held-out",
+          "0.60",
+          "0.80",
+          "0.87",
+          "0.71"
+        ]
+      ],
+      "notes": [
+        "The questions were written by an AI that had read the papers, and no person has reviewed them. This may favour keyword search.",
+        "With 15 questions per group, one question moves a score by 0.07. The reranker's lead over hybrid or keyword search is one question, which proves nothing."
+      ]
+    },
+    {
+      "id": "answers",
+      "title": "Answers",
+      "question": "Are answers right, and does the app say so when the paper has none?",
+      "headline": "27 of 30",
+      "label": "answerable questions had every expected fact",
+      "date": "2026-12-29",
+      "complete": true,
+      "by_script": true,
+      "command": "python evals/rag/answers.py --rescore evals/rag/answers-2026-12-29.json --save",
+      "method": "The same 30 questions and 10 that the papers do not answer, asked once each with openai/gpt-oss-120b. An answer is correct if it contains every expected fact. The answers are saved in evals/rag/answers-2026-12-29.json.",
+      "columns": [
+        "Measure",
+        "Tuning papers",
+        "Held-out papers"
+      ],
+      "rows": [
+        [
+          "Correct",
+          "15/15",
+          "12/15"
+        ],
+        [
+          "Cites a labelled passage",
+          "15/15",
+          "12/15"
+        ],
+        [
+          "Gives no answer when the paper has none",
+          "5/5",
+          "5/5"
+        ],
+        [
+          "Statements removed because a quote was not found",
+          "0, 23 kept",
+          "0, 17 kept"
+        ]
+      ],
+      "notes": [
+        "The answers came from three runs on one day. One prompt rule, the page numbers of quotes and the way powers are read changed afterwards, and the full set was not asked again.",
+        "Held-out misses: one passage was not found, one real quote answered a different question, and one answer left out the value.",
+        "A quote that was checked proves that the words are in the paper, not that they support the statement."
+      ]
+    },
+    {
+      "id": "planning",
+      "title": "Planning",
+      "question": "Does a plan hold the paper's settings, and leave the others empty?",
+      "headline": "4 of 4",
+      "label": "tuning goals got the right target number, or correctly none",
+      "date": "2026-12-29",
+      "complete": false,
+      "by_script": false,
+      "command": "python evals/planning/extraction.py",
+      "method": "Seven labelled goals on five papers. The daily limit of the AI provider ran out before all of them could be scored, so these numbers cover two tuning papers with the main model, on an earlier version of the prompts.",
+      "columns": [
+        "Measure",
+        "fastText and Transformer"
+      ],
+      "rows": [
+        [
+          "Right target number, or correctly none",
+          "4/4"
+        ],
+        [
+          "Settings in the paper: correct",
+          "3/4"
+        ],
+        [
+          "Settings not in the paper: left empty",
+          "9/9"
+        ],
+        [
+          "Wrong values",
+          "0"
+        ],
+        [
+          "Extra settings found",
+          "5/7"
+        ]
+      ],
+      "notes": [
+        "Incomplete: the settings of LoRA and BERT were never scored, and ResNet was only scored with a smaller model (1/1 target, 3/3 settings).",
+        "The final version was scored once, on fastText: 2 of 2 settings correct and 6 of 6 left empty, but it also gave an extra setting from another experiment in the paper. This is why a person has to review each value.",
+        "The labels were written by an AI, and no person has reviewed them."
+      ]
+    },
+    {
+      "id": "ingestion",
+      "title": "Reading PDFs",
+      "question": "Does every extracted passage open at the right place?",
+      "headline": "820 of 820",
+      "label": "passages were where the app says they are",
+      "date": "2026-12-29",
+      "complete": true,
+      "by_script": false,
+      "command": "python evals/ingestion/check_locations.py FILE.pdf",
+      "method": "11 arXiv papers. The app reads them with PyMuPDF, and the check reads the same regions again with PDFium.",
+      "columns": [
+        "Paper",
+        "Right place",
+        "Text kept",
+        "Bookmarks missed as headings"
+      ],
+      "rows": [
+        [
+          "fastText",
+          "21/21",
+          "99.8%",
+          "0/8"
+        ],
+        [
+          "Transformer",
+          "48/48",
+          "96.2%",
+          "0/22"
+        ],
+        [
+          "Adam",
+          "41/41",
+          "97.5%",
+          "no bookmarks"
+        ],
+        [
+          "ResNet",
+          "64/64",
+          "96.5%",
+          "no bookmarks"
+        ],
+        [
+          "BERT",
+          "70/70",
+          "98.5%",
+          "no bookmarks"
+        ],
+        [
+          "word2vec",
+          "39/39",
+          "99.9%",
+          "0/19"
+        ],
+        [
+          "VGG",
+          "63/63",
+          "98.7%",
+          "1/21"
+        ],
+        [
+          "BatchNorm",
+          "49/49",
+          "99.5%",
+          "0/14"
+        ],
+        [
+          "GPT-3",
+          "248/248",
+          "99.9%",
+          "0/32"
+        ],
+        [
+          "ViT",
+          "75/75",
+          "95.4%",
+          "0/30"
+        ],
+        [
+          "LoRA",
+          "102/102",
+          "98.8%",
+          "2/37"
+        ]
+      ],
+      "notes": [
+        "The first five papers were used to write the rules. Two fixes were made after seeing the results of the other six, so this is not a fully independent test.",
+        "Text not kept is mostly page headers, page numbers and labels inside figures."
+      ]
+    }
+  ]
 }

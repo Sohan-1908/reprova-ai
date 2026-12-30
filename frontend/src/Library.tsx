@@ -1,28 +1,105 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import {
   addArxivPaper,
   deletePaper,
+  deleteWorkspace,
   getWorkspace,
   isProcessing,
   listPapers,
   paperName,
+  renameWorkspace,
   retryPaper,
   uploadPaper,
   type Paper,
   type PaperStatus,
+  type Workspace,
 } from "./api";
+import { Badge, input, PageHead, panel, primary, quietDelete, smallButton, type Tone } from "./ui";
 
-const STATUS: Record<PaperStatus, { label: string; style: string }> = {
-  pending: { label: "Waiting", style: "bg-slate-100 text-slate-700" },
-  downloading: { label: "Downloading", style: "bg-sky-100 text-sky-900" },
-  parsing: { label: "Reading PDF", style: "bg-sky-100 text-sky-900" },
-  indexing: { label: "Indexing", style: "bg-sky-100 text-sky-900" },
-  ready: { label: "Ready", style: "bg-emerald-100 text-emerald-900" },
-  failed: { label: "Failed", style: "bg-red-100 text-red-900" },
+const STATUS: Record<PaperStatus, { label: string; tone: Tone }> = {
+  pending: { label: "Waiting", tone: "quiet" },
+  downloading: { label: "Downloading", tone: "busy" },
+  parsing: { label: "Reading PDF", tone: "busy" },
+  indexing: { label: "Indexing", tone: "busy" },
+  ready: { label: "Ready", tone: "good" },
+  failed: { label: "Failed", tone: "bad" },
 };
+
+/** The name of the workspace, with ways to change or delete it. */
+function WorkspaceHead({ workspace, papers }: { workspace: Workspace; papers: number }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState<string | null>(null); // while it is being changed
+  const rename = useMutation({
+    mutationFn: (name: string) => renameWorkspace(workspace.id, name),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["workspace", workspace.id], updated);
+      setName(null);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteWorkspace(workspace.id),
+    onSuccess: () => navigate("/"),
+  });
+  const error = rename.error ?? remove.error;
+  const contents =
+    papers === 0
+      ? "It is empty."
+      : `This also deletes ${papers === 1 ? "its paper" : `its ${papers} papers`} with all questions, plans, code, runs and reports.`;
+  return (
+    <>
+      {name === null ? (
+        <PageHead title={workspace.name}>
+          <button type="button" onClick={() => setName(workspace.name)} className={smallButton}>
+            Rename
+          </button>
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(`Delete the workspace “${workspace.name}”? ${contents}`))
+                remove.mutate();
+            }}
+            className={quietDelete}
+          >
+            Delete workspace
+          </button>
+        </PageHead>
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            rename.mutate(name.trim());
+          }}
+          className="mt-5 flex flex-wrap items-center gap-2"
+        >
+          <input
+            autoFocus
+            aria-label="New name"
+            maxLength={200}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className={`min-w-0 flex-1 basis-60 text-xl font-semibold ${input}`}
+          />
+          <button type="submit" disabled={!name.trim() || rename.isPending} className={primary}>
+            Save
+          </button>
+          <button type="button" onClick={() => setName(null)} className={`${smallButton} py-2`}>
+            Cancel
+          </button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-bad">
+          {error.message}
+        </p>
+      )}
+    </>
+  );
+}
 
 export function Library() {
   const { workspaceId = "" } = useParams();
@@ -73,16 +150,18 @@ export function Library() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-8">
-      <Link to="/" className="text-sm text-indigo-700 hover:underline">
-        ← Workspaces
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6">
+      <Link to="/" className="text-sm font-medium text-accent hover:underline">
+        All workspaces
       </Link>
-      <h1 className="mt-1 break-words text-xl font-semibold">
-        {workspace.data?.name ?? (workspace.isError ? workspace.error.message : "Loading…")}
-      </h1>
+      {workspace.data ? (
+        <WorkspaceHead workspace={workspace.data} papers={papers.data?.length ?? 0} />
+      ) : (
+        <PageHead title={workspace.isError ? workspace.error.message : "Loading…"} />
+      )}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="cursor-pointer rounded-md bg-indigo-700 px-4 py-2 font-medium text-white focus-within:ring-2 focus-within:ring-indigo-400 focus-within:ring-offset-2 hover:bg-indigo-800">
+        <label className={`cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${primary}`}>
           {upload.isPending ? "Uploading…" : "Upload PDF"}
           <input
             type="file"
@@ -99,61 +178,61 @@ export function Library() {
             }}
           />
         </label>
-        <span className="text-slate-600">or</span>
+        <span className="text-muted">or</span>
         <form onSubmit={submitArxiv} className="flex min-w-64 flex-1 gap-2">
           <input
             aria-label="arXiv link or ID"
             placeholder="arXiv link or ID, such as 1607.01759"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            className="min-w-0 flex-1 rounded-md border border-slate-400 bg-white px-3 py-2"
+            className={`min-w-0 flex-1 py-2 ${input}`}
           />
           <button
             type="submit"
             disabled={!url.trim() || arxiv.isPending}
-            className="rounded-md border border-indigo-700 px-4 py-2 font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+            className="rounded-lg border border-accent px-4 py-2 font-semibold text-accent hover:bg-accent-tint disabled:opacity-50"
           >
             Add
           </button>
         </form>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-bad">
           {error.message}
         </p>
       )}
       {notice && (
-        <p role="status" className="mt-3 text-slate-700">
+        <p role="status" className="mt-3 text-soft">
           {notice}
         </p>
       )}
 
       <div className="mt-6">
-        {papers.isPending && <p className="text-slate-600">Loading papers…</p>}
+        {papers.isPending && <p className="text-muted">Loading papers…</p>}
         {papers.isError && (
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-bad">
             Could not load papers. {papers.error.message}
           </p>
         )}
         {papers.data?.length === 0 && (
-          <p className="text-slate-600">No papers yet. Upload a PDF or add an arXiv link.</p>
+          <p className="text-muted">No papers yet. Upload a PDF or add an arXiv link.</p>
         )}
         {!!papers.data?.length && (
-          <ul className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+          <ul className={`divide-y divide-line ${panel}`}>
             {papers.data.map((paper) => (
-              <li key={paper.id} className="flex items-start justify-between gap-4 px-4 py-3">
-                <div className="min-w-0">
+              <li key={paper.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-5 py-4">
+                <div className="min-w-0 flex-1 basis-72">
                   {paper.status === "ready" ? (
                     <Link
                       to={`/papers/${paper.id}`}
-                      className="break-words font-medium text-indigo-700 hover:underline"
+                      className="break-words font-paper text-xl font-semibold leading-snug hover:text-accent hover:underline"
                     >
                       {paperName(paper)}
                     </Link>
                   ) : (
-                    <span className="break-words font-medium">{paperName(paper)}</span>
+                    <span className="break-words font-paper text-xl font-semibold leading-snug">{paperName(paper)}</span>
                   )}
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-muted">
                     {[
                       paper.authors.slice(0, 3).join(", ") +
                         (paper.authors.length > 3 ? " and others" : ""),
@@ -163,19 +242,15 @@ export function Library() {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  {paper.error && <p className="text-sm text-red-700">{paper.error}</p>}
+                  {paper.error && <p className="text-sm text-bad">{paper.error}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-3 text-sm">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-medium ${STATUS[paper.status].style}`}
-                  >
-                    {STATUS[paper.status].label}
-                  </span>
+                  <Badge {...STATUS[paper.status]} />
                   {paper.status === "failed" && (
                     <button
                       type="button"
                       onClick={() => retry.mutate(paper.id)}
-                      className="text-indigo-700 hover:underline"
+                      className="text-accent hover:underline"
                     >
                       Retry
                     </button>
@@ -187,7 +262,7 @@ export function Library() {
                       if (window.confirm(`Delete “${paperName(paper)}” from this workspace?`))
                         remove.mutate(paper.id);
                     }}
-                    className="text-slate-600 hover:text-red-700 hover:underline"
+                    className="text-muted hover:text-bad hover:underline"
                   >
                     Delete
                   </button>

@@ -9,6 +9,7 @@ from sqlalchemy import delete
 from app.core.llm import LlmError
 from app.db.models import RunReport, RunStatus, Verdict
 from app.experiments import report, sandbox
+from app.experiments.service import run_dir
 from app.jobs.worker import run_one
 from tests.test_planning import decide, edit, get, key, paper_id, plan  # noqa: F401
 from tests.test_projects import (  # noqa: F401
@@ -264,6 +265,31 @@ def test_export(client, sessions, ready, fake_llm, box):
     assert ready["dataset"]["files"][0]["sha256"] in text
 
 
+def test_every_step_leads_back_to_the_paper(client, sessions, ready, approved, box):
+    run_id = run(client, sessions, box, ready, measured(91))
+    steps = {"plan_id": approved["id"], "paper_id": approved["paper_id"]}
+    found = client.get(f"/api/runs/{run_id}").json()
+    assert {name: found[name] for name in steps} == steps
+    assert ready["paper_id"] == approved["paper_id"]
+    assert (read(client, run_id)["project_id"], read(client, run_id)["plan_id"]) == (
+        ready["id"],
+        approved["id"],
+    )
+
+
+def test_deleting_a_workspace_removes_everything_in_it(client, sessions, ready, approved, box):
+    run_id = run(client, sessions, box, ready, measured(91))
+    assert run_dir(run_id).exists()
+    (workspace,) = client.get("/api/workspaces").json()
+    assert workspace["paper_count"] == 1
+    kept = client.post("/api/workspaces", json={"name": "Kept"}).json()
+    assert client.delete(f"/api/workspaces/{workspace['id']}").status_code == 204
+    assert client.get(f"/api/papers/{approved['paper_id']}").status_code == 404
+    assert client.get(f"/api/runs/{run_id}").status_code == 404
+    assert not run_dir(run_id).exists()
+    assert [item["id"] for item in client.get("/api/workspaces").json()] == [kept["id"]]
+
+
 def test_recent_runs(client, sessions, ready, approved, box):
     assert client.get("/api/runs").json() == []
     first = run(client, sessions, box, ready, measured(91))
@@ -274,6 +300,14 @@ def test_recent_runs(client, sessions, ready, approved, box):
         (first, "completed", "reproduced"),
     ]
     assert found[0]["paper_title"]
+    assert found[0]["comparison"] is None
+    assert found[1]["comparison"] == {
+        "metric": "test accuracy",
+        "unit": "percent",
+        "reported_value": 91.5,
+        "measured_value": 91,
+        "tolerance": 1,
+    }
     client.delete(f"/api/papers/{approved['paper_id']}")
     with sessions() as db:
         assert db.query(RunReport).count() == 0

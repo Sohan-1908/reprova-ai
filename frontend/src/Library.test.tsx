@@ -101,3 +101,28 @@ test("asks before deleting", async () => {
   fireEvent.click(button);
   await waitFor(() => expect(calls).toEqual(["DELETE /api/papers/p1"]));
 });
+
+test("a workspace can be renamed, and says what deleting it removes", async () => {
+  papers = [base];
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal("confirm", confirm);
+  const sent: unknown[] = [];
+  open((_, init) => {
+    if (init?.method === "PATCH") {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ id: "w", name: "Text papers" });
+    }
+    return init?.method === "DELETE" ? new Response(null, { status: 204 }) : undefined;
+  });
+  await screen.findByRole("heading", { name: "My space" });
+  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+  fireEvent.change(screen.getByLabelText("New name"), { target: { value: " Text papers " } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("heading", { name: "Text papers" });
+  expect(sent).toEqual([{ name: "Text papers" }]);
+
+  await screen.findByText("A Ready Paper");
+  fireEvent.click(screen.getByRole("button", { name: "Delete workspace" }));
+  await waitFor(() => expect(calls).toContain("DELETE /api/workspaces/w"));
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("also deletes its paper"));
+});

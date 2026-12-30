@@ -83,6 +83,7 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
         {
             **_summary(db, project, plan).model_dump(),
             "name": spec.name,
+            "paper_id": plan.paper_id,
             "model": project.model,
             "files": project.files,
             "editable": codegen.WRITTEN,
@@ -152,7 +153,7 @@ def approve_run(project: FoundProject, body: RunApproval, db: Db) -> RunSummary:
 @router.get("/runs")
 def list_recent_runs(db: Db) -> list[RecentRun]:
     query = (
-        select(ExperimentRun, RunReport.verdict, Paper.title)
+        select(ExperimentRun, RunReport, Paper.title)
         .outerjoin(RunReport)
         .join(GeneratedProject, ExperimentRun.project_id == GeneratedProject.id)
         .join(ExperimentPlan)
@@ -161,16 +162,24 @@ def list_recent_runs(db: Db) -> list[RecentRun]:
         .limit(10)
     )
     return [
-        RecentRun.model_validate({**run.__dict__, "verdict": verdict, "paper_title": title})
-        for run, verdict, title in db.execute(query)
+        RecentRun.model_validate(
+            {
+                **run.__dict__,
+                "verdict": found and found.verdict,
+                "comparison": found and found.content,
+                "paper_title": title,
+            }
+        )
+        for run, found, title in db.execute(query)
     ]
 
 
 @router.get("/runs/{run_id}")
 def get_run(run: FoundRun, db: Db) -> RunRead:
-    target = verdict = None
+    target = verdict = plan = None
     if run.project_id is not None:
         project = db.get_one(GeneratedProject, run.project_id)
+        plan = db.get_one(ExperimentPlan, project.plan_id)
         spec = report.approved_plan(db, project).spec
         target = {name: spec["target"][name] for name in ("metric", "unit", "reported_value")}
         if run.status not in report.ACTIVE:
@@ -185,6 +194,8 @@ def get_run(run: FoundRun, db: Db) -> RunRead:
             **run.__dict__,
             "target": target,
             "verdict": verdict,
+            "plan_id": plan and plan.id,
+            "paper_id": plan and plan.paper_id,
             "metrics": rows(RunMetric),
             "artifacts": rows(RunArtifact),
         }
@@ -199,6 +210,8 @@ def _report(db: Session, run: ExperimentRun) -> ReportRead:
     stored = report.ensure_report(db, run)
     return ReportRead(
         run_id=run.id,
+        project_id=run.project_id,
+        plan_id=db.get_one(GeneratedProject, run.project_id).plan_id,
         report=stored.content,
         explanation=stored.explanation,
         other_runs=report.other_runs(db, run),

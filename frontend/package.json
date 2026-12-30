@@ -10,9 +10,12 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo && node demo/finish.mjs",
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
+    "@fontsource-variable/stix-two-text": "^6.0.1",
     "@tanstack/react-query": "^5",
     "react": "^19",
     "react-dom": "^19",

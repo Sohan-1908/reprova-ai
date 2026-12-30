@@ -16,7 +16,7 @@ import { RunPage } from "./RunPage";
 // The PDF viewer is large, so it is only loaded when a paper is opened.
 const PaperPage = lazy(() => import("./PaperPage"));
 
-const router = createBrowserRouter([
+const routes = [
   {
     element: <Layout />,
     children: [
@@ -25,7 +25,7 @@ const router = createBrowserRouter([
       {
         path: "/papers/:paperId",
         element: (
-          <Suspense fallback={<p className="p-6 text-slate-600">Loading…</p>}>
+          <Suspense fallback={<p className="p-6 text-muted">Loading…</p>}>
             <PaperPage />
           </Suspense>
         ),
@@ -38,7 +38,9 @@ const router = createBrowserRouter([
       { path: "*", element: <p className="p-6">This page does not exist.</p> },
     ],
   },
-]);
+];
+// The online demo is not at the root of its domain.
+const router = createBrowserRouter(routes, { basename: import.meta.env.BASE_URL });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

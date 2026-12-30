@@ -9,6 +9,7 @@ import {
   listConversations,
   type Exchange,
 } from "./api";
+import { primary } from "./ui";
 
 function Answer({
   exchange,
@@ -23,7 +24,7 @@ function Answer({
   return (
     <div className="space-y-3 text-sm">
       {exchange.search_query !== exchange.question && (
-        <p className="text-xs text-slate-600">Understood as: {exchange.search_query}</p>
+        <p className="text-xs text-muted">Understood as: {exchange.search_query}</p>
       )}
       {statements.map((statement, index) => (
         <div key={index}>
@@ -37,15 +38,15 @@ function Answer({
                   onClick={() => onOpen(citation.chunk_id, citation.page)}
                   className={`w-full break-words rounded border-l-4 px-2 py-1 text-left text-xs ${
                     citation.chunk_id === openChunk
-                      ? "border-amber-500 bg-amber-50"
-                      : "border-indigo-300 bg-slate-50 hover:bg-slate-100"
+                      ? "border-warn bg-warn-tint"
+                      : "border-accent bg-inset hover:bg-inset"
                   }`}
                 >
-                  <span className="block font-semibold text-indigo-700">
+                  <span className="block font-semibold text-accent">
                     Page {citation.page}
                     {citation.section && ` · ${citation.section}`}
                   </span>
-                  <span className="text-slate-700">“{citation.quote}”</span>
+                  <span className="font-paper text-[0.95rem] leading-snug text-soft">“{citation.quote}”</span>
                 </button>
               </li>
             ))}
@@ -53,7 +54,7 @@ function Answer({
         </div>
       ))}
       {(statements.length === 0 || missing) && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-2">
+        <div className="rounded-md border border-warn bg-warn-tint p-2">
           <p className="font-medium">
             {statements.length === 0
               ? "No answer was found in the closest passages."
@@ -61,7 +62,7 @@ function Answer({
           </p>
           {missing && <p className="mt-1">{missing}</p>}
           {statements.length === 0 && (
-            <p className="mt-1 text-xs text-slate-700">
+            <p className="mt-1 text-xs text-soft">
               Only the {exchange.passages.length} best matches were read, so the paper may still
               cover it. Try the paper's own words.
             </p>
@@ -69,7 +70,7 @@ function Answer({
         </div>
       )}
       {removed > 0 && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-muted">
           {removed === 1 ? "1 statement was" : `${removed} statements were`} left out because the
           quote could not be found in the paper.
         </p>
@@ -137,7 +138,7 @@ export function Chat({
   return (
     <div className="flex h-full min-h-96 flex-col">
       {conversations.data && conversations.data.length > 0 && (
-        <div className="flex gap-2 border-b border-slate-200 p-2 text-sm">
+        <div className="flex gap-2 border-b border-line p-2 text-sm">
           <select
             aria-label="Conversation"
             value={conversationId ?? ""}
@@ -146,7 +147,7 @@ export function Chat({
               ask.reset();
               setConversationId(event.target.value || null);
             }}
-            className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1"
+            className="min-w-0 flex-1 rounded border border-line px-2 py-1"
           >
             <option value="">New conversation</option>
             {conversations.data.map((conversation) => (
@@ -162,7 +163,7 @@ export function Chat({
               onClick={() => {
                 if (window.confirm("Delete this conversation?")) remove.mutate(conversationId);
               }}
-              className="text-red-700 hover:underline disabled:opacity-50"
+              className="text-bad hover:underline disabled:opacity-50"
             >
               Delete
             </button>
@@ -172,14 +173,14 @@ export function Chat({
 
       <div aria-live="polite" className="min-h-0 flex-1 space-y-5 overflow-auto p-3">
         {exchanges.length === 0 && !ask.isPending && !history.isFetching && (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             Ask something about this paper. Each answer shows the quotes it rests on. The quotes
             are checked against the paper, but check that they support the answer.
           </p>
         )}
         {exchanges.map((exchange) => (
           <article key={exchange.id} className="space-y-2">
-            <h3 className="rounded-md bg-slate-100 px-3 py-2 text-sm font-medium">
+            <h3 className="rounded-md bg-inset px-3 py-2 text-sm font-medium">
               {exchange.question}
             </h3>
             <Answer exchange={exchange} openChunk={openChunk} onOpen={onOpen} />
@@ -187,12 +188,12 @@ export function Chat({
         ))}
         {ask.isPending && (
           <div className="space-y-2 text-sm">
-            <p className="rounded-md bg-slate-100 px-3 py-2 font-medium">{ask.variables}</p>
-            <p className="text-slate-600">Reading the paper and checking quotes…</p>
+            <p className="rounded-md bg-inset px-3 py-2 font-medium">{ask.variables}</p>
+            <p className="text-muted">Reading the paper and checking quotes…</p>
           </div>
         )}
         {error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-bad">
             {error.message}
           </p>
         )}
@@ -200,7 +201,7 @@ export function Chat({
       </div>
 
       <form
-        className="border-t border-slate-200 p-3"
+        className="border-t border-line p-3"
         onSubmit={(event) => {
           event.preventDefault();
           send();
@@ -220,10 +221,10 @@ export function Chat({
             }
           }}
           placeholder="Which learning rate was used?"
-          className="w-full resize-none rounded-md border border-slate-300 px-3 py-2 text-sm"
+          className="w-full resize-none rounded-md border border-line px-3 py-2 text-sm"
         />
         <div className="mt-1 flex items-start justify-between gap-3">
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-muted">
             {settings.isError && "The chat settings could not be loaded."}
             {settings.data &&
               (settings.data.ready
@@ -233,7 +234,7 @@ export function Chat({
           <button
             type="submit"
             disabled={!settings.data?.ready || draft.trim().length < 3 || ask.isPending}
-            className="rounded-md bg-indigo-700 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            className={`${primary} text-sm`}
           >
             Ask
           </button>

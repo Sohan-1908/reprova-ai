@@ -3,8 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { cancelRun, deleteRun, getRun, getRunLog, isActive, runFileUrl, type Run } from "./api";
-import { smallButton } from "./PlanField";
-import { Card, duration, fileSize, primary, round, StatusBadge, VerdictBadge, when } from "./ui";
+import {
+  Card,
+  duration,
+  fileSize,
+  PageHead,
+  panel,
+  primary,
+  quietDelete,
+  round,
+  smallButton,
+  StatusBadge,
+  Trail,
+  VerdictBadge,
+  when,
+} from "./ui";
 
 const SHOWN = 200_000; // characters of the log; the rest stays on disk
 
@@ -51,7 +64,7 @@ function Log({ text, active }: { text: string; active: boolean }) {
         onScroll={({ currentTarget: el }) => {
           atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="max-h-96 min-h-24 overflow-auto rounded-md bg-slate-900 p-4 text-xs text-slate-100"
+        className="max-h-96 min-h-24 overflow-auto rounded-xl bg-code p-4 text-xs text-code-ink"
       >
         {text || (active ? "Waiting for output…" : "The run printed nothing.")}
       </pre>
@@ -99,11 +112,11 @@ export function RunPage() {
 
   if (query.isError && !run)
     return (
-      <p role="alert" className="p-6 text-red-700">
+      <p role="alert" className="p-6 text-bad">
         {query.error.message}
       </p>
     );
-  if (!run) return <p className="p-6 text-slate-600">Loading…</p>;
+  if (!run) return <p className="p-6 text-muted">Loading…</p>;
 
   const active = isActive(run);
   const record: [string, string][] = [
@@ -124,53 +137,54 @@ export function RunPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-8">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6">
       {run.project_id && (
-        <Link to={`/projects/${run.project_id}`} className="text-sm text-indigo-700 hover:underline">
-          ← Code
-        </Link>
+        <Trail
+          current="Run"
+          links={{
+            Paper: `/papers/${run.paper_id}`,
+            Plan: `/plans/${run.plan_id}`,
+            Code: `/projects/${run.project_id}`,
+            ...(run.verdict && { Report: `/runs/${run.id}/report` }),
+          }}
+        />
       )}
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
-        <h1 className="min-w-0 flex-1 basis-72 break-words text-xl font-semibold">
-          Run: {run.name}
-        </h1>
-        <div className="flex items-center gap-3">
-          <StatusBadge status={run.status} />
-          {active ? (
-            <button
-              type="button"
-              disabled={cancel.isPending || run.cancel_requested}
-              onClick={() => cancel.mutate()}
-              className={smallButton}
-            >
-              {run.cancel_requested ? "Stopping…" : "Stop the run"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm("Delete this run with its log and files?")) remove.mutate();
-              }}
-              className="text-sm text-slate-600 hover:text-red-700 hover:underline"
-            >
-              Delete
-            </button>
-          )}
-        </div>
-      </div>
-      <p className="mt-2 text-sm text-slate-700">
+      <PageHead title={run.name} note="A run in the sandbox">
+        <StatusBadge status={run.status} />
+        {active ? (
+          <button
+            type="button"
+            disabled={cancel.isPending || run.cancel_requested}
+            onClick={() => cancel.mutate()}
+            className={smallButton}
+          >
+            {run.cancel_requested ? "Stopping…" : "Stop the run"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm("Delete this run with its log and files?")) remove.mutate();
+            }}
+            className={quietDelete}
+          >
+            Delete
+          </button>
+        )}
+      </PageHead>
+      <p className="mt-2 text-sm text-soft">
         Approved {when(run.created_at)} · <Clock run={run} />
         {active && run.started_at && ` of at most ${duration(run.limits.timeout_seconds)}`}
       </p>
       {run.error && (
-        <p role="alert" className="mt-4 whitespace-pre-line break-words text-red-700">
+        <p role="alert" className="mt-4 whitespace-pre-line break-words text-bad">
           {run.error}
         </p>
       )}
 
       {run.verdict && (
-        <section className="mt-6 flex flex-wrap items-center gap-3 rounded-md border border-slate-200 bg-white p-4">
+        <section className={`mt-8 flex flex-wrap items-center gap-3 p-5 ${panel}`}>
           <h2 className="font-semibold">Compared with the paper</h2>
           <VerdictBadge verdict={run.verdict} />
           <Link to={`/runs/${run.id}/report`} className={`${primary} sm:ml-auto`}>
@@ -180,20 +194,20 @@ export function RunPage() {
       )}
       {run.metrics.length > 0 && (
         <Card title="Measured">
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {run.metrics.map((metric) => (
               <li key={`${metric.name} ${metric.split}`} className="p-4">
-                <p className="text-2xl font-semibold">
+                <p className="text-3xl font-semibold tracking-tight text-run">
                   {round(metric.value)} {metric.unit}
                 </p>
-                <p className="text-slate-700">
+                <p className="text-soft">
                   {metric.name}, on the {metric.split} data
                 </p>
               </li>
             ))}
           </ul>
           {run.target && (
-            <p className="border-t border-slate-200 p-4 text-sm text-slate-700">
+            <p className="border-t border-line p-4 text-sm text-soft">
               The paper reports {run.target.reported_value} {run.target.unit}.
             </p>
           )}
@@ -202,17 +216,17 @@ export function RunPage() {
       <Log text={log} active={active} />
       {run.artifacts.length > 0 && (
         <Card title="Output files">
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {run.artifacts.map((file) => (
               <li key={file.name} className="flex justify-between gap-3 px-4 py-2">
                 <a
                   href={runFileUrl(run.id, file.name)}
                   download={file.name}
-                  className="break-all text-indigo-700 hover:underline"
+                  className="break-all text-accent hover:underline"
                 >
                   {file.name}
                 </a>
-                <span className="text-sm text-slate-600">{fileSize(file.size)}</span>
+                <span className="text-sm text-muted">{fileSize(file.size)}</span>
               </li>
             ))}
           </ul>
@@ -220,17 +234,17 @@ export function RunPage() {
       )}
       <details className="mt-6">
         <summary className="cursor-pointer font-semibold">Full record of this run</summary>
-        <dl className="mt-2 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white text-sm">
+        <dl className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface text-sm">
           {record.map(([name, value]) => (
             <div key={name} className="gap-3 px-4 py-2 sm:flex">
-              <dt className="w-36 shrink-0 text-slate-600">{name}</dt>
+              <dt className="w-36 shrink-0 text-muted">{name}</dt>
               <dd className="min-w-0 break-all font-mono text-xs leading-5">{value}</dd>
             </div>
           ))}
         </dl>
       </details>
       {error && (
-        <p role="alert" className="mt-4 text-red-700">
+        <p role="alert" className="mt-4 text-bad">
           {error.message}
         </p>
       )}

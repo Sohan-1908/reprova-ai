@@ -15,6 +15,8 @@ afterEach(() => {
 const quote = { id: "e1", chunk_id: "c1", page: 3, section: null, quote: "a rate of 0.25" };
 const found: RunReport = {
   run_id: "r1",
+  project_id: "j1",
+  plan_id: "x",
   report: {
     name: "fastText on AG News",
     paper_id: "p1",
@@ -66,7 +68,8 @@ test("a report shows the verdict with its reasons, conditions and evidence", asy
   expect(screen.getByText("The code never reads epochs.")).toBeTruthy();
 
   const comparison = section("Comparison");
-  expect(comparison.getByText("92.408 percent")).toBeTruthy();
+  expect(screen.getByText("92.5 percent")).toBeTruthy();
+  expect(screen.getByText("92.408 percent")).toBeTruthy();
   expect(comparison.getByText(/−0.0921 percentage points, −0.10% of the paper's value/)).toBeTruthy();
   const page = comparison.getByRole("link", { name: "Open page 4 in a new tab" });
   expect(page.getAttribute("href")).toBe("/papers/p1?chunk=c1&page=4");

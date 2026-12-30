@@ -28,7 +28,7 @@ If a step stops at the usage limit, press its retry button later. Finished steps
 | 2:00 | Code | Show `model.py`, the tests and the check | It ran in the sandbox on a small part of the data first |
 | 2:30 | Code | Approve a new run and open it | The approval covers exactly this code and data |
 | 3:00 | Run | Follow the log | No network, 2 CPUs, a time limit |
-| 3:30 | Report of the prepared run | Verdict, chart, assumptions, unread settings | Rules decide, not an AI. The number matches, but it still says "partially reproduced" |
+| 3:30 | Report of the prepared run | Verdict, chart, assumptions, unread settings | Rules decide, not an AI. If the code skips a setting of the plan, a matching number is not enough |
 | 4:20 | Report | Possible reasons | Guesses, each tied to recorded facts and with a way to check it |
 | 4:40 | Evaluation | Scores and what to keep in mind | How well the app itself works, including what is not measured |
 
@@ -37,8 +37,8 @@ same result.
 
 ## Likely questions
 
-- **Why only "partially reproduced"?** The code never reads the batch size, and the paper selected its
-  learning rate on a validation set, which the code does not do. A matching number does not show that the
+- **Why did an earlier run get only "partially reproduced"?** Its code never read the batch size, and the
+  paper selected its learning rate on a validation set, which the code does not do. A matching number does not show that the
   method was followed.
 - **What if the AI just returns 92.5?** It is never told the number. If the number appears in the code, the
   verdict is "inconclusive".

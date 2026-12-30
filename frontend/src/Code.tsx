@@ -14,8 +14,7 @@ import {
   uploadDataset,
   type Dataset,
 } from "./api";
-import { smallButton } from "./PlanField";
-import { Card, fileSize, input, primary, StatusBadge, when } from "./ui";
+import { Card, fileSize, input, primary, smallButton, StatusBadge, when } from "./ui";
 
 const total = (files: { size: number }[]) => files.reduce((sum, file) => sum + file.size, 0);
 
@@ -77,7 +76,7 @@ function UploadForm({ onUploaded }: { onUploaded: (dataset: Dataset) => void }) 
         </button>
       </form>
       {upload.isError && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-bad">
           {upload.error.message}
         </p>
       )}
@@ -129,18 +128,18 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
     <>
       {!!projects.data?.length && (
         <Card title="Code written for this plan">
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {projects.data.map((project) => (
               <li key={project.id} className="flex items-center justify-between gap-3 px-4 py-2">
                 <span>
                   <Link
                     to={`/projects/${project.id}`}
-                    className="text-indigo-700 hover:underline"
+                    className="text-accent hover:underline"
                   >
                     {when(project.created_at)}
                   </Link>
                   {project.outdated && (
-                    <span className="ml-2 text-sm text-slate-600">for an earlier plan</span>
+                    <span className="ml-2 text-sm text-muted">for an earlier plan</span>
                   )}
                 </span>
                 <StatusBadge status={project.status} />
@@ -154,7 +153,7 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
           title="Data for the experiment"
           note="Code runs without internet access, so the data has to be here first. Check that it is the data the plan names."
         >
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {all.map((dataset) => (
               <li key={dataset.id} className="flex items-start gap-3 p-4">
                 <input
@@ -169,7 +168,7 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
                 <label htmlFor={dataset.id} className="min-w-0 flex-1">
                   <span className="font-medium">{dataset.name}</span>
                   <span
-                    className={`block break-words text-sm ${dataset.status === "failed" ? "text-red-700" : "text-slate-600"}`}
+                    className={`block break-words text-sm ${dataset.status === "failed" ? "text-bad" : "text-muted"}`}
                   >
                     {describe(dataset)}
                   </span>
@@ -182,7 +181,7 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
                         remove.mutate(dataset.id);
                     }}
                     aria-label={`Delete ${dataset.name}`}
-                    className="text-sm text-slate-600 hover:text-red-700 hover:underline"
+                    className="text-sm text-muted hover:text-bad hover:underline"
                   >
                     Delete
                   </button>
@@ -193,10 +192,10 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
               <li key={entry.key} className="flex flex-wrap items-start justify-between gap-3 p-4">
                 <div className="min-w-0 flex-1 basis-72">
                   <span className="font-medium">{entry.name}</span>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-muted">
                     {entry.description} {entry.terms}
                   </p>
-                  <p className="break-all text-sm text-slate-600">From {entry.source}</p>
+                  <p className="break-all text-sm text-muted">From {entry.source}</p>
                 </div>
                 <button
                   type="button"
@@ -217,7 +216,7 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
               />
             </li>
           </ul>
-          <div className="border-t border-slate-200 p-4">
+          <div className="border-t border-line p-4">
             <button
               type="button"
               disabled={!chosen || generate.isPending || settings.data?.ready === false}
@@ -226,7 +225,7 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
             >
               Write the code
             </button>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-muted">
               {settings.data?.ready === false
                 ? "Add REPROVA_GROQ_API_KEY to .env and restart to write code."
                 : `The plan and the first two rows of each file are sent to ${settings.data?.provider ?? "the AI"}. If the code fails its check, the end of its log is sent too. The code is only tested in the sandbox, on a small part of the data.`}
@@ -235,7 +234,7 @@ export function Code({ planId, approved }: { planId: string; approved: boolean }
         </Card>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-bad">
           {error.message}
         </p>
       )}

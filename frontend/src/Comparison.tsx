@@ -24,8 +24,8 @@ export function Comparison({ report, others }: { report: Report; others: OtherRu
   const [active, setActive] = useState<string | null>(null);
   const { reported_value: paper, tolerance, unit } = report;
   const lanes = [
-    { name: "This run", values: [report.measured_value], color: "bg-[#257de0]" },
-    { name: "Other runs", values: others.map((run) => run.measured_value), color: "bg-slate-500" },
+    { name: "This run", values: [report.measured_value], color: "bg-mark-run" },
+    { name: "Other runs", values: others.map((run) => run.measured_value), color: "bg-muted" },
   ].map((lane) => ({ ...lane, values: lane.values.filter((value) => value !== null) }));
   const all = [paper - tolerance, paper + tolerance, ...lanes.flatMap((lane) => lane.values)];
   const spread = Math.max(...all) - Math.min(...all) || Math.abs(paper) * 0.01 || 1;
@@ -34,12 +34,12 @@ export function Comparison({ report, others }: { report: Report; others: OtherRu
   const at = (value: number) => (100 * (value - low)) / (high - low);
 
   return (
-    <figure className="p-4 [print-color-adjust:exact]">
-      <figcaption className="text-sm text-slate-700">
+    <figure className="p-5 [print-color-adjust:exact]">
+      <figcaption className="text-sm text-soft">
         {report.metric} in {unit}. The shaded area is the tolerance around the paper's value.
       </figcaption>
       <div className="mt-3 flex">
-        <div className="w-20 shrink-0 pt-6 text-sm text-slate-700">
+        <div className="w-20 shrink-0 pt-6 text-sm text-soft">
           {lanes.map(
             (lane) =>
               lane.values.length > 0 && (
@@ -53,13 +53,13 @@ export function Comparison({ report, others }: { report: Report; others: OtherRu
           <span className="absolute top-0 whitespace-nowrap text-sm" style={anchor(at(paper))}>
             Paper: {round(paper)}
           </span>
-          <div className="relative border-b border-slate-300">
+          <div className="relative border-b border-line">
             <div
-              className="absolute inset-y-0 bg-slate-200"
+              className="absolute inset-y-0 bg-accent-tint"
               style={{ left: `${at(paper - tolerance)}%`, right: `${100 - at(paper + tolerance)}%` }}
             />
             <div
-              className="absolute inset-y-0 border-l-2 border-dashed border-slate-600"
+              className="absolute inset-y-0 border-l-2 border-dashed border-mark-paper"
               style={{ left: `calc(${at(paper)}% - 1px)` }}
             />
             {lanes.map(
@@ -80,7 +80,7 @@ export function Comparison({ report, others }: { report: Report; others: OtherRu
                           className="absolute top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center"
                           style={{ left: `${at(value)}%` }}
                         >
-                          <span className={`size-3 rounded-full ring-2 ring-white ${lane.color}`} />
+                          <span className={`size-3 rounded-full ring-2 ring-surface ${lane.color}`} />
                         </button>
                       );
                     })}
@@ -90,7 +90,7 @@ export function Comparison({ report, others }: { report: Report; others: OtherRu
                           <span
                             key={index}
                             role="status"
-                            className="pointer-events-none absolute top-9 z-10 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-sm text-white"
+                            className="pointer-events-none absolute top-9 z-10 whitespace-nowrap rounded bg-code px-2 py-1 text-sm text-code-ink"
                             style={anchor(at(value))}
                           >
                             {round(value)} {unit}, {value >= paper ? "+" : "−"}
@@ -102,7 +102,7 @@ export function Comparison({ report, others }: { report: Report; others: OtherRu
                 ),
             )}
           </div>
-          <div className="relative h-6 text-xs tabular-nums text-slate-600">
+          <div className="relative h-6 text-xs tabular-nums text-muted">
             {ticks(low, high).map((tick) => (
               <span
                 key={tick}

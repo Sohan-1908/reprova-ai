@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import {
   choosePlanTarget,
@@ -16,9 +16,9 @@ import {
   type Sourced,
 } from "./api";
 import { Code } from "./Code";
-import { PlanField, Quotes, smallButton, ValueForm, type Kind } from "./PlanField";
+import { PlanField, Quotes, ValueForm, type Kind } from "./PlanField";
 import { PlanBadge } from "./Reproduce";
-import { Card, input, primary } from "./ui";
+import { Card, input, PageHead, panel, primary, quietDelete, smallButton, Trail } from "./ui";
 
 const DATASET: [keyof ExperimentSpec["dataset"], string, Kind][] = [
   ["name", "Dataset", "text"],
@@ -50,18 +50,18 @@ function ChooseTarget({
       title="Choose the number to reproduce"
       note="Check it against the paper: the quote is real, but the AI chose what it means."
     >
-      <ul className="divide-y divide-slate-200">
+      <ul className="divide-y divide-line">
         {plan.results.map((result) => (
           <li key={result.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
             <div className="min-w-0 flex-1 basis-72">
-              <p className="text-lg font-semibold">
+              <p className="text-2xl font-semibold tracking-tight text-accent">
                 {result.value} {result.unit}
               </p>
               <p className="break-words">
                 {result.metric} of {result.method} on {result.dataset}
               </p>
               {result.table_column && (
-                <p className="text-sm text-slate-700">Table column: {result.table_column}</p>
+                <p className="text-sm text-soft">Table column: {result.table_column}</p>
               )}
               <Quotes
                 paperId={plan.paper_id}
@@ -201,7 +201,7 @@ function NumbersForm({
       >
         Save
       </button>
-      {changed && <span className="py-1.5 text-amber-800">Not saved yet</span>}
+      {changed && <span className="py-1.5 text-warn">Not saved yet</span>}
     </form>
   );
 }
@@ -230,7 +230,7 @@ function AddSetting({
         />
       </label>
       {problem && (
-        <p role="alert" className="mt-1 text-red-700">
+        <p role="alert" className="mt-1 text-bad">
           {problem}
         </p>
       )}
@@ -316,13 +316,13 @@ function Review({
 
   return (
     <>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-soft">
         From the paper: {count("reported")} · Assumptions: {count("assumed")} · Not found:{" "}
         {count("unknown")}. Quotes were checked against the paper by code; whether they
         mean what the plan says is for you to judge.
       </p>
       {!inReview && (
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-soft">
           Changing anything puts this plan back in review.
         </p>
       )}
@@ -330,7 +330,7 @@ function Review({
       <Card title="Target result">
         <div className="space-y-3 p-4">
           <div>
-            <p className="text-lg font-semibold">
+            <p className="text-3xl font-semibold tracking-tight text-accent">
               {target.reported_value} {target.unit}
             </p>
             <p className="break-words">
@@ -353,13 +353,13 @@ function Review({
               })
             }
           />
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-soft">
             {target.tolerance === null
               ? "How far may a run differ and still count as reproduced? You decide this now, so that it cannot be fitted to the result."
               : `A run counts as reproduced from ${round(target.reported_value - target.tolerance)} to ${round(target.reported_value + target.tolerance)} ${target.unit}.`}
           </p>
         </div>
-        <ul className="border-t border-slate-200">
+        <ul className="border-t border-line">
           {field(
             "target.protocol",
             "How it is measured",
@@ -371,7 +371,7 @@ function Review({
       </Card>
 
       <Card title="Data">
-        <ul className="divide-y divide-slate-200">
+        <ul className="divide-y divide-line">
           {DATASET.map(([name, label, kind]) =>
             field(
               `dataset.${name}`,
@@ -385,7 +385,7 @@ function Review({
       </Card>
 
       <Card title="Model and training">
-        <ul className="divide-y divide-slate-200">
+        <ul className="divide-y divide-line">
           {field(
             "architecture",
             "Model",
@@ -415,7 +415,7 @@ function Review({
               ),
             )}
         </ul>
-        <div className="border-t border-slate-200">
+        <div className="border-t border-line">
           {editing === "new setting" ? (
             <AddSetting
               taken={Object.keys(training.other)}
@@ -482,7 +482,7 @@ function Review({
       </Card>
 
       {inReview && (
-        <section className="mt-6 rounded-md border border-slate-300 bg-white p-4">
+        <section className={`mt-8 p-5 ${panel}`}>
           <h2 className="font-semibold">Your decision</h2>
           {plan.blockers.length > 0 && (
             <div className="mt-2 text-sm">
@@ -494,7 +494,7 @@ function Review({
               </ul>
             </div>
           )}
-          <p className="mt-2 text-sm text-slate-700">
+          <p className="mt-2 text-sm text-soft">
             Approving allows Reprova to write the code for exactly this plan and test it in the
             sandbox. The full run needs a second approval.
           </p>
@@ -511,12 +511,12 @@ function Review({
               type="button"
               disabled={busy || editing !== null}
               onClick={() => onDecide("reject")}
-              className="rounded-md border border-slate-400 px-4 py-2 font-medium hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-lg border border-line-strong px-4 py-2 font-semibold hover:bg-inset disabled:opacity-50"
             >
               Reject
             </button>
             {editing !== null && (
-              <span className="text-sm text-amber-800">Save or cancel your open edit first.</span>
+              <span className="text-sm text-warn">Save or cancel your open edit first.</span>
             )}
           </div>
         </section>
@@ -559,48 +559,41 @@ export function PlanPage() {
 
   if (query.isError && !plan)
     return (
-      <p role="alert" className="p-6 text-red-700">
+      <p role="alert" className="p-6 text-bad">
         {query.error.message}
       </p>
     );
-  if (!plan) return <p className="p-6 text-slate-600">Loading…</p>;
+  if (!plan) return <p className="p-6 text-muted">Loading…</p>;
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-8">
-      <Link to={`/papers/${plan.paper_id}`} className="text-sm text-indigo-700 hover:underline">
-        ← Paper
-      </Link>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
-        <h1 className="min-w-0 flex-1 basis-72 break-words text-xl font-semibold">
-          Reproduce: {plan.goal}
-        </h1>
-        <div className="flex items-center gap-3">
-          <PlanBadge status={plan.status} />
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm("Delete this plan?")) remove.mutate();
-            }}
-            className="text-sm text-slate-600 hover:text-red-700 hover:underline"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6">
+      <Trail current="Plan" links={{ Paper: `/papers/${plan.paper_id}` }} />
+      <PageHead title={plan.goal.charAt(0).toUpperCase() + plan.goal.slice(1)} note="A plan to reproduce this result">
+        <PlanBadge status={plan.status} />
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("Delete this plan?")) remove.mutate();
+          }}
+          className={quietDelete}
+        >
+          Delete
+        </button>
+      </PageHead>
 
       {isPlanning(plan) && (
         <p role="status" className="mt-6">
           {plan.status === "finding"
             ? "Looking for this result in the paper…"
             : "Collecting the settings and drafting the plan…"}{" "}
-          <span className="text-slate-600">
+          <span className="text-muted">
             This can take a minute or two. You can close the page; the work goes on.
           </span>
         </p>
       )}
       {plan.status === "failed" && (
         <div className="mt-6">
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-bad">
             {plan.error}
           </p>
           <button
@@ -614,7 +607,7 @@ export function PlanPage() {
         </div>
       )}
       {plan.status === "approved" && (
-        <p role="status" className="mt-6 rounded-md bg-emerald-50 p-3 text-emerald-900">
+        <p role="status" className="mt-6 rounded-md bg-good-tint p-3 text-good">
           You approved this plan. Next: choose the data and let the AI write the code.
         </p>
       )}
@@ -648,7 +641,7 @@ export function PlanPage() {
       {error && (
         <p
           role="alert"
-          className="sticky bottom-4 mt-4 rounded-md border border-red-300 bg-red-50 p-3 text-red-800"
+          className="sticky bottom-4 mt-4 rounded-md border border-bad bg-bad-tint p-3 text-bad"
         >
           {error.message}
         </p>

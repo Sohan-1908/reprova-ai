@@ -1,0 +1,19 @@
+[
+ {
+  "key": "ag_news",
+  "name": "AG News",
+  "description": "News topics, 4 classes. 120,000 training and 7,600 test articles, in the version by Zhang et al. (2015).",
+  "terms": "Provided for research and other non-commercial use.",
+  "files": [
+   {
+    "name": "train.csv",
+    "size": 29470338
+   },
+   {
+    "name": "test.csv",
+    "size": 1857427
+   }
+  ],
+  "source": "https://raw.githubusercontent.com/mhjabreel/CharCnn_Keras/03836ce08fce38daac53e9b4255ef16e0b9f6303/data/ag_news_csv"
+ }
+]

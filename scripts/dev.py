@@ -58,7 +58,11 @@ def start_database(check: bool):
         print("database: Docker Compose")
         subprocess.run(["docker", "compose", "up", "-d", "--wait", "db"], cwd=ROOT, check=True)
         return None
-    print("database: embedded Postgres in storage/pgdata (Docker is not running)")
+    print(
+        "database: embedded Postgres in storage/pgdata, because Docker is not running.\n"
+        "  It is separate from the Docker database, so workspaces made with Docker are not shown.\n"
+        "  Experiments cannot run. Start Docker Desktop and run this again to have both."
+    )
     return start_embedded(ROOT / "storage" / "pgdata")
 
 

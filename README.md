@@ -4,7 +4,11 @@ Reprova takes a machine-learning paper and one of its reported results, and help
 it. It finds the settings in the paper, shows what the paper leaves open, has an AI write the code, runs
 it in a sandbox after your approval, and compares the result with the paper.
 
-![A reproducibility report: 92.408 percent measured against 92.5 percent in the paper](docs/images/report.png)
+![A reproducibility report: 92.105 percent measured against 92.5 percent in the paper](docs/images/report.png)
+
+The start page, in the dark theme:
+
+![The start page, with the latest result next to the paper's](docs/images/home.png)
 
 **What makes it more than a chat about a PDF**
 
@@ -20,14 +24,16 @@ it in a sandbox after your approval, and compares the result with the paper.
 
 | What was measured | Result |
 |---|---|
-| fastText on AG News, code written by an AI | 92.41% accuracy; the paper reports 92.5% |
+| fastText on AG News, code written by an AI | 92.11% accuracy; the paper reports 92.5% |
 | Search: a labelled passage is among the 6 the AI reads | 28 of 30 questions |
 | Answers have every expected fact | 27 of 30 (tuning papers 15/15, held-out papers 12/15) |
 | Says so when the paper has no answer | 10 of 10 questions |
 | Extracted passages open at the right place | 820 of 820, on 11 papers |
 
-The report calls the fastText run *partially reproduced*, because the code never reads two settings of
-the plan. The test sets are small and were written by an AI without human review, and only this one
+The fastText run went through the whole app with a live AI, from the arXiv link to the report, which calls
+it *reproduced*: the difference is within the tolerance of 0.5 set before the run. A person corrected the
+AI's plan before approving it. Earlier code gave 92.41% but only *partially reproduced*, because it never
+reads two settings of its plan. The test sets are small and were written by an AI without human review, and only this one
 experiment has been reproduced. The scores for planning are incomplete. The Evaluation page of the app
 and [evals/results.json](evals/results.json) give the method and limits of each number.
 
@@ -44,6 +50,18 @@ embeddings and BM25 with a reranker, all on the CPU. The language model is `gpt-
 server with an OpenAI-style API can replace it. [Architecture](docs/architecture.md) explains the design,
 and the [threat model](docs/threat-model.md) covers what could go wrong.
 
+### Where the RAG and the agents are
+
+| Part | Code | What it does |
+|---|---|---|
+| RAG | [`retrieval/`](backend/app/retrieval), [`chat/graph.py`](backend/app/chat/graph.py) | Searches the paper, answers from the passages, checks every quote, and answers again if a quote is wrong |
+| Planning agent | [`planning/workflow.py`](backend/app/planning/workflow.py) | Finds the result and its settings, drafts a plan, and stops twice for your decision. Its place is saved in Postgres |
+| Coding agent | [`experiments/codegen.py`](backend/app/experiments/codegen.py), [`experiments/projects.py`](backend/app/experiments/projects.py) | Writes code and tests, runs them in the sandbox, reads the error and repairs the code, up to 3 times |
+
+The first two are LangGraph graphs; the coding agent is a loop over background jobs. Code fixes the
+order of the steps and what each may do. The language model fills in forms and never picks its own tools,
+because it reads untrusted papers and its code is executed.
+
 ## Limitations
 
 - For small experiments only: supervised training on a CPU with NumPy, SciPy or scikit-learn.
@@ -51,7 +69,6 @@ and the [threat model](docs/threat-model.md) covers what could go wrong.
 - The AI can take a value from another experiment in the same paper. Review each value before approving.
 - Tests written by the same AI can share the mistakes of its code.
 - For one user on their own computer. There is no login.
-- CI is written but has not run yet, because the project has no GitHub repository.
 
 [Implementation status](docs/IMPLEMENTATION_STATUS.md) has the full list.
 

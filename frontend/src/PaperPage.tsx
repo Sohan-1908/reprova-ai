@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import {
+  DEMO,
   getPaper,
   getPaperContent,
   isProcessing,
@@ -27,8 +28,8 @@ function pagesLabel(chunk: Chunk) {
 function Overview({ paper }: { paper: Paper }) {
   return (
     <div className="space-y-4 p-4">
-      <h1 className="text-lg font-semibold">{paperName(paper)}</h1>
-      <p className="text-sm text-slate-700">
+      <h1 className="text-balance font-paper text-2xl font-semibold leading-tight">{paperName(paper)}</h1>
+      <p className="text-sm text-soft">
         {paper.authors.length > 0
           ? paper.authors.join(", ")
           : "Authors are only listed for papers added from arXiv."}
@@ -39,19 +40,19 @@ function Overview({ paper }: { paper: Paper }) {
           href={paper.source_url}
           target="_blank"
           rel="noreferrer"
-          className="text-sm text-indigo-700 hover:underline"
+          className="text-sm text-accent hover:underline"
         >
           View on arXiv
         </a>
       )}
       <div>
         <h2 className="font-semibold">Abstract</h2>
-        <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">
+        <p className="mt-1 whitespace-pre-line font-paper leading-relaxed">
           {paper.abstract ?? "No abstract was found."}
         </p>
       </div>
       {paper.extraction_warnings.length > 0 && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+        <div className="rounded-md border border-warn bg-warn-tint p-3 text-sm">
           <h2 className="font-semibold">Extraction warnings</h2>
           <ul className="mt-1 list-inside list-disc">
             {paper.extraction_warnings.map((warning) => (
@@ -106,11 +107,11 @@ export default function PaperPage() {
 
   if (paper.isError)
     return (
-      <p role="alert" className="p-6 text-red-700">
+      <p role="alert" className="p-6 text-bad">
         {paper.error.message}
       </p>
     );
-  if (!paper.data) return <p className="p-6 text-slate-600">Loading…</p>;
+  if (!paper.data) return <p className="p-6 text-muted">Loading…</p>;
   if (!ready)
     return (
       <main className="p-6">
@@ -121,7 +122,7 @@ export default function PaperPage() {
         </p>
         <Link
           to={`/workspaces/${paper.data.workspace_id}`}
-          className="text-indigo-700 hover:underline"
+          className="text-accent hover:underline"
         >
           Back to the library
         </Link>
@@ -134,16 +135,16 @@ export default function PaperPage() {
   };
 
   return (
-    <main className="grid flex-1 grid-cols-1 lg:h-[calc(100vh-53px)] lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_26rem]">
+    <main className="grid flex-1 grid-cols-1 lg:h-[calc(100vh-3.5rem)] lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_26rem]">
       <nav
         aria-label="Sections"
-        className="max-h-60 overflow-auto border-r border-slate-200 bg-white p-3 text-sm lg:max-h-none"
+        className="max-h-60 overflow-auto border-r border-line bg-surface p-3 text-sm lg:max-h-none"
       >
         <Link
           to={`/workspaces/${paper.data.workspace_id}`}
-          className="text-indigo-700 hover:underline"
+          className="text-accent hover:underline"
         >
-          ← Library
+          Library
         </Link>
         <ul className="mt-3">
           {content.data?.sections.map((section) => (
@@ -152,10 +153,10 @@ export default function PaperPage() {
                 type="button"
                 onClick={() => openSection(section)}
                 style={{ paddingLeft: `${0.5 + depth(section) * 0.9}rem` }}
-                className="flex w-full justify-between gap-2 rounded py-1 pr-2 text-left hover:bg-slate-100"
+                className="flex w-full justify-between gap-2 rounded py-1 pr-2 text-left hover:bg-inset"
               >
                 <span>{section.heading}</span>
-                <span className="text-slate-600">{section.page_start}</span>
+                <span className="text-muted">{section.page_start}</span>
               </button>
             </li>
           ))}
@@ -164,7 +165,7 @@ export default function PaperPage() {
 
       <section aria-label="PDF" className="h-[80vh] min-w-0 lg:h-auto lg:min-h-0">
         <PdfViewer
-          url={paperFileUrl(paperId)}
+          url={paperFileUrl(paper.data)}
           page={page}
           pageCount={paper.data.page_count ?? 1}
           onPageChange={setPage}
@@ -174,9 +175,9 @@ export default function PaperPage() {
 
       <section
         aria-label="Details"
-        className="flex min-h-0 flex-col border-l border-slate-200 bg-white"
+        className="flex min-h-0 flex-col border-l border-line bg-surface"
       >
-        <div role="tablist" className="flex border-b border-slate-200 text-sm font-medium">
+        <div role="tablist" className="flex border-b border-line text-sm font-medium">
           {(Object.keys(TABS) as (keyof typeof TABS)[]).map((name) => (
             <button
               key={name}
@@ -184,8 +185,8 @@ export default function PaperPage() {
               role="tab"
               aria-selected={tab === name}
               onClick={() => setTab(name)}
-              className={`flex-1 border-b-2 px-2 py-2 ${
-                tab === name ? "border-indigo-700 text-indigo-700" : "border-transparent"
+              className={`flex-auto whitespace-nowrap border-b-2 px-2 py-2.5 ${
+                tab === name ? "border-accent text-accent" : "border-transparent"
               }`}
             >
               {TABS[name]}
@@ -205,8 +206,13 @@ export default function PaperPage() {
           {tab === "reproduce" && <Reproduce paperId={paperId} />}
           {tab === "text" && content.isPending && <p className="p-4">Loading text…</p>}
           {tab === "text" && content.isError && (
-            <p role="alert" className="p-4 text-red-700">
+            <p role="alert" className="p-4 text-bad">
               {content.error.message}
+            </p>
+          )}
+          {tab === "text" && DEMO && (
+            <p className="px-4 pt-4 text-sm text-muted">
+              This demo only has the passages that are quoted somewhere in it.
             </p>
           )}
           {tab === "text" && (
@@ -219,11 +225,11 @@ export default function PaperPage() {
                     onClick={() => setParams({ chunk: chunk.id }, { replace: true })}
                     className={`w-full rounded-md border p-3 text-left text-sm ${
                       chunk.id === chunkId
-                        ? "border-amber-500 bg-amber-50"
-                        : "border-slate-200 hover:border-slate-400"
+                        ? "border-warn bg-warn-tint"
+                        : "border-line hover:border-line-strong"
                     }`}
                   >
-                    <span className="block text-xs font-medium text-slate-600">
+                    <span className="block text-xs font-medium text-muted">
                       {pagesLabel(chunk)} ·{" "}
                       {headings.get(chunk.section_id ?? "") ?? "Before the first section"}
                       {chunk.content_type === "table" && " · Table"}
@@ -231,7 +237,7 @@ export default function PaperPage() {
                     </span>
                     <span
                       className={`mt-1 block whitespace-pre-wrap break-words ${
-                        chunk.content_type === "table" ? "font-mono text-xs" : ""
+                        chunk.content_type === "table" ? "font-mono text-xs" : "font-paper text-base leading-snug"
                       }`}
                     >
                       {chunk.text}

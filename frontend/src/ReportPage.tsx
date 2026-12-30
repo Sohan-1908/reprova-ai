@@ -11,8 +11,23 @@ import {
   type RunReport,
 } from "./api";
 import { Comparison } from "./Comparison";
-import { Quotes, show, smallButton } from "./PlanField";
-import { Card, duration, points, round, roundGap, RunBadge, VerdictBadge, when } from "./ui";
+import { Quotes, show } from "./PlanField";
+import {
+  Card,
+  duration,
+  PageHead,
+  panel,
+  points,
+  Rings,
+  RingValues,
+  round,
+  roundGap,
+  RunBadge,
+  smallButton,
+  Trail,
+  VerdictBadge,
+  when,
+} from "./ui";
 
 function List({ items }: { items: string[] }) {
   return (
@@ -28,10 +43,10 @@ function List({ items }: { items: string[] }) {
 
 function Rows({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="divide-y divide-slate-200">
+    <dl className="divide-y divide-line">
       {rows.map(([name, value]) => (
         <div key={name} className="break-inside-avoid gap-3 px-4 py-2 sm:flex">
-          <dt className="shrink-0 text-slate-600 sm:w-48">{name}</dt>
+          <dt className="shrink-0 text-muted sm:w-48">{name}</dt>
           <dd className="min-w-0 break-words">{value}</dd>
         </div>
       ))}
@@ -41,10 +56,10 @@ function Rows({ rows }: { rows: [string, ReactNode][] }) {
 
 function Settings({ settings, report }: { settings: ReportSetting[]; report: Report }) {
   return (
-    <ul className="divide-y divide-slate-200">
+    <ul className="divide-y divide-line">
       {settings.map((item) => (
         <li key={item.path} className="break-inside-avoid gap-3 px-4 py-2 sm:flex">
-          <span className="block shrink-0 text-slate-600 first-letter:uppercase sm:w-48">
+          <span className="block shrink-0 text-muted first-letter:uppercase sm:w-48">
             {item.label}
           </span>
           <div className="min-w-0 break-words">
@@ -54,7 +69,7 @@ function Settings({ settings, report }: { settings: ReportSetting[]; report: Rep
             )}
             {item.evidence.length > 0 && <Quotes paperId={report.paper_id} quotes={item.evidence} />}
             {item.provenance !== "reported" && (
-              <p className="text-sm text-slate-600">{item.rationale}</p>
+              <p className="text-sm text-muted">{item.rationale}</p>
             )}
           </div>
         </li>
@@ -75,19 +90,19 @@ function Explanation({ found }: { found: RunReport }) {
       <h2 className="font-semibold">Possible reasons for the difference</h2>
       {explanation ? (
         <>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             Guesses by {explanation.model}, not findings. Each one builds on facts recorded in this
             report.
             {explanation.removed > 0 && ` Left out because they did not: ${explanation.removed}.`}
           </p>
-          <ol className="mt-2 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+          <ol className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
             {explanation.reasons.map((reason) => (
               <li key={reason.text} className="space-y-1 break-words p-4">
                 <p>{reason.text}</p>
-                <p className="text-sm text-slate-700">To check: {reason.check}</p>
-                <ul className="text-sm text-slate-600">
+                <p className="text-sm text-soft">To check: {reason.check}</p>
+                <ul className="text-sm text-muted">
                   {reason.facts.map((fact) => (
-                    <li key={fact} className="border-l-2 border-slate-300 pl-3">
+                    <li key={fact} className="border-l-2 border-line pl-3">
                       {fact}
                     </li>
                   ))}
@@ -97,7 +112,7 @@ function Explanation({ found }: { found: RunReport }) {
           </ol>
         </>
       ) : (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           An AI can suggest what may explain the difference, using one request. The verdict stays as
           it is.
         </p>
@@ -111,7 +126,7 @@ function Explanation({ found }: { found: RunReport }) {
         {ask.isPending ? "Asking…" : explanation ? "Ask again" : "Suggest possible reasons"}
       </button>
       {ask.isError && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-bad">
           {ask.error.message}
         </p>
       )}
@@ -159,11 +174,11 @@ export function ReportPage() {
   const query = useQuery({ queryKey: ["report", runId], queryFn: () => getReport(runId) });
   if (query.isError)
     return (
-      <p role="alert" className="p-6 text-red-700">
+      <p role="alert" className="p-6 text-bad">
         {query.error.message}
       </p>
     );
-  if (!query.data) return <p className="p-6 text-slate-600">Loading…</p>;
+  if (!query.data) return <p className="p-6 text-muted">Loading…</p>;
 
   const { report, other_runs: others } = query.data;
   const { unit, difference } = report;
@@ -171,8 +186,7 @@ export function ReportPage() {
   const assumed = report.settings.filter((item) => item.provenance !== "reported");
   const reported = report.settings.filter((item) => item.provenance === "reported");
   const comparison: [string, ReactNode][] = [
-    ["Reported in the paper", `${round(report.reported_value)} ${unit}`],
-    ["Measured by this run", measured === null ? "Nothing" : `${round(measured)} ${unit}`],
+    ["Metric", report.metric],
   ];
   if (difference !== null) {
     const sign = difference < 0 ? "−" : "+";
@@ -186,18 +200,28 @@ export function ReportPage() {
   comparison.push(["Tolerance", `${round(report.tolerance)} ${points(unit)}, fixed before the result`]);
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-8 print:p-0">
-      <Link to={`/runs/${runId}`} className="text-sm text-indigo-700 hover:underline print:hidden">
-        ← Run
-      </Link>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-72 break-words">
-          <h1 className="text-xl font-semibold">Reproducibility report: {report.name}</h1>
-          <Link to={`/papers/${report.paper_id}`} className="text-indigo-700 hover:underline">
-            {report.paper_title ?? "Untitled paper"}
-          </Link>
-        </div>
-        <div className="flex gap-2 print:hidden">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 print:p-0">
+      <Trail
+        current="Report"
+        links={{
+          Paper: `/papers/${report.paper_id}`,
+          Plan: `/plans/${query.data.plan_id}`,
+          Code: `/projects/${query.data.project_id}`,
+          Run: `/runs/${runId}`,
+        }}
+      />
+      <PageHead
+        title={report.name}
+        note={
+          <>
+            Reproducibility report for{" "}
+            <Link to={`/papers/${report.paper_id}`} className="font-paper text-lg text-accent hover:underline">
+              {report.paper_title ?? "Untitled paper"}
+            </Link>
+          </>
+        }
+      >
+        <div className="flex flex-wrap gap-2 print:hidden">
           <a href={reportFileUrl(runId)} download className={smallButton}>
             Download Markdown
           </a>
@@ -205,28 +229,48 @@ export function ReportPage() {
             Print or save as PDF
           </button>
         </div>
-      </div>
+      </PageHead>
 
-      <section className="mt-6 rounded-md border border-slate-200 bg-white p-4">
-        <VerdictBadge verdict={report.verdict} />
-        {report.reasons.map((reason) => (
-          <p key={reason} className="mt-2 break-words">
-            {reason}
-          </p>
-        ))}
-        <p className="mt-2 text-sm text-slate-600">Fixed rules decide this. No AI takes part.</p>
+      <section className={`mt-8 grid gap-8 p-5 sm:p-7 md:grid-cols-[1fr_auto] md:items-center ${panel}`}>
+        <div className="min-w-0">
+          <VerdictBadge verdict={report.verdict} />
+          {report.reasons.map((reason) => (
+            <p key={reason} className="mt-3 max-w-prose break-words">
+              {reason}
+            </p>
+          ))}
+          <p className="mt-3 text-sm text-muted">Fixed rules decide this. No AI takes part.</p>
+        </div>
+        <div className="mx-auto w-full max-w-80 md:w-80">
+          <Rings
+            reported={report.reported_value}
+            measured={measured}
+            tolerance={report.tolerance}
+            className="w-full"
+          />
+          <RingValues
+            reported={`${round(report.reported_value)} ${unit}`}
+            measured={measured === null ? "Nothing" : `${round(measured)} ${unit}`}
+            runLabel="This run"
+          />
+          {measured !== null && (
+            <p className="mt-3 text-center text-xs text-muted">
+              Rings one radius apart are at the edge of the tolerance.
+            </p>
+          )}
+        </div>
       </section>
 
       <Card title="Comparison">
         <Rows rows={comparison} />
         {(measured !== null || others.some((run) => run.measured_value !== null)) && (
-          <div className="border-t border-slate-200">
+          <div className="border-t border-line">
             <Comparison report={report} others={others} />
           </div>
         )}
         {report.evidence.length > 0 && (
-          <div className="border-t border-slate-200 p-4">
-            <p className="text-sm text-slate-600">Where the paper says it</p>
+          <div className="border-t border-line p-4">
+            <p className="text-sm text-muted">Where the paper says it</p>
             <Quotes paperId={report.paper_id} quotes={report.evidence} />
           </div>
         )}
@@ -253,10 +297,10 @@ export function ReportPage() {
       {measured !== null && <Explanation found={query.data} />}
       {others.length > 0 && (
         <Card title="Other runs for the same result">
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {others.map((run) => (
               <li key={run.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
-                <Link to={`/runs/${run.id}`} className="text-indigo-700 hover:underline">
+                <Link to={`/runs/${run.id}`} className="text-accent hover:underline">
                   {when(run.created_at)}
                 </Link>
                 {run.measured_value !== null && (

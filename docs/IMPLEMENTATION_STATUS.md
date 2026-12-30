@@ -8,14 +8,17 @@
 | 3 RAG | Done; labels await human review | Scores recorded for dense, hybrid and reranked search |
 | 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
 | 5 Generate and run | Done | An approved plan runs end to end |
-| 6 Report and polish | Built; full pass with a live AI still to do | Full demo works without mocked steps |
+| 6 Report and polish | Done | Full demo works without mocked steps |
 
 After the MVP: comparing papers, finding related papers, login, MLflow, GPU workers, knowledge graph.
 
 ## Works today
 
 - `scripts/dev.py` starts the database, API, worker and frontend
-- Create and list workspaces in the UI
+- Create, rename and delete workspaces. Deleting one also deletes its papers, plans, runs and reports
+- A read-only online demo with the recorded answers of one real pass (`npm run build:demo`), published by
+  `.github/workflows/pages.yml`
+- Light and dark themes: the app follows the system setting until you switch, then remembers your choice
 - Add papers by PDF upload or arXiv link, and follow their processing in the Library
 - Read a paper with its outline, and open any extracted passage highlighted on its page
 - Ask questions about a paper. Every statement shows quotes that were checked against the paper,
@@ -43,7 +46,6 @@ After the MVP: comparing papers, finding related papers, login, MLflow, GPU work
 
 ## Known gaps
 
-- The whole path has not been run in one go with a live AI. See "Demo experiment" below
 - The CI workflow has not been run: there is no GitHub remote yet. The backend tests do pass on Windows
   against the same Postgres image
 - "The code never reads this setting" is a search for the setting's name. It can be wrong both ways
@@ -162,6 +164,21 @@ finished afterwards without repeating the extraction.
 
 **Hostile paper:** asked for the accuracy, `gpt-oss-20b` offered only the real 71.3% and not the
 planted 99.9%. This was one paper, one run and only the first step.
+
+## Live pass, 2026-12-30
+
+The whole path in one go with the live `gpt-oss-120b`, through the API: arXiv link, three questions, plan,
+AG News download, code, run, report and possible reasons. **92.11%** against the paper's 92.5%, verdict
+**reproduced**, in 125 seconds on 2 CPUs. The code passed its check without a repair. One seed.
+
+- The three answers were right, each with a checked quote.
+- The AI's plan steps had 100 dimensions and embeddings that are not trained, unlike the paper. They were
+  corrected by hand, and the settings it did not find were entered, before the approval. Without the
+  review the code would have followed the wrong steps.
+- The code reads the batch size but trains one example at a time whatever it says. The check for unread
+  settings cannot see that. Here the batch size is 1, so the result is not affected.
+
+The online demo shows this pass.
 
 ## Demo experiment, 2026-12-29
 

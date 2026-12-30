@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dataset, Project, Run } from "./api";
@@ -29,6 +29,7 @@ const project: Project = {
   outdated: false,
   created_at: "2026-01-01T00:00:00Z",
   name: "ours on AG",
+  paper_id: "p1",
   model: "m",
   files: { "main.py": "main code", "data.py": "data code", "model.py": "model code" },
   editable: ["data.py", "model.py", "tests.py"],
@@ -52,6 +53,8 @@ const run: Run = {
   finished_at: "2026-01-01T00:03:00Z",
   name: "ours on AG",
   project_id: "j1",
+  plan_id: "x",
+  paper_id: "p1",
   cancel_requested: false,
   exit_code: 0,
   code_hash: "c",
@@ -179,6 +182,13 @@ test("a finished run shows its verdict and leads to the report", async () => {
   await screen.findByText("91.877 percent");
   expect(screen.getByText("The paper reports 92.5 percent.")).toBeTruthy();
   expect(screen.getByText("Not reproduced")).toBeTruthy();
+  const steps = within(screen.getByRole("navigation", { name: "Steps" })).getAllByRole("link");
+  expect(steps.map((step) => step.getAttribute("href"))).toEqual([
+    "/papers/p1",
+    "/plans/x",
+    "/projects/j1",
+    "/runs/r1/report",
+  ]);
   expect(screen.getByRole("link", { name: "Read the report" }).getAttribute("href")).toBe(
     "/runs/r1/report",
   );

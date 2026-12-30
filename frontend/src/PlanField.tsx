@@ -2,17 +2,16 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import type { Evidence, FieldValue, Sourced } from "./api";
+import { Badge, input as inputStyle, smallButton, type Tone } from "./ui";
 
 export type Kind = "text" | "number" | "lines";
 
-export const smallButton =
-  "rounded border border-slate-400 bg-white px-2 py-0.5 text-sm hover:bg-slate-50 disabled:opacity-50";
-const input = "w-full rounded-md border border-slate-400 bg-white px-3 py-1.5";
+const input = `w-full ${inputStyle}`;
 
-const BADGES = {
-  reported: { label: "From the paper", style: "bg-emerald-100 text-emerald-900" },
-  assumed: { label: "Assumption", style: "bg-violet-100 text-violet-900" },
-  unknown: { label: "Not found", style: "bg-amber-100 text-amber-900" },
+const BADGES: Record<Sourced["provenance"], { label: string; tone: Tone }> = {
+  reported: { label: "From the paper", tone: "paper" },
+  assumed: { label: "Assumption", tone: "assume" },
+  unknown: { label: "Not found", tone: "warn" },
 };
 
 export const show = (value: FieldValue | null) =>
@@ -22,13 +21,13 @@ export function Quotes({ paperId, quotes }: { paperId: string; quotes: Evidence[
   return (
     <ul className="mt-1 space-y-1">
       {quotes.map((item) => (
-        <li key={item.id} className="border-l-2 border-slate-300 pl-3 text-sm text-slate-700">
-          <span className="whitespace-pre-line break-words">“{item.quote}”</span>{" "}
+        <li key={item.id} className="border-l-2 border-mark-paper pl-3 text-sm text-soft">
+          <span className="whitespace-pre-line break-words font-paper text-[0.95rem]">“{item.quote}”</span>{" "}
           {item.chunk_id ? (
             <Link
               to={`/papers/${paperId}?chunk=${item.chunk_id}&page=${item.page}`}
               target="_blank"
-              className="whitespace-nowrap text-indigo-700 hover:underline"
+              className="whitespace-nowrap text-accent hover:underline"
               aria-label={`Open page ${item.page} in a new tab`}
             >
               page {item.page} ↗
@@ -98,7 +97,7 @@ export function ValueForm({
   }
 
   return (
-    <form onSubmit={submit} className="mt-2 space-y-2 rounded-md bg-slate-50 p-3 text-sm">
+    <form onSubmit={submit} className="mt-2 space-y-2 rounded-lg bg-inset p-3 text-sm">
       <label className="block">
         Value{kind === "lines" && " (one step per line)"}
         {kind === "number" ? (
@@ -129,7 +128,7 @@ export function ValueForm({
         />
       </label>
       {problem && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-bad">
           {problem}
         </p>
       )}
@@ -173,18 +172,15 @@ export function PlanField({
   onSave: (field: Sourced) => void;
   onRemove?: () => void;
 }) {
-  const badge = BADGES[field.provenance];
   const quotes = field.evidence_ids.flatMap((id) => evidence.get(id) ?? []);
   return (
-    <li className="px-4 py-3">
+    <li className="px-5 py-3.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="w-36 shrink-0 text-sm font-medium text-slate-600">{label}</span>
+        <span className="w-36 shrink-0 text-sm font-medium text-muted">{label}</span>
         <span className="min-w-0 flex-1 basis-48 break-words">
           {field.provenance !== "unknown" && show(field.value)}
         </span>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.style}`}>
-          {badge.label}
-        </span>
+        <Badge {...BADGES[field.provenance]} />
         {!editing && (
           <button
             type="button"
@@ -199,7 +195,7 @@ export function PlanField({
       </div>
       <div className="sm:pl-39">
         {field.rationale && (
-          <p className="mt-1 break-words text-sm text-slate-700">
+          <p className="mt-1 break-words text-sm text-soft">
             {field.provenance === "assumed" && "Reason: "}
             {field.rationale}
           </p>
@@ -209,7 +205,7 @@ export function PlanField({
           <div className="mt-1 text-sm">
             <p className="break-words">
               AI suggestion: <strong className="font-medium">{show(suggestion.value)}</strong>.{" "}
-              <span className="text-slate-700">{suggestion.rationale}</span>
+              <span className="text-soft">{suggestion.rationale}</span>
             </p>
             <button
               type="button"
@@ -238,7 +234,7 @@ export function PlanField({
             disabled={busy}
             onClick={onRemove}
             aria-label={`Remove ${label}`}
-            className="mt-1 text-sm text-slate-600 hover:text-red-700 hover:underline"
+            className="mt-1 text-sm text-muted hover:text-bad hover:underline"
           >
             Remove
           </button>

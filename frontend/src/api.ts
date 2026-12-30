@@ -9,6 +9,10 @@ export interface Workspace {
   created_at: string;
 }
 
+export interface WorkspaceSummary extends Workspace {
+  paper_count: number;
+}
+
 export type PaperStatus =
   | "pending"
   | "downloading"
@@ -241,6 +245,7 @@ export interface RunSummary {
 
 export interface Project extends ProjectSummary {
   name: string;
+  paper_id: string;
   model: string | null;
   files: Record<string, string>;
   editable: string[];
@@ -264,6 +269,8 @@ export interface Project extends ProjectSummary {
 export interface Run extends RunSummary {
   name: string;
   project_id: string | null;
+  plan_id: string | null;
+  paper_id: string | null;
   cancel_requested: boolean;
   exit_code: number | null;
   code_hash: string;
@@ -284,6 +291,13 @@ export interface RecentRun {
   verdict: Verdict | null;
   paper_title: string | null;
   created_at: string;
+  comparison: {
+    metric: string;
+    unit: string;
+    reported_value: number;
+    measured_value: number | null;
+    tolerance: number;
+  } | null;
 }
 
 export interface ReportSetting {
@@ -335,6 +349,8 @@ export interface OtherRun {
 
 export interface RunReport {
   run_id: string;
+  project_id: string;
+  plan_id: string;
   report: Report;
   explanation: {
     model: string;
@@ -360,8 +376,13 @@ export interface Evaluation {
   notes: string[];
 }
 
+/** The online demo has no server: it shows recorded answers of the API (scripts/export_demo.py). */
+export const DEMO = import.meta.env.MODE === "demo";
+const demoFile = (path: string) => `${import.meta.env.BASE_URL}demo${path}`;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, init);
+  if (DEMO && init) throw new Error("This online demo is read-only.");
+  const response = await fetch(DEMO ? demoFile(`${path}.json`) : `/api${path}`, init);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     // FastAPI gives a list when the request itself does not fit the schema.
@@ -378,10 +399,14 @@ const postJson = (body: unknown): RequestInit => ({
 });
 
 export const getHealth = () => request<Health>("/health");
-export const listWorkspaces = () => request<Workspace[]>("/workspaces");
+export const listWorkspaces = () => request<WorkspaceSummary[]>("/workspaces");
 export const getWorkspace = (id: string) => request<Workspace>(`/workspaces/${id}`);
 export const createWorkspace = (name: string) =>
   request<Workspace>("/workspaces", postJson({ name }));
+export const renameWorkspace = (id: string, name: string) =>
+  request<Workspace>(`/workspaces/${id}`, { ...postJson({ name }), method: "PATCH" });
+export const deleteWorkspace = (id: string) =>
+  request<void>(`/workspaces/${id}`, { method: "DELETE" });
 
 export const listPapers = (workspaceId: string) =>
   request<Paper[]>(`/workspaces/${workspaceId}/papers`);
@@ -396,7 +421,11 @@ export const getPaper = (id: string) => request<Paper>(`/papers/${id}`);
 export const getPaperContent = (id: string) => request<PaperContent>(`/papers/${id}/content`);
 export const retryPaper = (id: string) => request<Paper>(`/papers/${id}/retry`, { method: "POST" });
 export const deletePaper = (id: string) => request<void>(`/papers/${id}`, { method: "DELETE" });
-export const paperFileUrl = (id: string) => `/api/papers/${id}/file`;
+/** The demo loads the PDF from arXiv, because the paper's licence does not allow a copy. */
+export const paperFileUrl = (paper: Paper) =>
+  DEMO && paper.source_url
+    ? paper.source_url.replace("/abs/", "/pdf/")
+    : `/api/papers/${paper.id}/file`;
 
 export const getChatSettings = () => request<ChatSettings>("/chat/settings");
 export const listConversations = (paperId: string) =>
@@ -462,18 +491,24 @@ export const approveRun = (projectId: string, contentHash: string, limits: Limit
   );
 
 export const getRun = (id: string) => request<Run>(`/runs/${id}`);
-export const getRunLog = (id: string, offset: number) =>
-  request<{ text: string; offset: number }>(`/runs/${id}/log?offset=${offset}`);
+export const getRunLog = async (id: string, offset: number) => {
+  type Part = { text: string; offset: number };
+  if (!DEMO) return request<Part>(`/runs/${id}/log?offset=${offset}`);
+  return offset ? { text: "", offset } : request<Part>(`/runs/${id}/log`);
+};
 export const cancelRun = (id: string) => request<Run>(`/runs/${id}/cancel`, { method: "POST" });
 export const deleteRun = (id: string) => request<void>(`/runs/${id}`, { method: "DELETE" });
-export const runFileUrl = (id: string, name: string) =>
-  `/api/runs/${id}/files/${encodeURIComponent(name)}`;
+export const runFileUrl = (id: string, name: string) => {
+  const path = `/runs/${id}/files/${encodeURIComponent(name)}`;
+  return DEMO ? demoFile(path) : `/api${path}`;
+};
 
 export const listRecentRuns = () => request<RecentRun[]>("/runs");
 export const getReport = (id: string) => request<RunReport>(`/runs/${id}/report`);
 export const explainReport = (id: string) =>
   request<RunReport>(`/runs/${id}/report/explanation`, { method: "POST" });
-export const reportFileUrl = (id: string) => `/api/runs/${id}/report.md`;
+export const reportFileUrl = (id: string) =>
+  DEMO ? demoFile(`/runs/${id}/report.md`) : `/api/runs/${id}/report.md`;
 export const getEvaluations = () => request<{ sections: Evaluation[] }>("/evaluations");
 
 export const isBuilding = (project: ProjectSummary) =>

@@ -75,6 +75,7 @@ class CheckRead(BaseModel):
 
 class ProjectRead(ProjectSummary):
     name: str
+    paper_id: uuid.UUID
     model: str | None
     files: dict[str, str]
     editable: list[str]
@@ -111,6 +112,8 @@ class Target(BaseModel):
 class RunRead(RunSummary):
     name: str
     project_id: uuid.UUID | None
+    plan_id: uuid.UUID | None
+    paper_id: uuid.UUID | None
     cancel_requested: bool
     exit_code: int | None
     code_hash: str

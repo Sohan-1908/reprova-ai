@@ -14,7 +14,7 @@ from tests.pdfs import make_paper, make_scan
 
 FEED = """<feed xmlns="http://www.w3.org/2005/Atom"><entry>
 <id>http://arxiv.org/abs/1234.56789v2</id><title>A Test\n  Paper</title>
-<summary> Short. </summary><published>2016-07-06T19:40:15Z</published>
+<summary> Short, on a~CPU. </summary><published>2016-07-06T19:40:15Z</published>
 <author><name>Ada Example</name></author><author><name>Bo Example</name></author>
 </entry></feed>"""
 
@@ -175,7 +175,7 @@ def test_arxiv_paper_uses_arxiv_metadata(client, sessions, workspace, fake_arxiv
     assert paper["status"] == "ready", paper["error"]
     assert paper["title"] == "A Test Paper"
     assert paper["authors"] == ["Ada Example", "Bo Example"]
-    assert (paper["abstract"], paper["year"]) == ("Short.", 2016)
+    assert (paper["abstract"], paper["year"]) == ("Short, on a CPU.", 2016)
     assert paper["source_url"] == "https://arxiv.org/abs/1234.56789v2"  # the version actually read
     again = add_arxiv(client, workspace, "arXiv:1234.56789")
     assert (again.status_code, again.json()["id"]) == (200, paper_id)

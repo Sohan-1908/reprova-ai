@@ -36,10 +36,10 @@ export function PdfViewer({ url, page, pageCount, onPageChange, highlights }: Pr
     if (renderedPage === page) firstHighlight.current?.scrollIntoView({ block: "center" });
   }, [renderedPage, page, highlights]);
 
-  const button = "rounded border border-slate-400 bg-white px-3 py-1 disabled:opacity-40";
+  const button = "rounded border border-line-strong bg-surface px-3 py-1 disabled:opacity-40";
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-center gap-3 border-b border-slate-200 bg-white py-2 text-sm">
+      <div className="flex items-center justify-center gap-3 border-b border-line bg-surface py-2 text-sm">
         <button
           type="button"
           className={button}
@@ -60,13 +60,13 @@ export function PdfViewer({ url, page, pageCount, onPageChange, highlights }: Pr
           Next
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-slate-200 p-4">
+      <div className="min-h-0 flex-1 overflow-auto bg-inset p-4">
         <div ref={container}>
           <Document
             file={url}
-            loading={<p className="text-slate-700">Loading PDF…</p>}
+            loading={<p className="text-soft">Loading PDF…</p>}
             error={
-              <p role="alert" className="text-red-700">
+              <p role="alert" className="text-bad">
                 The PDF could not be shown.
               </p>
             }

@@ -110,10 +110,15 @@ def retry_paper(paper: FoundPaper, db: Db) -> Paper:
     return paper
 
 
-@router.delete("/papers/{paper_id}", status_code=204)
-def delete_paper(paper: FoundPaper, db: Db) -> None:
+def remove_paper(db: Session, paper: Paper) -> None:
+    """Delete a paper with its plans, code, runs, files and saved workflow steps."""
     plans = db.scalars(select(ExperimentPlan.id).where(ExperimentPlan.paper_id == paper.id)).all()
     runs = runs_in(db, ExperimentPlan.paper_id == paper.id)
     service.delete_paper(db, paper)
     remove_files(runs)
     workflow.forget(plans)
+
+
+@router.delete("/papers/{paper_id}", status_code=204)
+def delete_paper(paper: FoundPaper, db: Db) -> None:
+    remove_paper(db, paper)

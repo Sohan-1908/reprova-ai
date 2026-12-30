@@ -13,8 +13,21 @@ import {
   type Limits,
   type Project,
 } from "./api";
-import { smallButton } from "./PlanField";
-import { Card, duration, fileSize, input, primary, RunBadge, StatusBadge, when } from "./ui";
+import {
+  Card,
+  duration,
+  fileSize,
+  input,
+  PageHead,
+  panel,
+  primary,
+  quietDelete,
+  RunBadge,
+  smallButton,
+  StatusBadge,
+  Trail,
+  when,
+} from "./ui";
 
 const ORDER = ["model.py", "data.py", "tests.py", "config.json", "README.md", "main.py", "check.py"];
 const codeBox = "w-full overflow-auto p-4 font-mono text-[13px] leading-5";
@@ -48,7 +61,7 @@ function Files({
       note="Files marked AI were written by the AI and are yours to check. The rest comes from the plan or is the same for every project."
     >
       <div className="md:flex">
-        <ul className="flex flex-wrap gap-1 border-b border-slate-200 p-2 md:w-48 md:shrink-0 md:flex-col md:flex-nowrap md:border-b-0 md:border-r">
+        <ul className="flex flex-wrap gap-1 border-b border-line p-2 md:w-48 md:shrink-0 md:flex-col md:flex-nowrap md:border-b-0 md:border-r">
           {names.map((file) => (
             <li key={file}>
               <button
@@ -56,11 +69,11 @@ function Files({
                 disabled={editing}
                 aria-pressed={file === name}
                 onClick={() => setPicked(file)}
-                className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm disabled:opacity-50 ${file === name ? "bg-indigo-100 font-medium text-indigo-900" : "hover:bg-slate-100"}`}
+                className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm disabled:opacity-50 ${file === name ? "bg-accent-tint font-medium text-accent" : "hover:bg-inset"}`}
               >
                 {file}
                 {project.editable.includes(file) && (
-                  <span className="rounded bg-violet-100 px-1.5 text-xs text-violet-900">AI</span>
+                  <span className="rounded bg-assume-tint px-1.5 text-xs font-semibold text-assume">AI</span>
                 )}
               </button>
             </li>
@@ -82,7 +95,7 @@ function Files({
               onChange={(event) => setDraft(event.target.value)}
               className={`${codeBox} whitespace-pre`}
             />
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2 border-t border-line p-3 text-sm">
               <button
                 type="submit"
                 disabled={busy || !draft.trim() || draft === text}
@@ -93,7 +106,7 @@ function Files({
               <button type="button" onClick={() => onEdit(false)} className={smallButton}>
                 Cancel
               </button>
-              <span className="text-slate-600">
+              <span className="text-muted">
                 The changed code is tested again. The AI does not change it.
               </span>
             </div>
@@ -104,7 +117,7 @@ function Files({
               {text}
             </pre>
             {canEdit && (
-              <div className="border-t border-slate-200 p-3">
+              <div className="border-t border-line p-3">
                 <button
                   type="button"
                   disabled={busy}
@@ -135,7 +148,7 @@ function Check({
   return (
     <Card title="Check in the sandbox">
       <div className="space-y-2 p-4 text-sm">
-        <p className={check.passed ? "text-emerald-800" : "text-red-700"}>
+        <p className={check.passed ? "text-good" : "text-bad"}>
           {check.passed
             ? "The tests passed, and a trial run on a small part of the data worked. This does not show that the method is implemented correctly."
             : "The code did not pass."}
@@ -147,7 +160,7 @@ function Check({
           </p>
         )}
         {check.passed && check.problem && (
-          <div className="rounded bg-amber-50 p-2 text-amber-900">
+          <div className="rounded bg-warn-tint p-2 text-warn">
             <p className="whitespace-pre-line">{check.problem}</p>
             {onFix && (
               <button type="button" onClick={onFix} className={`mt-2 ${smallButton}`}>
@@ -160,7 +173,7 @@ function Check({
           <summary className="cursor-pointer">Log</summary>
           <pre
             tabIndex={0}
-            className="mt-2 max-h-80 overflow-auto rounded bg-slate-900 p-3 text-xs text-slate-100"
+            className="mt-2 max-h-80 overflow-auto rounded bg-code p-3 text-xs text-code-ink"
           >
             {check.log || "The log is empty."}
           </pre>
@@ -205,9 +218,9 @@ function ApproveRun({
     });
   }
   return (
-    <section className="mt-6 rounded-md border border-slate-300 bg-white p-4">
+    <section className={`mt-8 p-5 ${panel}`}>
       <h2 className="font-semibold">Approve a run</h2>
-      <p className="mt-1 text-sm text-slate-700">
+      <p className="mt-1 text-sm text-soft">
         This runs exactly the files above on all of {project.dataset.name} (
         {project.dataset.files.map((file) => `${file.name}, ${fileSize(file.size)}`).join("; ")}),
         in a container without internet access. Read data.py and model.py first: the result is only
@@ -228,7 +241,7 @@ function ApproveRun({
           ))}
         </div>
         {estimate != null && minutes > 0 && estimate > minutes * 60 && (
-          <p className="mt-2 text-sm text-amber-800">
+          <p className="mt-2 text-sm text-warn">
             The estimate is {duration(estimate)}, so the run would probably be stopped before it
             finishes.
           </p>
@@ -236,7 +249,7 @@ function ApproveRun({
         <button type="submit" disabled={busy || !valid} className={`mt-3 ${primary}`}>
           Approve and run
         </button>
-        <p className="mt-2 break-all text-xs text-slate-600">
+        <p className="mt-2 break-all text-xs text-muted">
           Your approval covers version {project.content_hash.slice(0, 12)} of the code and data.
         </p>
       </form>
@@ -279,36 +292,32 @@ export function ProjectPage() {
 
   if (query.isError && !project)
     return (
-      <p role="alert" className="p-6 text-red-700">
+      <p role="alert" className="p-6 text-bad">
         {query.error.message}
       </p>
     );
-  if (!project) return <p className="p-6 text-slate-600">Loading…</p>;
+  if (!project) return <p className="p-6 text-muted">Loading…</p>;
 
   const fixing = project.status === "writing" && "tests.py" in project.files;
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-8">
-      <Link to={`/plans/${project.plan_id}`} className="text-sm text-indigo-700 hover:underline">
-        ← Plan
-      </Link>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
-        <h1 className="min-w-0 flex-1 basis-72 break-words text-xl font-semibold">
-          Code: {project.name}
-        </h1>
-        <div className="flex items-center gap-3">
-          <StatusBadge status={project.status} />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm("Delete this code and all its runs?")) remove.mutate();
-            }}
-            className="text-sm text-slate-600 hover:text-red-700 hover:underline"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6">
+      <Trail
+        current="Code"
+        links={{ Paper: `/papers/${project.paper_id}`, Plan: `/plans/${project.plan_id}` }}
+      />
+      <PageHead title={project.name} note="The code for this plan">
+        <StatusBadge status={project.status} />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm("Delete this code and all its runs?")) remove.mutate();
+          }}
+          className={quietDelete}
+        >
+          Delete
+        </button>
+      </PageHead>
 
       {isBuilding(project) && (
         <p role="status" className="mt-6">
@@ -317,21 +326,21 @@ export function ProjectPage() {
             : fixing
               ? "The check found a problem. The AI is correcting the code…"
               : "Writing the code…"}{" "}
-          <span className="text-slate-600">
+          <span className="text-muted">
             This can take a few minutes, because of the AI provider's limits. You can close the
             page; the work goes on.
           </span>
         </p>
       )}
       {project.outdated && (
-        <p className="mt-6 rounded-md bg-amber-50 p-3 text-amber-900">
+        <p className="mt-6 rounded-md bg-warn-tint p-3 text-warn">
           The plan was changed after this code was written, so the code can no longer be run.
           Approve the plan and write new code.
         </p>
       )}
       {project.status === "failed" && (
         <div className="mt-6">
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-bad">
             {project.error}
           </p>
           {!project.outdated && (
@@ -349,10 +358,10 @@ export function ProjectPage() {
 
       {project.runs.length > 0 && (
         <Card title="Runs">
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {project.runs.map((run) => (
               <li key={run.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                <Link to={`/runs/${run.id}`} className="text-indigo-700 hover:underline">
+                <Link to={`/runs/${run.id}`} className="text-accent hover:underline">
                   {when(run.created_at)}
                 </Link>
                 <RunBadge run={run} />
@@ -362,7 +371,7 @@ export function ProjectPage() {
         </Card>
       )}
       {project.mentions_result.length > 0 && (
-        <p role="alert" className="mt-6 rounded-md bg-red-50 p-3 text-red-800">
+        <p role="alert" className="mt-6 rounded-md bg-bad-tint p-3 text-bad">
           The number that the paper reports appears in {project.mentions_result.join(", ")}. Check
           that the code measures the result and does not just return it.
         </p>
@@ -408,7 +417,7 @@ export function ProjectPage() {
       {error && (
         <p
           role="alert"
-          className="sticky bottom-4 mt-4 rounded-md border border-red-300 bg-red-50 p-3 text-red-800"
+          className="sticky bottom-4 mt-4 rounded-md border border-bad bg-bad-tint p-3 text-bad"
         >
           {error.message}
         </p>

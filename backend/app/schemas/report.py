@@ -81,9 +81,21 @@ class OtherRun(FromTable):
 
 class ReportRead(BaseModel):
     run_id: uuid.UUID
+    project_id: uuid.UUID
+    plan_id: uuid.UUID
     report: Report
     explanation: Explanation | None
     other_runs: list[OtherRun]  # of the same result, so that a lucky one does not stand alone
+
+
+class Comparison(BaseModel):
+    """The numbers of a report, without the rest."""
+
+    metric: str
+    unit: str
+    reported_value: float
+    measured_value: float | None
+    tolerance: float
 
 
 class RecentRun(BaseModel):
@@ -93,3 +105,4 @@ class RecentRun(BaseModel):
     verdict: Verdict | None
     paper_title: str | None
     created_at: datetime
+    comparison: Comparison | None  # once the run has a report

@@ -1,0 +1,23 @@
+[
+ {
+  "id": "28c27401-669f-4eef-bb0d-88fdca4b49d9",
+  "name": "AG News",
+  "catalog_key": "ag_news",
+  "status": "ready",
+  "error": null,
+  "files": [
+   {
+    "name": "test.csv",
+    "rows": 7600,
+    "size": 1857427,
+    "sha256": "521465c2428ed7f02f8d6db6ffdd4b5447c1c701962353eb2c40d548c3c85699"
+   },
+   {
+    "name": "train.csv",
+    "rows": 120000,
+    "size": 29470338,
+    "sha256": "76a0a2d2f92b286371fe4d4044640910a04a803fdd2538e0f3f29a5c6f6b672e"
+   }
+  ]
+ }
+]

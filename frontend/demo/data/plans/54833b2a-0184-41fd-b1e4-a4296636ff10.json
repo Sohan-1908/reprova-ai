@@ -1,0 +1,395 @@
+{
+ "id": "54833b2a-0184-41fd-b1e4-a4296636ff10",
+ "paper_id": "d8baa851-580f-44fe-b1bb-d95d111177fd",
+ "goal": "test accuracy of fastText with bigrams on AG News",
+ "status": "approved",
+ "error": null,
+ "created_at": "2026-12-30T08:39:46.251869Z",
+ "model": "openai/gpt-oss-120b",
+ "results": [
+  {
+   "id": "ef0983ea-bbac-4d0e-83dc-44c52240afc3",
+   "method": "fastText, h = 10, bigram",
+   "dataset": "AG",
+   "metric": "test accuracy",
+   "unit": "percent",
+   "higher_is_better": true,
+   "value": 92.5,
+   "table_column": "AG",
+   "evidence_ids": [
+    "d1394499-0862-4f2d-9eed-15dc8d8ec674"
+   ],
+   "chosen": true
+  }
+ ],
+ "evidence": [
+  {
+   "id": "06877123-4812-4e38-a6c6-29313a30b273",
+   "chunk_id": "85abd69b-8470-44dd-b9de-da198ac352e0",
+   "page": 3,
+   "section": "3.1 Sentiment analysis",
+   "quote": "fastText, h = 10, bigram"
+  },
+  {
+   "id": "612b6a51-3e79-4f97-8dbb-f1bdf09ec9ef",
+   "chunk_id": "85abd69b-8470-44dd-b9de-da198ac352e0",
+   "page": 3,
+   "section": "3.1 Sentiment analysis",
+   "quote": "Test accuracy [%] on sentiment datasets."
+  },
+  {
+   "id": "6de613bc-bcf7-4ebf-b3f2-aa421c1c89c2",
+   "chunk_id": "b90ec21d-0e9e-4309-8ab3-7daba949a494",
+   "page": 2,
+   "section": "2 Model architecture",
+   "quote": "trained asynchronously on multiple CPUs using stochastic gradient descent"
+  },
+  {
+   "id": "7503b4a6-d40c-4250-897a-db7976c309cb",
+   "chunk_id": "da88b481-0cf0-4968-b1e6-1ad9db798ed2",
+   "page": 3,
+   "section": "3.1 Sentiment analysis",
+   "quote": "We use 10 hidden units and run fastText for 5 epochs"
+  },
+  {
+   "id": "77673160-83fa-4ab9-a771-ea5b67154a23",
+   "chunk_id": "b90ec21d-0e9e-4309-8ab3-7daba949a494",
+   "page": 1,
+   "section": "2 Model architecture",
+   "quote": "The word representations are then averaged into a text representation, which is in turn fed to a linear classifier."
+  },
+  {
+   "id": "a071c257-6742-4c89-9850-c245eecc35a7",
+   "chunk_id": "b90ec21d-0e9e-4309-8ab3-7daba949a494",
+   "page": 1,
+   "section": "2 Model architecture",
+   "quote": "A simple and efficient baseline for sentence classification is to represent sentences as bag of words (BoW) and train a linear classifier, e.g., a logistic regression or an SVM"
+  },
+  {
+   "id": "c15e0851-a6c2-4670-a07d-527c3c95dc07",
+   "chunk_id": "da88b481-0cf0-4968-b1e6-1ad9db798ed2",
+   "page": 3,
+   "section": "3.1 Sentiment analysis",
+   "quote": "We use 10 hidden units"
+  },
+  {
+   "id": "d1394499-0862-4f2d-9eed-15dc8d8ec674",
+   "chunk_id": "85abd69b-8470-44dd-b9de-da198ac352e0",
+   "page": 3,
+   "section": "3.1 Sentiment analysis",
+   "quote": "fastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6"
+  }
+ ],
+ "draft": {
+  "paper_id": "d8baa851-580f-44fe-b1bb-d95d111177fd",
+  "name": "fastText, h = 10, bigram on AG",
+  "objective": "Reproduce the test accuracy of fastText, h = 10, bigram on AG, reported as 92.5 percent.",
+  "dataset": {
+   "name": {
+    "provenance": "reported",
+    "value": "AG",
+    "evidence_ids": [
+     "d1394499-0862-4f2d-9eed-15dc8d8ec674"
+    ],
+    "rationale": null
+   },
+   "version": {
+    "provenance": "unknown",
+    "value": null,
+    "evidence_ids": [],
+    "rationale": null
+   },
+   "split": {
+    "provenance": "unknown",
+    "value": null,
+    "evidence_ids": [],
+    "rationale": null
+   },
+   "preprocessing": {
+    "provenance": "unknown",
+    "value": null,
+    "evidence_ids": [],
+    "rationale": null
+   }
+  },
+  "architecture": {
+   "provenance": "reported",
+   "value": "bag of words linear classifier with averaged word embeddings",
+   "evidence_ids": [
+    "a071c257-6742-4c89-9850-c245eecc35a7",
+    "77673160-83fa-4ab9-a771-ea5b67154a23"
+   ],
+   "rationale": null
+  },
+  "implementation_steps": [
+   "Load the AG News dataset files (train and test) from the local directory using sklearn.datasets.load_files or numpy loading functions.",
+   "Preprocess each document: lowercase, strip punctuation, split on whitespace, then generate word unigrams and bigram tokens; build a vocabulary mapping each token to a unique index.",
+   "Initialize a random embedding matrix (e.g., 100‑dimensional Gaussian) for all vocabulary items and set the random seed as suggested; represent each document by averaging the embeddings of its tokens.",
+   "Train a linear softmax classifier with stochastic gradient descent for 5 epochs using the chosen learning rate and batch size; update only the classifier weights (embeddings remain fixed).",
+   "After training, compute predictions on the test split, compare to true labels, and calculate overall accuracy.",
+   "Print the test accuracy for the configuration fastText, h = 10, bigram on the AG News dataset."
+  ],
+  "training": {
+   "optimizer": {
+    "provenance": "reported",
+    "value": "stochastic gradient descent",
+    "evidence_ids": [
+     "6de613bc-bcf7-4ebf-b3f2-aa421c1c89c2"
+    ],
+    "rationale": null
+   },
+   "learning_rate": {
+    "provenance": "unknown",
+    "value": null,
+    "evidence_ids": [],
+    "rationale": null
+   },
+   "batch_size": {
+    "provenance": "unknown",
+    "value": null,
+    "evidence_ids": [],
+    "rationale": null
+   },
+   "epochs": {
+    "provenance": "reported",
+    "value": 5,
+    "evidence_ids": [
+     "7503b4a6-d40c-4250-897a-db7976c309cb"
+    ],
+    "rationale": null
+   },
+   "seed": {
+    "provenance": "unknown",
+    "value": null,
+    "evidence_ids": [],
+    "rationale": null
+   },
+   "other": {
+    "n-grams": {
+     "provenance": "reported",
+     "value": "bigram",
+     "evidence_ids": [
+      "06877123-4812-4e38-a6c6-29313a30b273"
+     ],
+     "rationale": null
+    },
+    "hidden units": {
+     "provenance": "reported",
+     "value": "10",
+     "evidence_ids": [
+      "c15e0851-a6c2-4670-a07d-527c3c95dc07"
+     ],
+     "rationale": null
+    }
+   }
+  },
+  "target": {
+   "metric": "test accuracy",
+   "unit": "percent",
+   "higher_is_better": true,
+   "reported_value": 92.5,
+   "evidence_ids": [
+    "d1394499-0862-4f2d-9eed-15dc8d8ec674"
+   ],
+   "protocol": {
+    "provenance": "reported",
+    "value": "test accuracy",
+    "evidence_ids": [
+     "612b6a51-3e79-4f97-8dbb-f1bdf09ec9ef"
+    ],
+    "rationale": null
+   },
+   "tolerance": null
+  },
+  "limits": {
+   "cpus": 2.0,
+   "memory_mb": 1024,
+   "timeout_seconds": 300
+  },
+  "risks": [
+   "Random initialization of embeddings may differ from the paper's implicit initialization, affecting accuracy.",
+   "Tokenization differences (e.g., handling of punctuation) can change the set of bigrams.",
+   "Using a different learning rate or batch size than the original may lead to slower convergence or lower accuracy.",
+   "The paper may have used a validation set to select hyper‑parameters; reproducing without that step could yield sub‑optimal performance.",
+   "Limited computational resources (single CPU thread) may cause longer training time than reported, potentially leading to early stopping."
+  ]
+ },
+ "spec": {
+  "paper_id": "d8baa851-580f-44fe-b1bb-d95d111177fd",
+  "name": "fastText, h = 10, bigram on AG",
+  "objective": "Reproduce the test accuracy of fastText, h = 10, bigram on AG, reported as 92.5 percent.",
+  "dataset": {
+   "name": {
+    "provenance": "reported",
+    "value": "AG",
+    "evidence_ids": [
+     "d1394499-0862-4f2d-9eed-15dc8d8ec674"
+    ],
+    "rationale": null
+   },
+   "version": {
+    "provenance": "assumed",
+    "value": "AG News, 4 classes",
+    "evidence_ids": [],
+    "rationale": "The usual benchmark"
+   },
+   "split": {
+    "provenance": "assumed",
+    "value": "Official train and test files",
+    "evidence_ids": [],
+    "rationale": "Usual for this benchmark"
+   },
+   "preprocessing": {
+    "provenance": "assumed",
+    "value": [
+     "Lowercase",
+     "Split off punctuation"
+    ],
+    "evidence_ids": [],
+    "rationale": "Usual for this method"
+   }
+  },
+  "architecture": {
+   "provenance": "reported",
+   "value": "bag of words linear classifier with averaged word embeddings",
+   "evidence_ids": [
+    "a071c257-6742-4c89-9850-c245eecc35a7",
+    "77673160-83fa-4ab9-a771-ea5b67154a23"
+   ],
+   "rationale": null
+  },
+  "implementation_steps": [
+   "Read the train and test files, lowercase the text and split off punctuation.",
+   "Turn each document into unigrams and bigrams, and hash the bigrams into 10M bins.",
+   "Average the 10-dimensional embeddings of a document's features and classify the average with a linear softmax layer.",
+   "Train embeddings and classifier together with stochastic gradient descent, one document at a time, for 5 epochs. The learning rate falls linearly to zero.",
+   "Measure the accuracy on the test file."
+  ],
+  "training": {
+   "optimizer": {
+    "provenance": "reported",
+    "value": "stochastic gradient descent",
+    "evidence_ids": [
+     "6de613bc-bcf7-4ebf-b3f2-aa421c1c89c2"
+    ],
+    "rationale": null
+   },
+   "learning_rate": {
+    "provenance": "assumed",
+    "value": 0.25,
+    "evidence_ids": [],
+    "rationale": "One of the values the paper tried"
+   },
+   "batch_size": {
+    "provenance": "assumed",
+    "value": 1,
+    "evidence_ids": [],
+    "rationale": "Plain stochastic gradient descent"
+   },
+   "epochs": {
+    "provenance": "reported",
+    "value": 5,
+    "evidence_ids": [
+     "7503b4a6-d40c-4250-897a-db7976c309cb"
+    ],
+    "rationale": null
+   },
+   "seed": {
+    "provenance": "assumed",
+    "value": 0,
+    "evidence_ids": [],
+    "rationale": "Any fixed seed makes the run repeatable"
+   },
+   "other": {
+    "n-grams": {
+     "provenance": "reported",
+     "value": "bigram",
+     "evidence_ids": [
+      "06877123-4812-4e38-a6c6-29313a30b273"
+     ],
+     "rationale": null
+    },
+    "hash bins": {
+     "provenance": "assumed",
+     "value": "10M",
+     "evidence_ids": [],
+     "rationale": "The paper gives this for bigrams, but the AI did not find it"
+    },
+    "hidden units": {
+     "provenance": "reported",
+     "value": "10",
+     "evidence_ids": [
+      "c15e0851-a6c2-4670-a07d-527c3c95dc07"
+     ],
+     "rationale": null
+    }
+   }
+  },
+  "target": {
+   "metric": "test accuracy",
+   "unit": "percent",
+   "higher_is_better": true,
+   "reported_value": 92.5,
+   "evidence_ids": [
+    "d1394499-0862-4f2d-9eed-15dc8d8ec674"
+   ],
+   "protocol": {
+    "provenance": "reported",
+    "value": "test accuracy",
+    "evidence_ids": [
+     "612b6a51-3e79-4f97-8dbb-f1bdf09ec9ef"
+    ],
+    "rationale": null
+   },
+   "tolerance": 0.5
+  },
+  "limits": {
+   "cpus": 2.0,
+   "memory_mb": 2048,
+   "timeout_seconds": 1200
+  },
+  "risks": [
+   "Random initialization of embeddings may differ from the paper's implicit initialization, affecting accuracy.",
+   "Tokenization differences (e.g., handling of punctuation) can change the set of bigrams.",
+   "Using a different learning rate or batch size than the original may lead to slower convergence or lower accuracy.",
+   "The paper may have used a validation set to select hyper‑parameters; reproducing without that step could yield sub‑optimal performance."
+  ]
+ },
+ "content_hash": "b819e0ad8e7704d3d941aecf30dcb62bb8540fcbabfd1b5ca963190402c00d3f",
+ "suggestions": {
+  "dataset.split": {
+   "value": "standard train/test split provided with AG News",
+   "rationale": "Suggested by the AI. Check it before you use it."
+  },
+  "training.seed": {
+   "value": 42,
+   "rationale": "provides reproducibility without affecting performance"
+  },
+  "dataset.version": {
+   "value": "original",
+   "rationale": "ensures the same raw texts as the published benchmark"
+  },
+  "training.batch_size": {
+   "value": 64,
+   "rationale": "balances memory usage and convergence speed for a linear model"
+  },
+  "dataset.preprocessing": {
+   "value": [
+    "lowercase, remove punctuation, tokenize on whitespace"
+   ],
+   "rationale": "simple cleaning that does not alter word order and is common for bag‑of‑words models"
+  },
+  "training.learning_rate": {
+   "value": 0.1,
+   "rationale": "Suggested by the AI. Check it before you use it."
+  }
+ },
+ "blockers": [],
+ "approvals": [
+  {
+   "decision": "approved",
+   "content_hash": "b819e0ad8e7704d3d941aecf30dcb62bb8540fcbabfd1b5ca963190402c00d3f",
+   "created_at": "2026-12-30T08:41:47.397077Z"
+  }
+ ]
+}

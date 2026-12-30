@@ -64,7 +64,8 @@ def parse_feed(xml: str) -> ArxivPaper:
         raise ArxivError("arXiv sent an unreadable answer.") from exc
 
     def text(name: str) -> str:
-        return " ".join((entry.findtext(f"{ATOM}{name}") or "").split())
+        words = " ".join((entry.findtext(f"{ATOM}{name}") or "").split())
+        return re.sub(r"(?<=\w)~(?=\w)", " ", words)  # LaTeX's fixed space, but not "/~user"
 
     # Unknown IDs come back as no entry, or as an entry that has no paper link.
     match = re.search(r"arxiv\.org/abs/(.+)$", text("id")) if entry is not None else None

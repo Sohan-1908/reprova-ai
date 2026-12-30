@@ -1,0 +1,4 @@
+{
+ "text": "120000 training and 7600 test examples\nEpoch 1/5 completed\nEpoch 2/5 completed\nEpoch 3/5 completed\nEpoch 4/5 completed\nEpoch 5/5 completed\ntrained after 119.7 seconds\ntest accuracy: 92.1053 percent, after 121.0 seconds\n",
+ "offset": 219
+}

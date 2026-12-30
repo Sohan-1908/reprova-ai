@@ -38,3 +38,13 @@ def test_workspaces_are_created_and_listed_newest_first(client):
 def test_invalid_workspace_names_are_rejected(client, name):
     assert client.post("/api/workspaces", json={"name": name}).status_code == 422
     assert client.get("/api/workspaces").json() == []
+
+
+def test_a_workspace_can_be_renamed_and_deleted(client):
+    path = f"/api/workspaces/{client.post('/api/workspaces', json={'name': 'test'}).json()['id']}"
+    assert client.patch(path, json={"name": " Text papers "}).json()["name"] == "Text papers"
+    assert client.patch(path, json={"name": " "}).status_code == 422
+    (found,) = client.get("/api/workspaces").json()
+    assert (found["name"], found["paper_count"]) == ("Text papers", 0)
+    assert client.delete(path).status_code == 204
+    assert client.get(path).status_code == client.delete(path).status_code == 404

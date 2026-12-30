@@ -3,25 +3,19 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { createPlan, getChatSettings, isPlanning, listPlans, type PlanStatus } from "./api";
+import { Badge, input, primary, type Tone } from "./ui";
 
-export const PLAN_STATUS: Record<PlanStatus, { label: string; style: string }> = {
-  finding: { label: "Finding result", style: "bg-sky-100 text-sky-900" },
-  choosing: { label: "Choose a result", style: "bg-amber-100 text-amber-900" },
-  drafting: { label: "Drafting", style: "bg-sky-100 text-sky-900" },
-  review: { label: "Needs review", style: "bg-amber-100 text-amber-900" },
-  approved: { label: "Approved", style: "bg-emerald-100 text-emerald-900" },
-  rejected: { label: "Rejected", style: "bg-slate-200 text-slate-800" },
-  failed: { label: "Failed", style: "bg-red-100 text-red-900" },
+const PLAN_STATUS: Record<PlanStatus, { label: string; tone: Tone }> = {
+  finding: { label: "Finding result", tone: "busy" },
+  choosing: { label: "Choose a result", tone: "warn" },
+  drafting: { label: "Drafting", tone: "busy" },
+  review: { label: "Needs review", tone: "warn" },
+  approved: { label: "Approved", tone: "good" },
+  rejected: { label: "Rejected", tone: "quiet" },
+  failed: { label: "Failed", tone: "bad" },
 };
 
-export function PlanBadge({ status }: { status: PlanStatus }) {
-  const { label, style } = PLAN_STATUS[status];
-  return (
-    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-medium ${style}`}>
-      {label}
-    </span>
-  );
-}
+export const PlanBadge = ({ status }: { status: PlanStatus }) => <Badge {...PLAN_STATUS[status]} />;
 
 /** Starts a plan to reproduce one result of the paper, and lists earlier plans. */
 export function Reproduce({ paperId }: { paperId: string }) {
@@ -56,22 +50,22 @@ export function Reproduce({ paperId }: { paperId: string }) {
           value={goal}
           onChange={(event) => setGoal(event.target.value)}
           placeholder="Name the method, dataset and metric, such as: test accuracy of the bigram model on AG News"
-          className="mt-2 w-full rounded-md border border-slate-400 bg-white px-3 py-2"
+          className={`mt-2 w-full ${input}`}
         />
         <button
           type="submit"
           disabled={goal.trim().length < 3 || create.isPending || settings.data?.ready === false}
-          className="mt-1 rounded-md bg-indigo-700 px-4 py-2 font-medium text-white hover:bg-indigo-800 disabled:opacity-50"
+          className={`mt-1 ${primary}`}
         >
           Find this result
         </button>
         {create.isError && (
-          <p role="alert" className="mt-2 text-red-700">
+          <p role="alert" className="mt-2 text-bad">
             {create.error.message}
           </p>
         )}
         {settings.data && (
-          <p className="mt-2 text-slate-600">
+          <p className="mt-2 text-muted">
             {settings.data.ready
               ? `Passages from this paper are sent to ${settings.data.provider}. Nothing runs until you approve a plan.`
               : "Add REPROVA_GROQ_API_KEY to .env and restart to plan an experiment."}
@@ -80,19 +74,19 @@ export function Reproduce({ paperId }: { paperId: string }) {
       </form>
 
       {plans.isError && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-bad">
           Could not load plans. {plans.error.message}
         </p>
       )}
       {!!plans.data?.length && (
         <section>
           <h2 className="font-semibold">Plans</h2>
-          <ul className="mt-2 divide-y divide-slate-200 rounded-md border border-slate-200">
+          <ul className="mt-2 divide-y divide-line rounded-md border border-line">
             {plans.data.map((plan) => (
               <li key={plan.id} className="flex items-start justify-between gap-3 px-3 py-2">
                 <Link
                   to={`/plans/${plan.id}`}
-                  className="min-w-0 break-words text-indigo-700 hover:underline"
+                  className="min-w-0 break-words text-accent hover:underline"
                 >
                   {plan.goal}
                 </Link>
