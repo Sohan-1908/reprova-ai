@@ -35,7 +35,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check . ../scripts ../sandbox ../evals
       - run: uv run ruff format --check . ../scripts ../sandbox ../evals
-      - run: uv run pytest
+      # Shows failed tests as notes on the run, which can be read without signing in.
+      - run: uv run --with pytest-github-actions-annotate-failures pytest --tb=short
 
   frontend:
     runs-on: ubuntu-latest

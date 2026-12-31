@@ -5,6 +5,9 @@ it. You give it a goal. A small team of AI agents reads the paper, plans the exp
 and looks into the result. The code runs in a sandbox after your approval, and fixed rules compare the
 result with the paper.
 
+**[Open the online demo](https://sohan-1908.github.io/reprova-ai/)**: a recorded run on two papers, read-only and
+without an account.
+
 ![A reproducibility report: 92.355 percent measured against 92.5 percent in the paper, partially reproduced](docs/images/report.png)
 
 The start page, in the dark theme:
