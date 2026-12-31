@@ -47,6 +47,15 @@ class ComparePapers(Tool):
     focus: str | None = Field(description="What to compare, if the goal says it. Otherwise null")
 
 
+class FindRelated(Tool):
+    """Search arXiv for papers close to one in the workspace. The list is on its page."""
+
+    paper: int
+    words: str | None = Field(
+        description="Two to five words to search for, if the goal names a topic; otherwise null"
+    )
+
+
 class PlanReproduction(Tool):
     """Have the planning agent find a reported result and plan how to reproduce it. The user then
     picks the number, checks the plan and approves it."""
@@ -96,6 +105,7 @@ class Hands:
     ask_all: Callable[[str, Watcher], str]
     analyse: Callable[[int], str]
     compare: Callable[[list[int], str | None], str]
+    related: Callable[[int, str | None], str]
     plan: Callable[[int, str], str]
     review: Callable[[int], str]
 
@@ -115,6 +125,8 @@ the work, one step at a time.
 ask_library.
 - A wish to compare papers as a whole goes to compare_papers. For all papers, give all numbers.
 - A wish for a summary, an overview or an explanation of a whole paper goes to analyse_paper.
+- A wish to find other papers that are not in the workspace yet, such as related or newer work, \
+goes to find_related.
 - A wish to reproduce, replicate or check a reported result by running it goes to \
 plan_reproduction.
 - A question about a run, such as why its result differs, or a wish to improve it goes to \
@@ -123,8 +135,8 @@ nothing about the researcher's own runs.
 - Choose the paper or run that the goal means. If the goal could mean several and does not say \
 which, finish and ask in the note. If nothing fits, or the goal is something else, finish and say \
 what this workspace can do.
-- analyse_paper, compare_papers, plan_reproduction and review_run end your work, so ask questions \
-before them.
+- analyse_paper, compare_papers, find_related, plan_reproduction and review_run end your work, \
+so ask questions before them.
 - An answered question is done: the user sees the full answer. Never ask it again in other words, \
 and do not add a comparison or an overview to it.
 - Once the goal is served, finish. Do not start work that was not asked for."""
@@ -159,7 +171,7 @@ and do not add a comparison or an overview to it.
             if ready > 1 and not self.asked_all:  # one question can cover everything there
                 tools.append(AskLibrary)
         tools += [AnalysePaper, ComparePapers] if ready > 1 else [AnalysePaper]
-        return [*tools, PlanReproduction, ReviewRun, Finish]
+        return [*tools, FindRelated, PlanReproduction, ReviewRun, Finish]
 
     def prompt(self, room: int) -> str:
         papers = [
@@ -208,6 +220,9 @@ and do not add a comparison or an overview to it.
         self._ready(call.paper)
         if isinstance(call, AnalysePaper):
             return self._hand_over(step, self.hands.analyse(call.paper - 1))
+        if isinstance(call, FindRelated):
+            words = (call.words or "").strip()[:200] or None
+            return self._hand_over(step, self.hands.related(call.paper - 1, words))
         if isinstance(call, PlanReproduction):
             if len(call.result.strip()) < 3:
                 raise Refused("say which result")

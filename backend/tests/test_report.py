@@ -8,10 +8,11 @@ from sqlalchemy import delete
 
 from app.db.models import RunReport, RunStatus, Verdict
 from app.experiments import report, sandbox
+from app.experiments.fairness import Condition, Fit
 from app.experiments.service import run_dir
 from app.jobs.worker import run_one
 from tests.fakes import use
-from tests.test_planning import decide, edit, get, key, paper_id, plan  # noqa: F401
+from tests.test_planning import assumed, decide, edit, get, key, paper_id, plan  # noqa: F401
 from tests.test_projects import (  # noqa: F401
     CODE,
     MODEL,
@@ -69,6 +70,68 @@ def test_rules(changes, expected, words):
     verdict, reasons = rules(**changes)
     assert verdict is expected
     assert words in reasons
+
+
+def condition(fit):
+    return Condition(name="Split", fit=fit, paper="official", run="half", note="Look.")
+
+
+@pytest.mark.parametrize(
+    ("fit", "measured", "expected", "words"),
+    [
+        ("same", 92.4, Verdict.REPRODUCED, "0.1"),
+        ("unconfirmed", 92.4, Verdict.REPRODUCED, "0.1"),
+        ("changed", 92.4, Verdict.PARTIALLY_REPRODUCED, "found in the paper on: split"),
+        ("changed", 80, Verdict.NOT_REPRODUCED, "found in the paper on: split"),
+        ("differs", 92.4, Verdict.INCONCLUSIVE, "not a fair comparison"),
+        ("differs", 80, Verdict.INCONCLUSIVE, "Split: half"),
+    ],
+)
+def test_an_unfair_comparison_cannot_count_as_reproduced(fit, measured, expected, words):
+    verdict, reasons = rules(conditions=[condition(fit)], measured=measured)
+    assert verdict is expected
+    assert words in reasons
+
+
+def test_every_fit_has_words():
+    assert set(report.FITS) == set(Fit)
+
+
+def with_facts(value, **facts):
+    log, result = measured(value)
+    result.files["timing.json"] = json.dumps({"seconds": 1} | facts).encode()
+    return log, result
+
+
+def test_the_report_says_whether_the_comparison_is_fair(client, sessions, ready, box):
+    found = read(client, run(client, sessions, box, ready, with_facts(91, test_examples=40)))
+    rows = {item["name"]: item for item in found["report"]["conditions"]}
+    assert rows["Metric"]["fit"] == "same"
+    assert (rows["Dataset"]["paper"], rows["Dataset"]["fit"]) == ("AG", "same")
+    assert (rows["Split"]["paper"], rows["Split"]["fit"]) == (None, "unconfirmed")
+    assert rows["Data that was used"]["fit"] == "unconfirmed"  # "films" is not "AG"
+    assert rows["Test examples"]["fit"] == "same"
+    assert found["report"]["verdict"] == "reproduced"
+
+    part = run(client, sessions, box, ready, with_facts(91, test_examples=20))
+    found = read(client, part)["report"]
+    assert found["verdict"] == "inconclusive"
+    assert "20 of 40 rows in test.csv" in found["reasons"][0]
+    text = client.get(f"/api/runs/{part}/report.md").text
+    assert "| Test examples | not found | 20 of 40 rows in test.csv | Different. " in text
+
+
+def test_a_plan_that_leaves_the_paper_is_pointed_out(
+    client, sessions, approved, dataset, fake_llm, box
+):
+    edit(client, approved, lambda spec: spec["dataset"].update(name=assumed("Other news")))
+    assert decide(client, approved, "approve").status_code == 200
+    run_one(sessions, 60)
+    fake_llm.answers = list(WRITTEN)
+    found = generate(client, sessions, get(client, approved["id"]), dataset)
+    found = read(client, run(client, sessions, box, found, measured(91)))["report"]
+    assert found["verdict"] == "partially_reproduced"
+    assert "found in the paper on: dataset" in found["reasons"][-1]
 
 
 def test_every_ended_run_has_an_outcome_in_words():

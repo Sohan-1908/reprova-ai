@@ -20,6 +20,7 @@ from app.db.models import (
     RunStatus,
 )
 from app.experiments import datasets, projects, sandbox
+from app.experiments.fairness import read_facts
 from app.experiments.service import run_dir
 from app.jobs import queue
 from app.jobs.worker import HANDLERS, RUNS, run_one
@@ -202,7 +203,7 @@ def test_approved_plan_runs_end_to_end(client, sessions, approved, dataset, fake
 def test_the_project_shows_where_everything_comes_from(ready, approved):
     files = ready["files"]
     assert set(files) == {
-        *("README.md", "config.json", "requirements.txt", "main.py", "check.py"),
+        *("README.md", "config.json", "requirements.txt", "main.py", "check.py", "progress.py"),
         *("data.py", "model.py", "tests.py"),
     }
     config = json.loads(files["config.json"])
@@ -214,6 +215,31 @@ def test_the_project_shows_where_everything_comes_from(ready, approved):
     assert "numpy==" in files["requirements.txt"]
     assert ready["choices"] == ["Weights start at zero."]
     assert not ready["outdated"]
+
+
+def test_the_plan_is_linked_to_the_code(client, sessions, approved, dataset, fake_llm, box):
+    steps = [
+        {"step": 1, "file": "model.py", "function": "train"},
+        {"step": 1, "file": "data.py", "function": "no_such_function"},
+        {"step": 99, "file": "model.py", "function": "train"},
+    ]
+    fake_llm.answers = [CODE | {"steps": steps}, WRITTEN[1]]
+    found = generate(client, sessions, approved, dataset)
+    listed = found["checklist"]
+    assert [item["text"] for item in listed["steps"]] == approved["spec"]["implementation_steps"]
+    line = MODEL.splitlines().index("def train(train, config):") + 1
+    assert listed["steps"][0]["places"] == [{"file": "model.py", "line": line, "name": "train"}]
+    settings = {item["text"]: item for item in listed["settings"]}
+    rate = settings["learning rate"]
+    assert (rate["value"], rate["assumed"]) == (0.25, False)
+    assert 'training["learning_rate"]' in MODEL.splitlines()[rate["places"][0]["line"] - 1]
+    assert settings["batch size"]["assumed"]
+    assert settings["seed"]["places"][0]["file"] == "main.py"
+
+    moved = {"model.py": "# one more line\n" + MODEL.replace("def train(", "def fit(")}
+    body = {"content_hash": found["content_hash"], "files": moved}
+    changed = client.patch(f"/api/projects/{found['id']}", json=body).json()["checklist"]
+    assert changed["steps"][0]["places"] == []  # the function is gone, so the link is too
 
 
 def test_neither_the_llm_nor_the_code_sees_the_reported_result(
@@ -359,7 +385,7 @@ def test_slow_code_is_fixed_or_shown(client, sessions, approved, dataset, fake_l
 
 @pytest.mark.parametrize("content", [b"[]", b'{"seconds": "1"}', b"{", b'{"seconds": NaN}', None])
 def test_a_forged_time_is_ignored(content):
-    assert projects._seconds(content) is None
+    assert read_facts(content).get("seconds") is None
 
 
 def test_finished_steps_are_kept_when_the_limit_is_reached(

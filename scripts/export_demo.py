@@ -59,6 +59,7 @@ def main() -> None:
         record(f"/papers/{paper['id']}")
         record(f"/papers/{paper['id']}/questions")
         record(f"/papers/{paper['id']}/analysis")
+        record(f"/papers/{paper['id']}/related")
         for conversation in record(f"/papers/{paper['id']}/conversations"):
             record(f"/conversations/{conversation['id']}")
         for plan in record(f"/papers/{paper['id']}/reproduction-plans"):
@@ -71,6 +72,7 @@ def main() -> None:
     for run_id in runs:
         run = record(f"/runs/{run_id}")
         record(f"/runs/{run_id}/log?offset=0")
+        record(f"/runs/{run_id}/usage")
         if client.get(f"/runs/{run_id}/report").is_success:
             record(f"/runs/{run_id}/report")
             report = client.get(f"/runs/{run_id}/report.md").raise_for_status()

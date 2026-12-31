@@ -35,6 +35,8 @@ CONTRACT = """The project has these files:
 - model.py: `train(train, config)` returns the trained model. `evaluate(model, test, config)`
   returns the target metric as a float, in the unit of the config. Percent means 0 to 100.
 - tests.py: unittest tests.
+- progress.py (fixed): `report(epoch=1, loss=0.5)` draws curves for the user, `save(state)` keeps
+  a dict to continue from if the run is stopped, `resume()` returns that dict, or None at the start.
 - main.py (fixed, not yours) loads config.json, sets the random seeds, calls load, train and
   evaluate once, and saves the metric.
 
@@ -60,12 +62,16 @@ Rules:
   example into an array of indices once, before the first epoch. A training step may only touch the
   rows of a weight table that its examples use, as in `np.add.at(table, indices, -rate * grad)` or
   `table[indices] -= ...`. Never create or copy an array as large as a weight table inside a step.
-- Print progress once per epoch.
+- After each epoch call progress.report with the epoch and what is cheap to know, such as the mean
+  loss, then progress.save with the epoch, the weights and the state of the random generator. Begin
+  train with progress.resume(): if it returns a state, go on after its epoch.
 - Use config["training"]["seed"] for every random choice.
 - Short docstrings. Add a comment where the code relies on a value the plan calls an assumption.
 - In `choices`, list only decisions that the plan leaves open and that can change the result, such
   as how weights start, one short sentence each. Do not repeat the plan. Say so if some part of the
   method cannot be done exactly.
+- In `steps`, name for each numbered step of the plan the function that does it, as `load` or
+  `Class.method`. Leave out a step that the code does not do.
 
 {DATA_NOTE}"""
 
@@ -116,10 +122,17 @@ class CoderError(Exception):
     """No usable code. The message is shown to the user."""
 
 
+class StepLink(BaseModel):
+    step: int = Field(description="Number of the step in the plan")
+    file: Literal["data.py", "model.py"]
+    function: str
+
+
 class Code(BaseModel):
     data_py: str = Field(min_length=1, max_length=MAX_FILE_CHARS)
     model_py: str = Field(min_length=1, max_length=MAX_FILE_CHARS)
     choices: list[str]
+    steps: list[StepLink] = []
 
 
 class Tests(BaseModel):
@@ -175,7 +188,7 @@ def without_result(spec: ExperimentSpec, text: str) -> str:
 
 
 def _plan(spec: ExperimentSpec) -> str:
-    steps = "\n".join(f"- {step}" for step in spec.implementation_steps)
+    steps = "\n".join(f"{i}. {step}" for i, step in enumerate(spec.implementation_steps, start=1))
     assumed = [
         path
         for path, field in sourced_fields(_hides_result(spec)).items()
@@ -320,6 +333,7 @@ left out on purpose, so that the code cannot use it. It is in the plan.
 - `data.py`, `model.py`, `tests.py`: written by an AI
 - `config.json`: every setting, taken from the approved plan
 - `main.py`, `check.py`: runs the experiment, and tests the code. The same for every project
+- `progress.py`: reports the progress and saves checkpoints. The same for every project
 
 ## Settings and where they come from
 

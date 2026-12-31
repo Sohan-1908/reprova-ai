@@ -4,7 +4,7 @@ import type { OtherRun, Report } from "./api";
 import { points, round, roundGap } from "./ui";
 
 /** A label centred on its mark, but kept inside the chart near the edges. */
-function anchor(percent: number) {
+export function anchor(percent: number) {
   const shift = percent < 20 ? 0 : percent > 80 ? 100 : 50;
   return { left: `${percent}%`, transform: `translateX(-${shift}%)` };
 }

@@ -81,5 +81,160 @@
   }
  ],
  "steps": [],
- "change": null
+ "change": null,
+ "checklist": {
+  "steps": [
+   {
+    "text": "Read the train and test files, lowercase the text and split off punctuation.",
+    "value": null,
+    "assumed": false,
+    "places": []
+   },
+   {
+    "text": "Turn each document into unigrams and bigrams, and hash the bigrams into 10M bins.",
+    "value": null,
+    "assumed": false,
+    "places": []
+   },
+   {
+    "text": "Average the 10-dimensional embeddings of a document's features and classify the average with a linear softmax layer.",
+    "value": null,
+    "assumed": false,
+    "places": []
+   },
+   {
+    "text": "Train embeddings and classifier together with stochastic gradient descent, one document at a time, for 5 epochs. The learning rate falls linearly to zero.",
+    "value": null,
+    "assumed": false,
+    "places": []
+   },
+   {
+    "text": "Measure the accuracy on the test file.",
+    "value": null,
+    "assumed": false,
+    "places": []
+   }
+  ],
+  "settings": [
+   {
+    "text": "learning rate",
+    "value": 0.25,
+    "assumed": true,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 54,
+      "name": null
+     }
+    ]
+   },
+   {
+    "text": "batch size",
+    "value": 1,
+    "assumed": true,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 55,
+      "name": null
+     }
+    ]
+   },
+   {
+    "text": "epochs",
+    "value": 5,
+    "assumed": false,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 53,
+      "name": null
+     },
+     {
+      "file": "model.py",
+      "line": 64,
+      "name": null
+     },
+     {
+      "file": "model.py",
+      "line": 66,
+      "name": null
+     },
+     {
+      "file": "model.py",
+      "line": 90,
+      "name": null
+     }
+    ]
+   },
+   {
+    "text": "seed",
+    "value": 0,
+    "assumed": true,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 48,
+      "name": null
+     },
+     {
+      "file": "main.py",
+      "line": 16,
+      "name": null
+     },
+     {
+      "file": "main.py",
+      "line": 17,
+      "name": null
+     }
+    ]
+   },
+   {
+    "text": "n-grams",
+    "value": "bigram",
+    "assumed": false,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 52,
+      "name": null
+     },
+     {
+      "file": "model.py",
+      "line": 101,
+      "name": null
+     }
+    ]
+   },
+   {
+    "text": "hash bins",
+    "value": "10M",
+    "assumed": true,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 50,
+      "name": null
+     },
+     {
+      "file": "model.py",
+      "line": 102,
+      "name": null
+     }
+    ]
+   },
+   {
+    "text": "hidden units",
+    "value": "10",
+    "assumed": false,
+    "places": [
+     {
+      "file": "model.py",
+      "line": 51,
+      "name": null
+     }
+    ]
+   }
+  ]
+ }
 }

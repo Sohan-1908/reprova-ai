@@ -31,7 +31,18 @@ has moved on. Delivery is at least once, so handlers must be safe to repeat. Exp
    then validates the metrics.
 
 `/output` is a 64 MB in-memory disk, not a host folder, so code can neither fill the host disk nor
-leave links there. The cost is that a run stopped by a limit keeps its log but not its files.
+leave links there. When a run is cancelled or reaches its time limit, `runner.py` gets a signal, ends the
+script and has 15 seconds to hand over `/output` before the container is killed.
+
+**While it runs:** the worker asks Docker for CPU and memory every few seconds and appends them to
+`usage.jsonl`. The code can call `progress.report(epoch=1, loss=0.5)`, which prints a line to the log. The
+page draws one chart per value from these lines, so there is no second channel to protect.
+
+**Continuing:** `progress.save(state)` keeps a checkpoint of at most 24 MB. A run that was stopped or ran out of
+time can be continued with one approval, as a new run with the same code, data and limits. It gets
+the checkpoint read-only in `/checkpoint`, and `progress.resume()` returns the state. The host never opens it. The
+report says that the run was continued. [Decision 0004](decisions/0004-fair-comparison-and-checkpoints.md)
+gives the reasons.
 
 Statuses are `queued`, `running`, `completed`, `failed`, `timed_out`, `out_of_memory` and
 `cancelled`. `completed` means the code exited cleanly with valid metrics. It does **not** mean a
@@ -62,6 +73,14 @@ overlap. Tables are kept apart from prose, joined to their caption, with cells s
 Sections are found from numbering, font size and weight. The rules were written against LaTeX
 papers, and `evals/ingestion/check_locations.py` measures them on any PDF.
 
+## Related papers
+
+`app/retrieval/related.py` runs as a job, because arXiv often needs 10 seconds or more. It searches for papers that
+contain all the words, and drops the last word while there are fewer than eight results. It also looks up
+papers that this one cites by their arXiv number. The local embedding model sorts everything by how close
+title and abstract are, and 12 are kept. The first words offered are those of the title that the abstract
+repeats.
+
 ## Agents
 
 `app/agents/` holds seven agents. Four of them choose their own steps and share one loop (`loop.py`), a
@@ -73,7 +92,7 @@ think: the model picks one tool and fills in its form -> act: code runs the tool
 
 | Agent | Tools | Most steps |
 |---|---|---|
-| Supervisor | ask one paper, ask the library, have a paper analysed, compare papers, start a plan, send a run to the critic, finish | 5, with at most 3 questions, one of them to the library |
+| Supervisor | ask one paper, ask the library, have a paper analysed, compare papers, find related papers, start a plan, send a run to the critic, finish | 5, with at most 3 questions, one of them to the library |
 | Research | search the paper, read a section, read a table, answer. For the library: search all papers or some, answer | 7; library 8 |
 | Analyst | the three reading tools, take notes | 8 |
 | Critic | read a file of the code, read the log, the three reading tools, conclude | 7 |
@@ -100,7 +119,7 @@ The user writes a goal in a workspace. The supervisor sees the titles of the pap
 finished run, and picks the agent. It uses the small model, because choosing is easy and that model has
 its own daily limit.
 
-Starting a profile, a comparison, a plan or a review ends the supervisor's work: the other agent goes on in its own job, and then
+Starting a profile, a comparison, a search for related papers, a plan or a review ends the supervisor's work: the other agent goes on in its own job, and then
 it is the user's turn. Answers appear under the goal with their quotes. The supervisor's own note may not
 state facts about a paper; its rules say so, but code does not check it.
 
@@ -217,7 +236,7 @@ known hash. Nothing is downloaded before the user clicks.
 |---|---|
 | `data.py`, `model.py`, `tests.py` | The LLM, in two calls of at most 8,000 tokens each |
 | `config.json`, `README.md`, `requirements.txt` | Code, from the approved plan. The README gives the page or the reason behind every setting |
-| `main.py`, `check.py` | Fixed templates in `sandbox/template`. `main.py` names the metric and writes it |
+| `main.py`, `check.py`, `progress.py` | Fixed templates in `sandbox/template`. `main.py` names the metric and writes it, and counts the examples |
 
 The LLM gets the plan, its assumptions, the first two rows of each data file and the time allowed per
 row. Neither it nor the code is given the number the paper reports, and the page warns if that number
@@ -228,6 +247,10 @@ of each file. If it fails, or its time suggests that the full run would pass the
 gets the end of the log and returns small text replacements, up to 3 times. Settings the code never
 reads are shown, and fixed only when the user asks, because every fix costs tokens. Passing shows that
 the code runs, not that it implements the method.
+
+**From the plan to the code** (`checklist.py`): while writing, the LLM names a function for each step of the
+plan. Code looks it up in the files as they are now, and finds the settings by their names. The page links to
+these lines, and says where none was found.
 
 **Two approvals:** approving the plan allows writing and checking code. Each run on the full data needs
 its own approval, which names one hash over all files and the data. Editing a file means a new check and
@@ -244,13 +267,16 @@ When a run ends, the worker compares it with the paper and stores a report
 
 | Verdict | When |
 |---|---|
-| Inconclusive | The run did not finish, did not record the metric of the plan, or its code contains the number the paper reports |
+| Inconclusive | The run did not finish, did not record the metric of the plan, its code contains the number the paper reports, or it was not measured like the paper, such as on part of the test file |
 | Not reproduced | The result is further from the paper than the tolerance, even if it is better |
-| Partially reproduced | Within the tolerance, but the code never reads some settings of the plan |
+| Partially reproduced | Within the tolerance, but the code never reads some settings of the plan, or the plan changed the dataset, split or protocol that was found in the paper |
 | Reproduced under the stated conditions | Within the tolerance, and none of the above |
 
 - **The plan as approved counts.** The rules read the copy kept with the approval and the code that
   ran, so later edits to either change nothing.
+- **Is the comparison fair?** (`fairness.py`) The report compares metric, dataset, split, protocol, the data
+  used and the number of test examples with the paper. Each is the same, not confirmed, changed or different.
+  "Not confirmed" is common, because papers leave things out. It is shown but does not lower the verdict.
 - **The tolerance cannot be raised afterwards.** If a plan is approved after an earlier run of the same
   paper had shown a result for the same number, the strictest tolerance from before counts, and the
   report says so.

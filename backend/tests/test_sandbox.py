@@ -249,6 +249,42 @@ def test_cancel(run):
     assert result.outcome is Outcome.CANCELLED
 
 
+def test_a_stopped_run_hands_over_its_files(run, tmp_path):
+    seen, used = tmp_path / "log.txt", []
+    result, _ = run(
+        """
+        import signal, time
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        open("/output/state.txt", "w").write("epoch 1")
+        print("saved", flush=True)
+        while True:
+            pass
+        """,
+        is_cancelled=lambda: len(used) > 1 and "saved" in seen.read_text("utf-8"),
+        on_usage=used.append,
+    )
+    assert result.outcome is Outcome.CANCELLED
+    assert result.files == {"state.txt": b"epoch 1"}
+    assert used[-1].memory_mb > 0
+    assert used[-1].cpus > 0.2
+
+
+def test_the_checkpoint_can_be_read_but_not_changed(run, tmp_path):
+    folder = tmp_path / "checkpoint"
+    folder.mkdir()
+    (folder / "checkpoint.pkl").write_text("state", "utf-8")
+    folder.chmod(0o755)
+    result, _ = run(
+        """
+        open("/output/copy.txt", "w").write(open("/checkpoint/checkpoint.pkl").read())
+        open("/checkpoint/checkpoint.pkl", "w")
+        """,
+        checkpoint_dir=folder,
+    )
+    assert (result.exit_code, result.files) == (1, {"copy.txt": b"state"})
+    assert (folder / "checkpoint.pkl").read_text("utf-8") == "state"
+
+
 def test_exit_code_is_reported(run):
     result, _ = run("raise SystemExit(7)")
     assert (result.outcome, result.exit_code) == (Outcome.EXITED, 7)

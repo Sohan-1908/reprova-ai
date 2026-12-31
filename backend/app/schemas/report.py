@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.db.models import RunStatus, Verdict
+from app.experiments.fairness import Condition
 from app.retrieval.quotes import Citation
 from app.schemas.agents import AgentRunRead
 from app.schemas.experiment import Provenance, ResourceLimits
@@ -42,6 +43,7 @@ class Report(BaseModel):
     relative_difference: float | None  # in percent of the reported value
     tolerance: float  # the one that was used
     planned_tolerance: float  # the one in the plan
+    conditions: list[Condition] = []  # empty in reports from before Milestone 9
 
     settings: list[ReportSetting]
     unread_settings: list[str]

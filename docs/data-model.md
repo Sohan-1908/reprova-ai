@@ -9,6 +9,7 @@
 | `paper_sections` | Section tree with 1-based page ranges |
 | `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding |
 | `paper_profiles` | The analyst's notes on a paper: aspect, text and checked quotes, with its steps and model. At most one per paper |
+| `related_searches` | The latest search on arXiv for a paper: the words, status, error and the papers found. At most one per paper |
 | `comparisons` | Two to four papers side by side: a copy of their notes, the points drawn from them, how many points were left out, and what the user wanted to know |
 | `conversations` | A series of questions about one paper, or a question to a whole workspace. A check allows only one of the two |
 | `exchanges` | Question, first search, checked statements with quotes, what was missing, passages used, the agent's steps and model |
@@ -18,9 +19,9 @@
 | `evidence` | Quote, page and section behind each value of a plan |
 | `approvals` | Each decision on a plan, with the hash and a copy of what was decided on |
 | `datasets` | Uploaded or downloaded data: file names, sizes, rows and hashes. Files are in `storage/datasets/<id>` |
-| `generated_projects` | Code for one plan and dataset: all files, the plan hash it was written for, the AI's own choices, the files the user edited, the last check, the agent's steps, and the critic's change and earlier run it started from, if any |
+| `generated_projects` | Code for one plan and dataset: all files, the plan hash it was written for, the AI's own choices, the function it named for each step, the files the user edited, the last check, the agent's steps, and the critic's change and earlier run it started from, if any |
 | `jobs` | Background work: status, attempts, lease and error |
-| `experiment_runs` | Project, approved hash, code hash, data hashes, config, limits, environment, status, exit code and times |
+| `experiment_runs` | Project, approved hash, code hash, data hashes, config, limits, environment, status, exit code and times, and the earlier run it continued, if any. Use of CPU and memory is in `storage/runs/<id>/usage.jsonl` |
 | `run_reports` | Verdict and full report of an ended run (JSON), and the critic's reasons and proposed change, if asked |
 | `run_metrics` | Name, value, unit and split. One value per name and split |
 | `run_artifacts` | Name, size and hash of each file in `storage/runs/<id>/artifacts` |

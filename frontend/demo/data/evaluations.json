@@ -42,18 +42,20 @@
    "question": "Is the passage that answers a question among those the AI reads?",
    "headline": "28 of 30",
    "label": "questions had a labelled passage among the 6 the AI reads",
-   "date": "2026-12-29",
+   "date": "2026-12-30",
    "complete": true,
    "by_script": true,
    "command": "python evals/rag/retrieval.py --save",
-   "method": "30 questions on six papers, each labelled with the page and quote that answer it. Design choices were made on the tuning papers (fastText, Adam, Transformer). ResNet, BERT and LoRA are held out. Top k: share of questions with a labelled passage among the first k. MRR: mean of 1 / rank of the first one.",
+   "method": "30 questions on six papers, each labelled with the page and quote that answer it. Design choices were made on the tuning papers (fastText, Adam, Transformer). ResNet, BERT and LoRA are held out. Top k: share of questions with a labelled passage among the first k. MRR: mean of 1 / rank of the first one. Precision at 6: share of the first 6 passages that are labelled. nDCG at 6: how near the top all labelled passages are, with 1 as the best.",
    "columns": [
     "Search",
     "Papers",
     "Top 1",
     "Top 3",
     "Top 6",
-    "MRR"
+    "MRR",
+    "Precision at 6",
+    "nDCG at 6"
    ],
    "rows": [
     [
@@ -62,7 +64,9 @@
      "0.47",
      "0.87",
      "0.93",
-     "0.67"
+     "0.67",
+     "0.18",
+     "0.72"
     ],
     [
      "Embeddings",
@@ -70,6 +74,8 @@
      "0.27",
      "0.73",
      "0.80",
+     "0.51",
+     "0.16",
      "0.51"
     ],
     [
@@ -78,7 +84,9 @@
      "0.73",
      "0.87",
      "1.00",
-     "0.81"
+     "0.81",
+     "0.19",
+     "0.83"
     ],
     [
      "Keywords (BM25)",
@@ -86,7 +94,9 @@
      "0.53",
      "0.67",
      "0.80",
-     "0.62"
+     "0.62",
+     "0.17",
+     "0.60"
     ],
     [
      "Both",
@@ -94,7 +104,9 @@
      "0.60",
      "0.93",
      "0.93",
-     "0.76"
+     "0.76",
+     "0.18",
+     "0.79"
     ],
     [
      "Both",
@@ -102,7 +114,9 @@
      "0.40",
      "0.80",
      "0.87",
-     "0.62"
+     "0.62",
+     "0.18",
+     "0.61"
     ],
     [
      "Both, then reranker (used)",
@@ -110,7 +124,9 @@
      "0.60",
      "0.73",
      "1.00",
-     "0.73"
+     "0.73",
+     "0.19",
+     "0.79"
     ],
     [
      "Both, then reranker (used)",
@@ -118,12 +134,15 @@
      "0.60",
      "0.80",
      "0.87",
-     "0.71"
+     "0.71",
+     "0.19",
+     "0.68"
     ]
    ],
    "notes": [
     "The questions were written by an AI that had read the papers, and no person has reviewed them. This may favour keyword search.",
-    "With 15 questions per group, one question moves a score by 0.07. The reranker's lead over hybrid or keyword search is one question, which proves nothing."
+    "With 15 questions per group, one question moves a score by 0.07. The reranker's lead over hybrid or keyword search is one question, which proves nothing.",
+    "Most questions have only one or two labelled passages, so precision at 6 cannot be higher than 0.20 on the tuning papers and 0.24 on the held-out ones."
    ]
   },
   {
@@ -172,28 +191,82 @@
    ]
   },
   {
+   "id": "support",
+   "title": "Quotes behind the answers",
+   "question": "Do the quotes support what the answers say?",
+   "headline": "34 of 40",
+   "label": "statements are fully supported by their own quotes",
+   "date": "2026-12-30",
+   "complete": true,
+   "by_script": true,
+   "command": "python evals/rag/support.py evals/rag/answers-2026-12-29.json --model qwen/qwen3.8-27b --save",
+   "method": "Another AI model, from a different maker, read every statement of the saved answers with only its quotes. As a test of this judge, each statement was also shown with a quote from an answer to another question on the same paper, which should not support it.",
+   "columns": [
+    "Shown to the judge",
+    "Papers",
+    "Fully supported",
+    "Partly",
+    "Not at all"
+   ],
+   "rows": [
+    [
+     "Own quotes",
+     "Tuning",
+     "20",
+     "3",
+     "0"
+    ],
+    [
+     "Own quotes",
+     "Held-out",
+     "14",
+     "3",
+     "0"
+    ],
+    [
+     "Quotes of another answer (test)",
+     "Tuning",
+     "0",
+     "0",
+     "23"
+    ],
+    [
+     "Quotes of another answer (test)",
+     "Held-out",
+     "0",
+     "0",
+     "17"
+    ]
+   ],
+   "notes": [
+    "An AI judged this, and no person has reviewed it. It rejected all 40 wrong pairs, but those are easy to tell apart.",
+    "None of the partly supported statements was contradicted by its quotes. Part of the statement was missing from them, such as the 2 epochs in LoRA's answer or the header of a table row.",
+    "The answers came from the version before the research agent."
+   ]
+  },
+  {
    "id": "planning",
    "title": "Planning",
    "question": "Does a plan hold the paper's settings, and leave the others empty?",
    "headline": "4 of 4",
-   "label": "tuning goals got the right target number, or correctly none",
-   "date": "2026-12-29",
+   "label": "labelled settings were right; four of the seven goals are not scored yet",
+   "date": "2026-12-30",
    "complete": false,
    "by_script": false,
    "command": "python evals/planning/extraction.py",
-   "method": "Seven labelled goals on five papers. The daily limit of the AI provider ran out before all of them could be scored, so these numbers cover two tuning papers with the main model, on an earlier version of the prompts.",
+   "method": "Seven labelled goals on five papers. The daily limit of the AI provider has only allowed three of them with the final prompts and the main model: fastText on AG News, the Transformer on English to German, and a number that the Adam paper does not report.",
    "columns": [
     "Measure",
-    "fastText and Transformer"
+    "Three goals"
    ],
    "rows": [
     [
      "Right target number, or correctly none",
-     "4/4"
+     "3/3"
     ],
     [
      "Settings in the paper: correct",
-     "3/4"
+     "4/4"
     ],
     [
      "Settings not in the paper: left empty",
@@ -209,8 +282,8 @@
     ]
    ],
    "notes": [
-    "Incomplete: the settings of LoRA and BERT were never scored, and ResNet was only scored with a smaller model (1/1 target, 3/3 settings).",
-    "The final version was scored once, on fastText: 2 of 2 settings correct and 6 of 6 left empty, but it also gave an extra setting from another experiment in the paper. This is why a person has to review each value.",
+    "Incomplete: a second goal that its paper does not answer, and the goals on ResNet, BERT and LoRA, were not scored with this version.",
+    "The two missed extra settings are fastText's learning rate schedule and the number of hash bins.",
     "The labels were written by an AI, and no person has reviewed them."
    ]
   },

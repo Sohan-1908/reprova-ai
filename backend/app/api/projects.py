@@ -2,10 +2,11 @@
 
 import codecs
 import difflib
+import json
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,7 +28,7 @@ from app.db.models import (
     RunStatus,
 )
 from app.db.session import get_db
-from app.experiments import projects, report, service
+from app.experiments import checklist, projects, report, service
 from app.planning.service import is_approved
 from app.schemas.experiment import ExperimentSpec, ResourceLimits
 from app.schemas.project import (
@@ -38,9 +39,11 @@ from app.schemas.project import (
     ProjectEdit,
     ProjectRead,
     ProjectSummary,
+    ResumeApproval,
     RunApproval,
     RunRead,
     RunSummary,
+    UsagePoint,
 )
 from app.schemas.report import RecentRun, ReportRead
 
@@ -119,6 +122,7 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
             "files": project.files,
             "editable": coder.WRITTEN,
             "choices": project.choices,
+            "checklist": checklist.build(spec, project.files, project.step_links),
             "check": project.check_result,
             "repairs_left": project.repairs_left,
             "steps": project.steps,
@@ -205,6 +209,11 @@ def list_recent_runs(db: Db) -> list[RecentRun]:
     ]
 
 
+def _resumed(db: Session, stored: dict) -> dict:
+    earlier = db.get(ExperimentRun, uuid.UUID(stored["run_id"]))
+    return {"run_id": earlier and earlier.id, "seconds": stored["seconds"]}
+
+
 @router.get("/runs/{run_id}")
 def get_run(run: FoundRun, db: Db) -> RunRead:
     target = verdict = plan = None
@@ -228,7 +237,10 @@ def get_run(run: FoundRun, db: Db) -> RunRead:
             "plan_id": plan and plan.id,
             "paper_id": plan and plan.paper_id,
             "metrics": rows(RunMetric),
-            "artifacts": rows(RunArtifact),
+            # Opening a checkpoint runs code that it can contain, so it never leaves the server.
+            "artifacts": [item for item in rows(RunArtifact) if item.name != service.CHECKPOINT],
+            "resumed": run.resumed and _resumed(db, run.resumed),
+            "resume_hash": projects.resumable(db, run),
         }
     )
 
@@ -307,6 +319,26 @@ def get_log(run: FoundRun, offset: int = 0) -> LogRead:
         return LogRead(text="", offset=0)
 
 
+@router.get("/runs/{run_id}/usage")
+def get_usage(run: FoundRun, after: Annotated[int, Query(ge=0)] = 0) -> list[UsagePoint]:
+    """What the container used, measured every few seconds, without the first `after` points."""
+    try:
+        lines = service.usage_path(run.id).read_text("utf-8").split("\n")[after:-1]
+    except FileNotFoundError:
+        return []
+    return [
+        UsagePoint(seconds=seconds, cpus=cpus, memory_mb=memory)
+        for seconds, cpus, memory in map(json.loads, lines)
+    ]
+
+
+@router.post("/runs/{run_id}/resume", status_code=201)
+def resume_run(run: FoundRun, body: ResumeApproval, db: Db) -> RunSummary:
+    """The user approves going on from the last checkpoint. It is a run of its own."""
+    new = attempt(projects.resume_run, db, run, body.content_hash)
+    return RunSummary.model_validate(new)
+
+
 @router.post("/runs/{run_id}/cancel")
 def cancel_run(run: FoundRun, db: Db) -> RunRead:
     service.request_cancel(db, run.id)
@@ -318,7 +350,7 @@ def cancel_run(run: FoundRun, db: Db) -> RunRead:
 def get_run_file(run: FoundRun, name: str, db: Db) -> FileResponse:
     query = select(RunArtifact).where(RunArtifact.run_id == run.id, RunArtifact.name == name)
     path = service.run_dir(run.id) / "artifacts" / name
-    if db.scalar(query) is None or not path.is_file():
+    if name == service.CHECKPOINT or db.scalar(query) is None or not path.is_file():
         raise HTTPException(404, "File not found")
     # Generated code chose the content, so a browser must save it and never display it.
     return FileResponse(

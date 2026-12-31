@@ -99,7 +99,7 @@ def test_no_agent_has_a_tool_that_acts_outside():
     reading = looking | {"read_code", "read_log"}
     finishing = {"answer", "take_notes", "conclude", "finish"}
     handing_on = {"ask_paper", "ask_library", "analyse_paper", "compare_papers"}
-    handing_on |= {"plan_reproduction", "review_run"}
+    handing_on |= {"find_related", "plan_reproduction", "review_run"}
     assert offered == reading | finishing | handing_on
 
 
@@ -236,11 +236,9 @@ def test_the_supervisor_has_limits(client, sessions, fake_llm, workspace, paper_
     fake_llm.answers = [*[ask, LOOK, ANSWER] * 3, use("finish", note="Done.")]
     fake_llm.prompts.clear()
     assert len(goal(client, sessions, workspace)["answers"]) == 3
-    assert (
-        "tools now: ask_paper, analyse_paper, plan_reproduction, review_run, finish."
-        in fake_llm.prompts[6]
-    )
-    assert "tools now: analyse_paper, plan_reproduction, review_run, finish." in fake_llm.prompts[9]
+    others = "analyse_paper, find_related, plan_reproduction, review_run, finish."
+    assert f"tools now: ask_paper, {others}" in fake_llm.prompts[6]
+    assert f"tools now: {others}" in fake_llm.prompts[9]
 
 
 def test_a_goal_that_fails_keeps_what_was_done(client, sessions, fake_llm, workspace):

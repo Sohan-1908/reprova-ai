@@ -21,6 +21,7 @@ from app.experiments.service import execute_run, fail_lost_runs
 from app.ingestion.service import fail_lost_papers, ingest_paper
 from app.jobs import queue
 from app.planning.service import fail_lost_plans
+from app.retrieval.related import fail_lost_searches, find_related
 
 log = logging.getLogger("reprova.worker")
 
@@ -44,6 +45,7 @@ HANDLERS: dict[str, Handler] = {
     "download_dataset": download_dataset,
     "build_project": build_project,
     "agent_run": run_agent,
+    "find_related": find_related,
 }
 RUNS = {"experiment_run"}
 AGENTS = {"agent_run"}
@@ -127,7 +129,13 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     # A run can take an hour and code a few minutes, so questions and goals do not wait for them.
     # The extra threads may die with the process at any time: their jobs are repeated, or closed.
-    others = [fail_lost_papers, fail_lost_plans, fail_lost_downloads, fail_lost_projects]
+    others = [
+        fail_lost_papers,
+        fail_lost_plans,
+        fail_lost_downloads,
+        fail_lost_projects,
+        fail_lost_searches,
+    ]
     for kinds, clean_up in (
         (HANDLERS.keys() - RUNS - AGENTS, others),
         (AGENTS, [fail_lost_agents]),

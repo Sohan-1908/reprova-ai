@@ -10,13 +10,30 @@ from sqlalchemy.orm import Session
 from app.agents import planner
 from app.agents.service import LISTED_PAPERS, forget_paper, title_of
 from app.core.config import get_settings
-from app.db.models import ExperimentPlan, Paper, PaperChunk, PaperSection, PaperStatus, Workspace
+from app.db.models import (
+    ExperimentPlan,
+    Paper,
+    PaperChunk,
+    PaperSection,
+    PaperStatus,
+    RelatedSearch,
+    Workspace,
+)
 from app.db.session import get_db
 from app.experiments.service import remove_files, runs_in
 from app.ingestion import service
 from app.ingestion.arxiv import parse_arxiv_id
+from app.retrieval import related
 from app.retrieval.search import CANDIDATES, search, spread
-from app.schemas.paper import ArxivRequest, FoundPassage, PaperContent, PaperEdit, PaperRead
+from app.schemas.paper import (
+    ArxivRequest,
+    FoundPassage,
+    PaperContent,
+    PaperEdit,
+    PaperRead,
+    RelatedRead,
+    RelatedRequest,
+)
 
 router = APIRouter(tags=["papers"])
 Db = Annotated[Session, Depends(get_db)]
@@ -123,6 +140,34 @@ def get_content(paper: FoundPaper, db: Db) -> PaperContent:
             "chunks": db.scalars(chunks.order_by(PaperChunk.position)).all(),
         }
     )
+
+
+@router.get("/papers/{paper_id}/related")
+def get_related(paper: FoundPaper, db: Db) -> RelatedRead:
+    """The latest search for related papers. Nothing is sent to arXiv before the user asks."""
+    search = db.get(RelatedSearch, paper.id)
+    if search is None:
+        words = related.suggest_words(paper)
+        return RelatedRead(words=words, status=None, error=None, found=[])
+    here = related.in_library(db, paper.workspace_id)
+    return RelatedRead(
+        words=search.words,
+        status=search.status,
+        error=search.error,
+        found=[item | {"paper_id": here.get(item["arxiv_id"])} for item in search.found],
+    )
+
+
+@router.post("/papers/{paper_id}/related", status_code=202)
+def find_related(paper: FoundPaper, body: RelatedRequest, db: Db) -> RelatedRead:
+    """Searches arXiv for these words, in the worker."""
+    if paper.status is not PaperStatus.READY:
+        raise HTTPException(409, "This paper is still being processed")
+    if not related.words(body.words):
+        raise HTTPException(422, "Enter a few words in Latin letters")
+    related.start(db, paper, body.words)
+    db.commit()
+    return get_related(paper, db)
 
 
 @router.get("/papers/{paper_id}/file", response_class=FileResponse)

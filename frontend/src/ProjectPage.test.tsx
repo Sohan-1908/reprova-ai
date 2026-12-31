@@ -34,6 +34,7 @@ const project: Project = {
   files: { "main.py": "main code", "data.py": "data code", "model.py": "model code" },
   editable: ["data.py", "model.py", "tests.py"],
   choices: ["Weights start at zero."],
+  checklist: { steps: [], settings: [] },
   check: { passed: true, problem: null, log: "ok", estimated_seconds: 300 },
   repairs_left: 3,
   steps: [],
@@ -68,6 +69,8 @@ const run: Run = {
   target: { metric: "test accuracy", unit: "percent", reported_value: 92.5 },
   metrics: [{ name: "test accuracy", value: 91.87654, unit: "percent", split: "test" }],
   artifacts: [{ name: "metrics.json", size: 90, sha256: "a" }],
+  resumed: null,
+  resume_hash: null,
 };
 
 type Answer = (init?: RequestInit) => unknown;
@@ -272,4 +275,69 @@ test("changed code shows the change, the difference and the steps", async () => 
   expect(screen.getByRole("link", { name: "Report of the earlier run" }).getAttribute("href")).toBe("/runs/r0/report");
   screen.getByText("1 step by the coding agent");
   screen.getByText(/It shuffles now/);
+});
+
+test("the checklist leads from a step of the plan to its line in the code", async () => {
+  const none = { value: null, assumed: false, places: [] };
+  const problems = vi.spyOn(console, "error");
+  // Browsers return a promise here, and React would take it for a clean-up function.
+  vi.spyOn(Element.prototype, "scrollIntoView").mockReturnValue(Promise.resolve() as never);
+  open("/projects/j1", {
+    "GET /projects/j1": () => ({
+      ...project,
+      files: { "model.py": "import x\n\ndef train():\n    pass", "data.py": "data code" },
+      checklist: {
+        steps: [
+          { ...none, text: "Train with SGD.", places: [{ file: "model.py", line: 3, name: "train" }] },
+          { ...none, text: "Lowercase the text." },
+        ],
+        settings: [{ ...none, text: "epochs", value: 5, assumed: true, places: [{ file: "data.py", line: 1, name: null }] }],
+      },
+    }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "data.py line 1" }));
+  expect(screen.getByLabelText("data.py").querySelector("mark")!.textContent).toBe("data code");
+  fireEvent.click(screen.getByRole("button", { name: "train, model.py line 3" }));
+  const code = screen.getByLabelText("model.py");
+  expect(code.querySelector("mark")!.textContent).toBe("def train():");
+  expect(screen.getByText("No place in the code was found")).toBeTruthy();
+  expect(screen.getByText(/assumed/)).toBeTruthy();
+  cleanup();
+  expect(problems).not.toHaveBeenCalled();
+});
+
+test("a run shows its reported values and what it used, also as numbers", async () => {
+  const log = "epoch 1\n[progress] epoch=1 loss=0.5 lr=0.1\n[progress] epoch=2 lo";
+  const rest = "ss=0.25 lr=nan\n[progress] <b>=1 x=2\n";
+  open("/runs/r1", {
+    "GET /runs/r1": () => run,
+    "GET /runs/r1/log?offset=0": () => ({ text: log, offset: 60 }),
+    "GET /runs/r1/log?offset=60": () => ({ text: rest, offset: 99 }), // cut in the middle of a line
+    "GET /runs/r1/log?offset=99": () => ({ text: "", offset: 99 }),
+    "GET /runs/r1/usage?after=0": () => [
+      { seconds: 3, cpus: 1.5, memory_mb: 300 },
+      { seconds: 6, cpus: 0.5, memory_mb: 200 },
+    ],
+    "GET /runs/r1/usage?after=2": () => [],
+  });
+  const loss = await screen.findByRole("group", { name: /loss Latest: 0.25/ });
+  screen.getByRole("group", { name: /lr Latest: 0.1/ }); // not a number is left out
+  fireEvent.keyDown(loss, { key: "ArrowLeft" });
+  expect(within(loss).getByRole("status").textContent).toBe("0.5 at epoch 1");
+  await screen.findByRole("group", { name: /CPUs Highest: 1.5 of 2/ });
+  screen.getByRole("group", { name: /Memory in MB Highest: 300 of 1024/ });
+  expect(screen.getAllByRole("table")).toHaveLength(4);
+});
+
+test("a stopped run is continued from the state on screen", async () => {
+  const { sent } = open("/runs/r1", {
+    "GET /runs/r1": () => ({ ...run, status: "timed_out", verdict: null, resume_hash: "hash-of-the-state" }),
+    "POST /runs/r1/resume": () => ({ ...run, id: "r2" }),
+    "GET /runs/r2": () => ({ ...run, id: "r2", resumed: { run_id: "r1", seconds: 600 } }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Approve and continue" }));
+  const earlier = await screen.findByRole("link", { name: "an earlier run" });
+  expect(earlier.getAttribute("href")).toBe("/runs/r1");
+  expect(earlier.closest("p")!.textContent).toContain("stopped after 10 minutes");
+  expect(sent).toEqual([["POST /runs/r1/resume", { content_hash: "hash-of-the-state" }]]);
 });

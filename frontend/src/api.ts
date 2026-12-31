@@ -130,6 +130,27 @@ export interface Goal extends AgentRun {
   review: { run_id: string; name: string; status: AgentRun["status"]; verdict: Verdict } | null;
   analysis: { paper: NamedPaper; status: AgentRun["status"] } | null;
   comparison: { id: string; title: string; status: AgentRun["status"] } | null;
+  related: { paper: NamedPaper; status: SearchStatus | null } | null;
+}
+
+export type SearchStatus = "working" | "done" | "failed";
+
+/** The latest search on arXiv for papers close to one paper, the closest first. */
+export interface Related {
+  /** Before the first search, a suggestion. */
+  words: string;
+  status: SearchStatus | null;
+  error: string | null;
+  found: {
+    arxiv_id: string;
+    title: string;
+    authors: string[];
+    abstract: string;
+    year: number;
+    cited: boolean;
+    /** Set if the paper is in the library. */
+    paper_id: string | null;
+  }[];
 }
 
 export interface NamedPaper {
@@ -391,6 +412,20 @@ export interface RunSummary {
   finished_at: string | null;
 }
 
+/** A line of the code. The name is that of the function there. */
+export interface Place {
+  file: string;
+  line: number;
+  name: string | null;
+}
+
+interface ChecklistItem {
+  text: string;
+  value: FieldValue | null;
+  assumed: boolean;
+  places: Place[];
+}
+
 export interface Project extends ProjectSummary {
   name: string;
   paper_id: string;
@@ -398,6 +433,7 @@ export interface Project extends ProjectSummary {
   files: Record<string, string>;
   editable: string[];
   choices: string[];
+  checklist: { steps: ChecklistItem[]; settings: ChecklistItem[] };
   check: {
     passed: boolean;
     problem: string | null;
@@ -441,6 +477,16 @@ export interface Run extends RunSummary {
   target: { metric: string; unit: string; reported_value: number } | null;
   metrics: { name: string; value: number; unit: string; split: string }[];
   artifacts: { name: string; size: number; sha256: string }[];
+  /** The run whose checkpoint this one started from, and how long that had taken. */
+  resumed: { run_id: string | null; seconds: number } | null;
+  /** What an approval to continue this run has to name. None if it cannot be continued. */
+  resume_hash: string | null;
+}
+
+export interface UsagePoint {
+  seconds: number;
+  cpus: number;
+  memory_mb: number;
 }
 
 export interface RecentRun {
@@ -468,6 +514,15 @@ export interface ReportSetting {
   evidence: Evidence[];
 }
 
+/** One part of the question whether the run may be compared with the paper. */
+export interface Condition {
+  name: string;
+  fit: "same" | "unconfirmed" | "changed" | "differs";
+  paper: string | null;
+  run: string;
+  note: string;
+}
+
 export interface Report {
   name: string;
   paper_id: string;
@@ -485,6 +540,8 @@ export interface Report {
   tolerance: number;
   planned_tolerance: number;
   settings: ReportSetting[];
+  /** Missing in reports from before this check. */
+  conditions?: Condition[];
   unread_settings: string[];
   choices: string[];
   limitations: string[];
@@ -584,6 +641,9 @@ export const uploadPaper = (workspaceId: string, file: File) => {
 export const addArxivPaper = (workspaceId: string, url: string) =>
   request<Paper>(`/workspaces/${workspaceId}/papers/from-arxiv`, postJson({ url }));
 export const getPaper = (id: string) => request<Paper>(`/papers/${id}`);
+export const getRelated = (id: string) => request<Related>(`/papers/${id}/related`);
+export const findRelated = (id: string, words: string) =>
+  request<Related>(`/papers/${id}/related`, postJson({ words }));
 export const getPaperContent = (id: string) => request<PaperContent>(`/papers/${id}/content`);
 export const retryPaper = (id: string) => request<Paper>(`/papers/${id}/retry`, { method: "POST" });
 export const deletePaper = (id: string) => request<void>(`/papers/${id}`, { method: "DELETE" });
@@ -697,6 +757,14 @@ export const getRunLog = async (id: string, offset: number) => {
   if (!DEMO) return request<Part>(`/runs/${id}/log?offset=${offset}`);
   return offset ? { text: "", offset } : request<Part>(`/runs/${id}/log`);
 };
+/** What the container used, without the first `after` measurements. */
+export const getRunUsage = async (id: string, after: number) =>
+  DEMO && after
+    ? []
+    : request<UsagePoint[]>(`/runs/${id}/usage${DEMO ? "" : `?after=${after}`}`);
+/** Approves going on from exactly the checkpoint that this hash stands for. */
+export const resumeRun = (id: string, contentHash: string) =>
+  request<RunSummary>(`/runs/${id}/resume`, postJson({ content_hash: contentHash }));
 export const cancelRun = (id: string) => request<Run>(`/runs/${id}/cancel`, { method: "POST" });
 export const deleteRun = (id: string) => request<void>(`/runs/${id}`, { method: "DELETE" });
 export const runFileUrl = (id: string, name: string) => {

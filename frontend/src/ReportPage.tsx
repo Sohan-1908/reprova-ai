@@ -6,6 +6,7 @@ import {
   getReport,
   isWorking,
   reportFileUrl,
+  type Condition,
   type Report,
   type ReportSetting,
 } from "./api";
@@ -13,6 +14,7 @@ import { Comparison } from "./Comparison";
 import { Critic } from "./Critic";
 import { Quotes, show } from "./PlanField";
 import {
+  Badge,
   Card,
   duration,
   PageHead,
@@ -24,6 +26,7 @@ import {
   roundGap,
   RunBadge,
   smallButton,
+  type Tone,
   Trail,
   VerdictBadge,
   when,
@@ -75,6 +78,41 @@ function Settings({ settings, report }: { settings: ReportSetting[]; report: Rep
         </li>
       ))}
     </ul>
+  );
+}
+
+const FITS: Record<Condition["fit"], { label: string; tone: Tone }> = {
+  same: { label: "Same", tone: "good" },
+  unconfirmed: { label: "Not confirmed", tone: "quiet" },
+  changed: { label: "Changed", tone: "warn" },
+  differs: { label: "Different", tone: "bad" },
+};
+
+/** Whether the run measured the same thing as the paper, in the same way. */
+function Fairness({ conditions }: { conditions: Condition[] }) {
+  return (
+    <Card
+      title="Is the comparison fair?"
+      note="Fixed rules check this. A difference makes the result inconclusive, and a change to the plan rules out a full reproduction."
+    >
+      <ul className="divide-y divide-line">
+        {conditions.map((item) => (
+          <li key={item.name} className="break-inside-avoid gap-4 px-4 py-3 sm:flex">
+            <div className="flex shrink-0 items-start justify-between gap-2 sm:w-64">
+              <span className="text-muted">{item.name}</span>
+              <Badge {...FITS[item.fit]} />
+            </div>
+            <div className="mt-1 min-w-0 flex-1 break-words sm:mt-0">
+              {item.paper !== null && item.paper !== item.run && <p>Paper: {item.paper}</p>}
+              <p>
+                {item.paper !== null && item.paper === item.run ? "Both" : "Run"}: {item.run}
+              </p>
+              <p className="text-sm text-muted">{item.note}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -225,6 +263,7 @@ export function ReportPage() {
         )}
       </Card>
 
+      {!!report.conditions?.length && <Fairness conditions={report.conditions} />}
       {assumed.length > 0 && (
         <Card title="Assumed, because it was not found in the paper" note="A different choice could change the result.">
           <Settings settings={assumed} report={report} />

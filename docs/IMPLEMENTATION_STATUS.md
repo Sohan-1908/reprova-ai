@@ -11,12 +11,7 @@
 | 6 Report and polish | Done | Full demo works without mocked steps |
 | 7 Agents | Built and tested; not fully seen with a live AI, gain over the earlier version not measured | Agents choose their own steps, and one run is improved by the critic without help |
 | 8 Library | Built and tested with scripted answers; not seen with a live AI, routing not measured | Papers have a profile, and can be asked and compared with a source for everything |
-| 9 Rest of the blueprint | Not started | See below |
-
-**Milestone 9, still missing from the blueprint:** finding related papers; Precision@k, nDCG and whether
-quotes support the answers; complete planning scores; a check that a run and the paper use the same metric
-and protocol; live CPU and memory use, metric charts during a run and resuming a stopped run; a checklist
-that links each step of the plan to the code.
+| 9 Rest of the blueprint | Built and tested; planning scores still incomplete, new code rules not seen with a live AI | Related papers, fair comparison, live charts, continued runs, checklist, more RAG scores |
 
 After the MVP: login, MLflow, GPU workers, knowledge graph, reading equations and figures, more data
 sources.
@@ -34,6 +29,7 @@ sources.
   agent, a reproduction to the planning agent, a finished run to the critic
 - Ask a question about all papers of a workspace at once, up to the 20 newest. Each quote names its paper
 - Get a profile of a paper, from the problem to the limitations. Every note has a checked quote
+- Search arXiv for papers related to one in the library, and add them with a click
 - Compare two to four papers: a table with a source for each note, what they share and where they differ
 - Find papers by title, author, year or tag, and search inside all of them without an LLM
 - See on the start page what waits for your decision and which papers were added last
@@ -51,6 +47,10 @@ sources.
   the data, and problems go back to the AI to fix
 - Read and edit the code, then approve a run of exactly that code and data. Follow its log, stop it,
   and see the measured value next to the paper's
+- Watch a run: a chart for each value the code reports, CPU and memory use, and the log
+- Continue a stopped or timed-out run from its last checkpoint, with a new approval
+- See for each step and setting of the plan where the code deals with it
+- See in the report whether the comparison is fair: metric, dataset, split, protocol and test examples
 - Every ended run gets a report: a verdict set by fixed rules, the comparison with a chart, assumptions,
   values from the paper with quotes, limitations, other runs and the full record. It can be downloaded
   as Markdown or printed to PDF
@@ -78,7 +78,13 @@ sources.
   the same AI can share its mistakes
 - The time estimate assumes that time grows with the number of rows. For fastText it said 3 to 5
   minutes and the run took 1 to 2
-- A run stopped by a limit keeps its log but not its files, and cannot be resumed
+- A stopped run can only be continued if its code saves checkpoints of at most 24 MB. The fastText demo is
+  larger. The code rules ask the AI to save them, but no live AI has written such code yet
+- The checklist shows where the AI says it does a step, not that it does it well. Code from before
+  Milestone 9 has no links for its steps
+- Whether a comparison is fair is judged from names and counts, not from the contents of the data
+- Related papers are found by words in the title or abstract. arXiv is slow, and sometimes the search fails
+  and has to be started again
 - No OCR: scanned PDFs are refused with an explanation
 - Authors and year are only known for arXiv papers
 - Equations come out as loose symbols, and figures are not read. Powers are kept after numbers
@@ -93,7 +99,8 @@ sources.
 - The critic can be wrong. Code checks that its quote exists and holds the new number, not that it is
   about this setting. It proposes one change at a time and nothing repeats the loop by itself
 - The supervisor's note is not checked against the paper
-- A checked quote proves the words are in the paper, not that they support the statement
+- A checked quote proves the words are in the paper, not that they support the statement. Another AI found
+  34 of 40 saved statements fully supported and 6 partly
 - Groq's free plan is tight for agents. One step takes about 4,000 to 7,000 tokens, of 8,000 a minute and
   200,000 a day per model: roughly 30 steps, or 8 to 10 questions, a day. Plans and code share it
 - Planning reads part of a long paper, so "not found" can also mean "not read". There is no way yet
@@ -105,6 +112,33 @@ sources.
 - Some headings are missed (see below); their text is then filed under the section before
 - Runs of the handwritten sample are never deleted from `storage/runs`. Other runs are deleted by the
   user, or with their code, plan or paper
+
+## Milestone 9, 2026-12-30
+
+- **In a browser, with a real sandbox and handwritten code:** approve a run, watch its charts, stop it after 15
+  seconds, continue it from step 18 of 60 and read the report. This found a crash when leaving the code page after
+  following a checklist link, since fixed and tested. Checked in light and dark, and at phone size.
+- **On the real arXiv:** searches for fastText and LoRA, and "efficient text classification" through the app, took
+  about 10 seconds each and gave sensible papers.
+- **Not seen with a live AI:** code that reports progress, saves checkpoints and names a function per step, and
+  the supervisor choosing the arXiv search. The daily limits were used up.
+
+**Search, more scores** for the 6 passages the AI reads (tuning / held-out):
+
+| Search | Precision | Best possible | nDCG |
+|---|---|---|---|
+| Dense (embeddings) | 0.18 / 0.16 | 0.20 / 0.24 | 0.72 / 0.51 |
+| Keyword (BM25) | 0.19 / 0.17 | 0.20 / 0.24 | 0.83 / 0.60 |
+| Hybrid (both) | 0.18 / 0.18 | 0.20 / 0.24 | 0.79 / 0.61 |
+| **Hybrid + reranker (used)** | 0.19 / 0.19 | 0.20 / 0.24 | 0.79 / 0.68 |
+
+Precision is low because most questions have only one or two labelled passages.
+
+**Do the quotes support the answers?** `evals/rag/support.py` showed `qwen3.8-27b` the 40 statements of the
+saved answers, each with only its quotes: 34 fully supported, 6 partly, none unsupported. As a test of the judge, it
+also got each statement with a quote from another answer on the same paper, and rejected all 40. No person has
+reviewed this. In the 6, a part of the statement was missing from the quote, for example the 2 epochs in
+`lora-3`.
 
 ## Library features, 2026-12-30
 
@@ -119,7 +153,7 @@ written by a live AI yet**.
 - **Live, before the limit:** one attempt at a single goal. The supervisor asked the library three times and
   then started a comparison that nobody wanted. It can now ask the library once per goal, and its rules were
   made clearer. This was not run live again.
-- **To run next:** `python evals/agents/routing.py` scores 24 labelled goals, about 50,000 tokens on the
+- **To run next:** `python evals/agents/routing.py` scores 27 labelled goals, about 50,000 tokens on the
   small model. None is scored so far. The goals and labels were written by an AI, and no person has reviewed
   them.
 
@@ -213,7 +247,11 @@ quotes now show their section.
 first repeated the false number as a second claim, though not the link. After the added rule it gave
 only the real result. One test paper does not prove this is solved.
 
-## Planning scores, 2026-12-29
+## Planning scores, 2026-12-30
+
+**With the final prompts and the main model, three of seven goals are scored** (fastText on AG News, Transformer on
+English to German, and a number that the Adam paper does not report): right target or correctly none 3/3, labelled settings 4/4, others left empty 9/9, no wrong value, extra settings
+5/7. The free daily limit has not allowed the other four yet. The rest of this section is about earlier versions.
 
 Seven cases in `evals/planning/labels.json`: five experiments, and two goals the paper has no number
 for. The labels were written by an AI, and **no person has reviewed them yet**. ResNet and BERT are

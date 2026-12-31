@@ -109,6 +109,12 @@ class AgentStatus(StrEnum):
     FAILED = "failed"
 
 
+class SearchStatus(StrEnum):
+    WORKING = "working"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -230,6 +236,23 @@ class PaperProfile(Base):
     entries: Mapped[list[dict[str, Any]]]  # app.schemas.profile.ProfileEntry
     steps: Mapped[list[dict[str, Any]]]
     model: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class RelatedSearch(Base):
+    """The latest search on arXiv for papers close to this one."""
+
+    __tablename__ = "related_searches"
+
+    paper_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("papers.id", ondelete="CASCADE"), primary_key=True
+    )
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    words: Mapped[str] = mapped_column(Text)  # sent to arXiv
+    status: Mapped[SearchStatus] = mapped_column(str_enum(SearchStatus, "status"))
+    error: Mapped[str | None] = mapped_column(Text)
+    # {arxiv_id, title, authors, abstract, year, cited}, the closest first
+    found: Mapped[list[dict[str, Any]]]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
@@ -452,6 +475,8 @@ class GeneratedProject(Base):
     model: Mapped[str | None] = mapped_column(String(200))
     files: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {name: text}
     choices: Mapped[list[str]] = mapped_column(default=list)  # made by the LLM beyond the plan
+    # {step, file, function}: where the LLM says it does each step of the plan
+    step_links: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
     # {passed, problem, log, estimated_seconds} of the latest files; null until they are checked
     check_result: Mapped[dict[str, Any] | None]
     repairs_left: Mapped[int]
@@ -513,6 +538,8 @@ class ExperimentRun(Base):
     limits: Mapped[dict[str, Any]]
     data: Mapped[dict[str, Any] | None]  # {id, name, content_hash, files} of the dataset
     environment: Mapped[dict[str, Any] | None]
+    # Set if this run continues a stopped one: {run_id, checkpoint (its hash), seconds before}
+    resumed: Mapped[dict[str, Any] | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]

@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, StringConstraints
 
 from app.agents.loop import Step
-from app.db.models import AgentName, AgentStatus, PlanStatus, Verdict
+from app.db.models import AgentName, AgentStatus, PlanStatus, SearchStatus, Verdict
 from app.schemas.chat import ExchangeRead
 from app.schemas.plan import FromTable
 
@@ -66,6 +66,11 @@ class GoalComparison(BaseModel):
     status: AgentStatus
 
 
+class GoalRelated(BaseModel):
+    paper: NamedPaper
+    status: SearchStatus
+
+
 class GoalRead(AgentRunRead):
     """A goal with what came of it, as far as it still exists."""
 
@@ -75,6 +80,7 @@ class GoalRead(AgentRunRead):
     review: GoalReview | None
     analysis: GoalAnalysis | None
     comparison: GoalComparison | None
+    related: GoalRelated | None
 
 
 class AgentStats(BaseModel):

@@ -138,7 +138,7 @@ test("a goal shows the agents at work, and then what came of it", async () => {
   const search = { agent: "research", tool: "search_paper", why: null, input: { query: "learning rate" }, outcome: "passages 1, 2" };
   const goal: Goal = {
     id: "g1", goal: "Find the rate", status: "running", steps: [step, search], result: null, error: null,
-    created_at: "2026-01-01T00:00:00Z", note: "", answers: [], plan: null, review: null, analysis: null, comparison: null,
+    created_at: "2026-01-01T00:00:00Z", note: "", answers: [], plan: null, review: null, analysis: null, comparison: null, related: null,
   };
   const sent: unknown[] = [];
   open((path, init) => {

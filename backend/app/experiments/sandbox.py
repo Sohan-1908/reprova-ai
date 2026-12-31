@@ -32,6 +32,8 @@ OUTPUT_MB = 64
 MAX_OUTPUT_FILES = 100
 MAX_LOG_BYTES = 5 * MB
 BACKSTOP_GRACE_SECONDS = 30
+STOP_GRACE_SECONDS = 15  # for a stopped container to hand over its files
+USAGE_SECONDS = 3  # between two measurements, each of which takes one or two itself
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,98}[A-Za-z0-9_-]|[A-Za-z0-9_]")
 WINDOWS_DEVICE = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)
 
@@ -52,6 +54,20 @@ class SandboxResult:
     outcome: Outcome
     exit_code: int
     files: dict[str, bytes]
+
+
+@dataclass(frozen=True)
+class Usage:
+    seconds: float  # since the start
+    cpus: float
+    memory_mb: float
+
+
+UNITS = {
+    "B": 1,
+    **{f"{p}B": 1000**n for n, p in enumerate("KMGT", start=1)},
+    **{f"{p}iB": 1024**n for n, p in enumerate("KMGT", start=1)},
+}
 
 
 def _docker(*args: str, timeout: float = 60) -> str:
@@ -120,6 +136,7 @@ def _create_args(
     limits: ResourceLimits,
     data_dir: Path | None,
     script: str,
+    checkpoint_dir: Path | None = None,
 ) -> list[str]:
     memory = f"{limits.memory_mb}m"
     tmpfs = "rw,noexec,nosuid,nodev"
@@ -146,6 +163,8 @@ def _create_args(
     ]
     if data_dir is not None:
         args.append(_mount(data_dir, "/data"))
+    if checkpoint_dir is not None:
+        args.append(_mount(checkpoint_dir, "/checkpoint"))
     # Docker copies proxy settings, which may hold credentials, from the user's client config.
     for name in ("http_proxy", "https_proxy", "ftp_proxy", "no_proxy", "all_proxy"):
         args += [f"--env={name}=", f"--env={name.upper()}="]
@@ -202,13 +221,18 @@ def run_sandboxed(
     is_cancelled: Callable[[], bool] = lambda: False,
     *,
     data_dir: Path | None = None,
+    checkpoint_dir: Path | None = None,
     script: str = "main.py",
+    on_usage: Callable[[Usage], None] | None = None,
 ) -> SandboxResult:
-    """Run `script` from `code_dir`, which sees `data_dir` as /data."""
+    """Run `script` from `code_dir`, which sees `data_dir` as /data.
+
+    `on_usage` gets what the container uses every few seconds, from another thread.
+    """
     name = container_name(run_id)
     try:
-        _docker(*_create_args(run_id, image, code_dir, limits, data_dir, script))
-        return _run_created(name, limits, log_path, is_cancelled)
+        _docker(*_create_args(run_id, image, code_dir, limits, data_dir, script, checkpoint_dir))
+        return _run_created(name, limits, log_path, is_cancelled, on_usage)
     finally:
         try:
             remove_container(run_id)
@@ -216,8 +240,34 @@ def run_sandboxed(
             log.exception("could not remove container %s", name)
 
 
+def read_usage(line: str) -> tuple[float, float]:
+    """CPUs in use and MB of memory, from `docker stats --format json`."""
+    found = json.loads(line)
+    amount = re.fullmatch(r"([\d.]+)\s*([KMGT]?i?B)", found["MemUsage"].split("/")[0].strip())
+    if amount is None:
+        raise ValueError("unknown amount of memory")
+    return float(found["CPUPerc"].rstrip("%")) / 100, float(amount[1]) * UNITS[amount[2]] / MB
+
+
+def _watch(name: str, on_usage: Callable[[Usage], None], ended: threading.Event) -> None:
+    """Measure until the container ends. A problem here must not touch the run."""
+    started = time.monotonic()
+    while not ended.wait(USAGE_SECONDS if time.monotonic() - started > USAGE_SECONDS else 0.5):
+        try:
+            line = _docker("stats", "--no-stream", "--format", "{{json .}}", name, timeout=10)
+            cpus, memory = read_usage(line)
+            if memory > 0:  # it has just ended, or not started yet
+                on_usage(Usage(round(time.monotonic() - started, 1), cpus, memory))
+        except (SandboxError, ValueError, KeyError, OSError):
+            log.debug("could not measure %s", name)
+
+
 def _run_created(
-    name: str, limits: ResourceLimits, log_path: Path, is_cancelled: Callable[[], bool]
+    name: str,
+    limits: ResourceLimits,
+    log_path: Path,
+    is_cancelled: Callable[[], bool],
+    on_usage: Callable[[Usage], None] | None = None,
 ) -> SandboxResult:
     stopped: Outcome | None = None
     output = io.BytesIO()
@@ -239,6 +289,9 @@ def _run_created(
                 args=(process.stderr, log_file, MAX_LOG_BYTES, b"\n[log truncated]\n"),
             ),
         ]
+        ended = threading.Event()
+        if on_usage is not None:
+            readers.append(threading.Thread(target=_watch, args=(name, on_usage, ended)))
         for reader in readers:
             reader.start()
         try:
@@ -252,7 +305,10 @@ def _run_created(
                     stopped = Outcome.TIMED_OUT
                 elif is_cancelled():
                     stopped = Outcome.CANCELLED
+            if stopped is not None:
+                _end_early(name, process)
         finally:
+            ended.set()
             if process.poll() is None:
                 try:
                     _docker("kill", name)
@@ -270,7 +326,24 @@ def _run_created(
         raise SandboxError(f"The container could not start: {state['Error']}")
     exit_code = state["ExitCode"]
     if stopped is not None:
-        return SandboxResult(stopped, exit_code, {})
+        return SandboxResult(stopped, exit_code, _saved(output))
     if state["OOMKilled"] and exit_code != 0:
-        return SandboxResult(Outcome.OUT_OF_MEMORY, exit_code, {})
+        return SandboxResult(Outcome.OUT_OF_MEMORY, exit_code, _saved(output))
     return SandboxResult(Outcome.EXITED, exit_code, read_output(output.getvalue()))
+
+
+def _end_early(name: str, process: subprocess.Popen) -> None:
+    """Ask the container to stop its script and hand over its files. It is killed if it does not."""
+    try:
+        _docker("kill", "--signal=TERM", name)
+        process.wait(timeout=STOP_GRACE_SECONDS)
+    except (SandboxError, subprocess.TimeoutExpired):
+        log.info("%s did not stop by itself", name)
+
+
+def _saved(output: io.BytesIO) -> dict[str, bytes]:
+    """The files of a run that did not end by itself, if they arrived whole."""
+    try:
+        return read_output(output.getvalue()) if output.getvalue() else {}
+    except SandboxError:
+        return {}

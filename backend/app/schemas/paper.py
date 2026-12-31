@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.db.models import ChunkType, PaperSource, PaperStatus
+from app.db.models import ChunkType, PaperSource, PaperStatus, SearchStatus
 from app.ingestion.pdf import Region
 
 
@@ -37,6 +37,27 @@ class PaperEdit(BaseModel):
         list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]],
         Field(max_length=10),
     ]
+
+
+class RelatedRequest(BaseModel):
+    words: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+
+
+class RelatedPaper(BaseModel):
+    arxiv_id: str
+    title: str
+    authors: list[str]
+    abstract: str
+    year: int
+    cited: bool  # by the paper it was found for
+    paper_id: uuid.UUID | None = None  # if it is in the library already
+
+
+class RelatedRead(BaseModel):
+    words: str  # of the latest search, or a suggestion for the first
+    status: SearchStatus | None  # none before the first search
+    error: str | None
+    found: list[RelatedPaper]
 
 
 class FoundPassage(BaseModel):

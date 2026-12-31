@@ -7,6 +7,7 @@ from pydantic import BaseModel, StringConstraints
 from app.agents.coder import MAX_FILE_CHARS
 from app.agents.loop import Step
 from app.db.models import DatasetStatus, ProjectStatus, RunStatus, Verdict
+from app.experiments.checklist import Checklist
 from app.schemas.experiment import ResourceLimits
 from app.schemas.plan import FromTable
 
@@ -97,6 +98,7 @@ class ProjectRead(ProjectSummary):
     files: dict[str, str]
     editable: list[str]
     choices: list[str]
+    checklist: Checklist  # from the plan to the places in the code
     check: CheckRead | None
     repairs_left: int
     steps: list[Step]  # what the coding agent did
@@ -128,6 +130,15 @@ class Target(BaseModel):
     reported_value: float
 
 
+class ResumeApproval(BaseModel):
+    content_hash: str  # of the code, data and checkpoint
+
+
+class ResumedRead(BaseModel):
+    run_id: uuid.UUID | None  # none if that run was deleted
+    seconds: float  # before this run
+
+
 class RunRead(RunSummary):
     name: str
     project_id: uuid.UUID | None
@@ -144,6 +155,14 @@ class RunRead(RunSummary):
     target: Target | None
     metrics: list[MetricRead]
     artifacts: list[ArtifactRead]
+    resumed: ResumedRead | None  # the earlier run that this one continued
+    resume_hash: str | None  # what an approval to continue this run names, if that is possible
+
+
+class UsagePoint(BaseModel):
+    seconds: float  # since the start of the run
+    cpus: float
+    memory_mb: float
 
 
 class LogRead(BaseModel):

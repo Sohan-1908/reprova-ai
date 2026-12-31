@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
@@ -11,8 +11,10 @@ import {
   isBuilding,
   retryProject,
   type Limits,
+  type Place,
   type Project,
 } from "./api";
+import { Checklist } from "./Checklist";
 import { Steps } from "./Steps";
 import {
   Card,
@@ -30,17 +32,22 @@ import {
   when,
 } from "./ui";
 
-const ORDER = ["model.py", "data.py", "tests.py", "config.json", "README.md", "main.py", "check.py"];
+const ORDER = ["model.py", "data.py", "tests.py", "config.json", "README.md", "main.py", "progress.py", "check.py"];
 const codeBox = "w-full overflow-auto p-4 font-mono text-[13px] leading-5";
 
 function Files({
   project,
+  place,
+  onPick,
   busy,
   editing,
   onEdit,
   onSave,
 }: {
   project: Project;
+  /** The file on show, and the line to point out. */
+  place: { file: string; line?: number };
+  onPick: (file: string) => void;
   busy: boolean;
   editing: boolean;
   onEdit: (open: boolean) => void;
@@ -49,12 +56,17 @@ function Files({
   const names = Object.keys(project.files).sort(
     (a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99),
   );
-  const [picked, setPicked] = useState("model.py");
   const [draft, setDraft] = useState("");
-  const name = names.includes(picked) ? picked : names[0]!;
+  const name = names.includes(place.file) ? place.file : names[0]!;
   const text = project.files[name]!;
   const byAi = project.editable.includes(name);
   const canEdit = byAi && !isBuilding(project) && !project.outdated;
+  const lines = text.split("\n");
+  const marked = name === place.file && place.line ? place.line - 1 : null;
+  const mark = useRef<HTMLElement>(null);
+  useEffect(() => {
+    mark.current?.scrollIntoView({ block: "center" }); // gives a promise, which must not be returned
+  }, [place]);
 
   return (
     <Card
@@ -69,7 +81,7 @@ function Files({
                 type="button"
                 disabled={editing}
                 aria-pressed={file === name}
-                onClick={() => setPicked(file)}
+                onClick={() => onPick(file)}
                 className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm disabled:opacity-50 ${file === name ? "bg-accent-tint font-medium text-accent" : "hover:bg-inset"}`}
               >
                 {file}
@@ -115,7 +127,17 @@ function Files({
         ) : (
           <div className="min-w-0 flex-1">
             <pre tabIndex={0} aria-label={name} className={`${codeBox} max-h-[36rem]`}>
-              {text}
+              {marked === null ? (
+                text
+              ) : (
+                <>
+                  {lines.slice(0, marked).map((line) => `${line}\n`)}
+                  <mark ref={mark} className="block w-fit min-w-full bg-warn-tint text-ink">
+                    {lines[marked] || " "}
+                  </mark>
+                  {lines.slice(marked + 1).join("\n")}
+                </>
+              )}
             </pre>
             {canEdit && (
               <div className="border-t border-line p-3">
@@ -307,6 +329,7 @@ export function ProjectPage() {
   const queryClient = useQueryClient();
   const key = ["project", projectId];
   const [editing, setEditing] = useState(false);
+  const [place, setPlace] = useState<Pick<Place, "file"> & Partial<Place>>({ file: "model.py" });
   const query = useQuery({
     queryKey: key,
     queryFn: () => getProject(projectId),
@@ -455,9 +478,14 @@ export function ProjectPage() {
           </ul>
         </Card>
       )}
+      {!isBuilding(project) && (
+        <Checklist checklist={project.checklist} onOpen={editing ? null : setPlace} />
+      )}
       {Object.keys(project.files).length > 0 && (
         <Files
           project={project}
+          place={place}
+          onPick={(file) => setPlace({ file })}
           busy={busy}
           editing={editing}
           onEdit={setEditing}

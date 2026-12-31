@@ -193,6 +193,42 @@
    ]
   },
   {
+   "id": "related-1",
+   "goal": "Find me papers similar to LoRA",
+   "accept": [
+    {
+     "tool": "find_related",
+     "papers": [
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "related-2",
+   "goal": "is there newer work on fast text classification that I do not have yet?",
+   "accept": [
+    {
+     "tool": "find_related",
+     "papers": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "related-3",
+   "goal": "What else should I read about pre-trained language models?",
+   "accept": [
+    {
+     "tool": "find_related",
+     "papers": [
+      3
+     ]
+    }
+   ]
+  },
+  {
    "id": "plan-1",
    "goal": "Reproduce the AG News accuracy of fastText with bigrams",
    "accept": [

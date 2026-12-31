@@ -111,5 +111,7 @@
    "size": 26,
    "sha256": "d0b5f0b8c48cad6871c2f63e06e992d150e77682ceac6da1440e90593194bd7f"
   }
- ]
+ ],
+ "resumed": null,
+ "resume_hash": null
 }

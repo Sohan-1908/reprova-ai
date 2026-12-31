@@ -11,6 +11,7 @@ from pathlib import Path
 import data
 import model
 import numpy as np
+import progress
 
 config = json.loads(Path("config.json").read_text("utf-8"))
 random.seed(config["training"]["seed"])
@@ -34,4 +35,6 @@ if in_percent and target["higher_is_better"] and 0 < value <= 1:
 
 metric = {"name": target["metric"][:100], "unit": target["unit"][:100], "split": "test"}
 Path("/output/metrics.json").write_text(json.dumps({"metrics": [metric | {"value": value}]}))
-Path("/output/timing.json").write_text(json.dumps({"seconds": seconds}))
+facts = {"seconds": seconds, "train_examples": len(train), "test_examples": len(test)}
+Path("/output/timing.json").write_text(json.dumps(facts))
+progress.finished()

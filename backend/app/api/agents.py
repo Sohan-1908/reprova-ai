@@ -28,6 +28,7 @@ from app.db.models import (
     Paper,
     PaperProfile,
     PaperStatus,
+    RelatedSearch,
     RunReport,
 )
 from app.db.session import get_db
@@ -42,6 +43,7 @@ from app.schemas.agents import (
     GoalCreate,
     GoalPlan,
     GoalRead,
+    GoalRelated,
     GoalReview,
     NamedPaper,
 )
@@ -182,6 +184,11 @@ def _goal(db: Session, work: AgentRun) -> GoalRead:
         if made := db.get(Comparison, uuid.UUID(id)):
             status = service.latest(db, AgentRun.comparison_id == made.id)
             comparison = GoalComparison(id=made.id, title=status.goal, status=status.status)
+    related = None
+    if id := result.get("related_id"):
+        if search := db.get(RelatedSearch, uuid.UUID(id)):
+            paper = db.get_one(Paper, search.paper_id)
+            related = GoalRelated(paper=_named(paper), status=search.status)
     return GoalRead(
         **AgentRunRead.model_validate(work).model_dump(),
         note=result.get("note", ""),
@@ -190,6 +197,7 @@ def _goal(db: Session, work: AgentRun) -> GoalRead:
         review=review,
         analysis=analysis,
         comparison=comparison,
+        related=related,
     )
 
 

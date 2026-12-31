@@ -16,6 +16,7 @@ const TOOLS: Record<string, [string, string?]> = {
   ask_library: ["Ask all papers", "question"],
   analyse_paper: ["Send a paper to the analyst"],
   compare_papers: ["Compare papers", "focus"],
+  find_related: ["Look for related papers on arXiv", "words"],
   search_library: ["Search the papers", "query"],
   take_notes: ["Take notes"],
   profile_paper: ["Have the analyst read", "paper"],

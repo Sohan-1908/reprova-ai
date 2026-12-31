@@ -38,11 +38,13 @@ from app.db.models import (
     Job,
     JobStatus,
     ProjectStatus,
+    RunArtifact,
     RunReport,
     RunStatus,
 )
 from app.db.session import get_sessionmaker
-from app.experiments import datasets, sandbox, service
+from app.experiments import checklist, datasets, sandbox, service
+from app.experiments.fairness import read_facts
 from app.jobs import queue
 from app.planning import service as plans
 from app.planning.service import InvalidEdit, PlanConflict, is_approved
@@ -136,6 +138,7 @@ def improve(db: Session, run: ExperimentRun, base: dict[str, str], seen: str) ->
         raise PlanConflict("The plan was changed after this run, so the change no longer fits it.")
     measured = Report.model_validate(report.content).measured_value
     dataset_id, choices, edited, model = old.dataset_id, old.choices, old.edited_files, old.model
+    links = old.step_links
     if change.kind == "setting":
         _change_setting(db, plan, change)
         plan = db.get_one(ExperimentPlan, plan.id, with_for_update=True)
@@ -149,6 +152,7 @@ def improve(db: Session, run: ExperimentRun, base: dict[str, str], seen: str) ->
         repairs_left=MAX_REPAIRS,
         files=coder.fixed_files(spec, evidence, choices) | base,
         choices=choices,
+        step_links=links,
         edited_files=edited,
         model=model,
         change={
@@ -223,15 +227,7 @@ def start_run(
     """The user's approval of one run. `seen` is the code and data they were looking at."""
     _lock(db, project, ProjectStatus.REVIEW)
     dataset = _same(db, project, seen)
-    plan = db.get_one(ExperimentPlan, project.plan_id, with_for_update=True)
-    if not is_approved(db, plan) or plan.content_hash != project.plan_hash:
-        raise PlanConflict("The plan was changed after this code was written. Write new code.")
-    active = select(ExperimentRun.id).where(
-        ExperimentRun.project_id == project.id,
-        ExperimentRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
-    )
-    if db.scalar(active.limit(1)):
-        raise PlanConflict("This code is already running.")
+    plan = _runnable(db, project)
     try:
         run = service.queue_run(
             db,
@@ -253,6 +249,88 @@ def start_run(
         raise InvalidEdit(f"{exc}.") from exc
     db.commit()
     return run
+
+
+STOPPED = (RunStatus.CANCELLED, RunStatus.TIMED_OUT)
+
+
+def resumable(db: Session, run: ExperimentRun) -> str | None:
+    """The hash that an approval to continue this run names, or None if that is not possible.
+
+    It covers the code and data that were approved before, and the checkpoint.
+    """
+    if run.status not in STOPPED or run.project_id is None:
+        return None
+    checkpoint = _checkpoint(db, run)
+    project = db.get_one(GeneratedProject, run.project_id)
+    plan = db.get_one(ExperimentPlan, project.plan_id)
+    if (
+        checkpoint is None
+        or project.status is not ProjectStatus.REVIEW
+        or content_hash(project, db.get_one(Dataset, project.dataset_id)) != run.approved_hash
+        or not is_approved(db, plan)
+        or plan.content_hash != project.plan_hash
+    ):
+        return None
+    return hashlib.sha256(f"{run.approved_hash} {checkpoint.sha256}".encode()).hexdigest()
+
+
+def _checkpoint(db: Session, run: ExperimentRun) -> RunArtifact | None:
+    return db.scalar(
+        select(RunArtifact).where(
+            RunArtifact.run_id == run.id, RunArtifact.name == service.CHECKPOINT
+        )
+    )
+
+
+def resume_run(db: Session, run: ExperimentRun, seen: str) -> ExperimentRun:
+    """The user's approval to continue a stopped run, with the same code, data and limits."""
+    project = db.get_one(GeneratedProject, run.project_id) if run.project_id else None
+    if project is not None:
+        db.refresh(project, with_for_update=True)
+    if project is None or resumable(db, run) != seen:
+        raise PlanConflict("This run cannot be continued. Its code or plan may have changed.")
+    _runnable(db, project)
+    checkpoint = _checkpoint(db, run)
+    seconds = (run.finished_at - run.started_at).total_seconds() if run.started_at else 0
+    new = service.queue_run(
+        db,
+        run.name,
+        project.files,
+        run.config,
+        ResourceLimits.model_validate(run.limits),
+        project_id=project.id,
+        approved_hash=run.approved_hash,
+        edited_files=run.edited_files,
+        data=run.data,
+        resumed={
+            "run_id": str(run.id),
+            "checkpoint": checkpoint.sha256,
+            "seconds": seconds + (run.resumed or {}).get("seconds", 0),
+        },
+    )
+    try:
+        service.hand_over_checkpoint(run, new.id, checkpoint.sha256)
+    except (OSError, ValueError) as exc:
+        db.rollback()
+        service.remove_files([new.id])
+        raise PlanConflict("The checkpoint of this run is missing or was changed.") from exc
+    db.commit()
+    return new
+
+
+def _runnable(db: Session, project: GeneratedProject) -> ExperimentPlan:
+    """The approved plan of code that may start running now."""
+    plan = db.get_one(ExperimentPlan, project.plan_id, with_for_update=True)
+    if not is_approved(db, plan) or plan.content_hash != project.plan_hash:
+        raise PlanConflict("The plan was changed after this code was written. Write new code.")
+    active = select(ExperimentRun.id).where(
+        ExperimentRun.project_id == project.id,
+        ExperimentRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
+    )
+    if db.scalar(active.limit(1)):
+        raise PlanConflict("This code is already running.")
+    return plan
 
 
 def build_project(payload: dict[str, Any]) -> None:
@@ -315,6 +393,7 @@ def _advance(project_id: uuid.UUID) -> bool:
             "files": coder.fixed_files(spec, evidence, choices)
             | {"data.py": written.data_py, "model.py": written.model_py},
             "choices": choices,
+            "step_links": checklist.valid_links(written.steps, len(spec.implementation_steps)),
             "model": get_settings().llm_model,
         }
         step = _step("write_code", _lines(values["files"], "data.py", "model.py"))
@@ -396,7 +475,7 @@ def _check(project: GeneratedProject, dataset: Dataset, spec: ExperimentSpec) ->
 
     status, error, _ = service.judge(limits, outcome)
     passed = status is RunStatus.COMPLETED
-    seconds = _seconds(outcome.files.get("timing.json")) if passed else None
+    seconds = read_facts(outcome.files.get("timing.json")).get("seconds") if passed else None
     estimate = None if seconds is None else seconds * factor
     problems = []
     if not passed:
@@ -414,16 +493,6 @@ def _check(project: GeneratedProject, dataset: Dataset, spec: ExperimentSpec) ->
         "log": text[-LOG_CHARS:],
         "estimated_seconds": estimate,
     }
-
-
-def _seconds(content: bytes | None) -> float | None:
-    """The code could have written anything here."""
-    try:
-        seconds = json.loads(content or b"")["seconds"]
-    except (ValueError, KeyError, TypeError, RecursionError):
-        return None
-    valid = isinstance(seconds, int | float) and 0 <= seconds < 10**6
-    return float(seconds) if valid else None
 
 
 def _fail(which: Any, error: str) -> None:

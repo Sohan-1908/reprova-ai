@@ -54,6 +54,8 @@ const entry = {
 };
 const noted = { entries: [entry], steps: [], model: "m", created_at: "2026-01-01T00:00:00Z" };
 let analyses: object[];
+let related: object[] = [];
+let sent: [string, unknown][] = [];
 
 function open(path: string, status = "ready") {
   const routes = [{ path: "/papers/:paperId", element: <PaperPage /> }];
@@ -61,6 +63,9 @@ function open(path: string, status = "ready") {
     const url = String(input);
     if (url.endsWith("/analysis"))
       return Response.json(init?.method ? {} : analyses.length > 1 ? analyses.shift() : analyses[0]);
+    if (init?.body) sent.push([url, JSON.parse(String(init.body))]);
+    if (url.endsWith("/related"))
+      return Response.json(related.length > 1 ? related.shift() : related[0]);
     if (url.endsWith("/conversations")) return Response.json([]);
     if (url.endsWith("/chat/settings"))
       return Response.json({ provider: "Groq", model: "m", ready: true });
@@ -121,4 +126,39 @@ test("an analysis that stopped says why, and keeps the profile", async () => {
   await screen.findByText("Limit reached");
   screen.getByText("It reaches 92.5%.");
   screen.getByRole("button", { name: "Read it again" });
+});
+
+test("related papers are searched with the words on screen, and can be added", async () => {
+  const item = {
+    arxiv_id: "2001.00002",
+    title: "A Near Paper",
+    authors: ["A", "B", "C", "D"],
+    abstract: "Close.",
+    year: 2020,
+    cited: true,
+    paper_id: null,
+  };
+  const before = { words: "text classification", status: null, error: null, found: [] };
+  const done = { ...before, words: "short text", status: "done" };
+  sent = [];
+  related = [
+    before,
+    { ...before, status: "working" },
+    { ...done, found: [item] },
+    { ...done, found: [{ ...item, paper_id: "q" }] },
+  ];
+  open("/papers/p?tab=related");
+  const words = await screen.findByLabelText<HTMLInputElement>("Words to search for");
+  expect(words.value).toBe("text classification");
+  fireEvent.change(words, { target: { value: "short text" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search arXiv" }));
+  await screen.findByRole("status");
+  const add = await screen.findByRole("button", { name: /Add “A Near Paper”/ }, { timeout: 3000 });
+  screen.getByText(/A, B, C and others · 2020 · Cited by this paper/);
+  fireEvent.click(add);
+  expect((await screen.findByRole("link", { name: "In your library" })).getAttribute("href")).toBe("/papers/q");
+  expect(sent).toEqual([
+    ["/api/papers/p/related", { words: "short text" }],
+    ["/api/workspaces/w/papers/from-arxiv", { url: "2001.00002" }],
+  ]);
 });

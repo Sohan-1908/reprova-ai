@@ -29,6 +29,7 @@ KINDS = {
     "all": "A question about several papers",
     "overview": "An overview of a paper",
     "compare": "A comparison",
+    "related": "A search for other papers",
     "plan": "A reproduction",
     "run": "A question about a run",
     "none": "Something it cannot do",
@@ -63,6 +64,7 @@ def attempt(goal: dict) -> dict:
         compare=lambda i, focus: begin(
             "compare_papers", "being compared", papers=sorted(n + 1 for n in i)
         ),
+        related=lambda i, words: begin("find_related", "being searched", papers=[i + 1]),
         plan=lambda i, text: begin("plan_reproduction", "being planned", papers=[i + 1]),
         review=lambda i: begin("review_run", "the critic is on it", run=i + 1),
     )

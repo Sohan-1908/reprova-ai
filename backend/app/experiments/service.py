@@ -31,9 +31,16 @@ from app.schemas.metrics import Metric, MetricsFile
 
 log = logging.getLogger("reprova.experiments")
 
+CHECKPOINT = "checkpoint.pkl"  # written by sandbox/template/progress.py; only ever opened there
+
 
 def run_dir(run_id: uuid.UUID) -> Path:
     return get_settings().storage_dir / "runs" / str(run_id)
+
+
+def usage_path(run_id: uuid.UUID) -> Path:
+    """One JSON list per line: seconds since the start, CPUs, MB of memory."""
+    return run_dir(run_id) / "usage.jsonl"
 
 
 def hash_code(code_dir: Path) -> str:
@@ -108,6 +115,17 @@ def queue_run(
     db.add(run)
     db.flush()
     return run
+
+
+def hand_over_checkpoint(old: ExperimentRun, new_id: uuid.UUID, expected: str) -> None:
+    """Copy the checkpoint of a stopped run into the folder of the run that continues it."""
+    content = (run_dir(old.id) / "artifacts" / CHECKPOINT).read_bytes()
+    if hashlib.sha256(content).hexdigest() != expected:
+        raise ValueError("The checkpoint of the earlier run was changed")
+    folder = run_dir(new_id) / "checkpoint"
+    folder.mkdir(parents=True)
+    (folder / CHECKPOINT).write_bytes(content)
+    datasets.make_readable(folder)
 
 
 def request_cancel(db: Session, run_id: uuid.UUID) -> None:
@@ -208,10 +226,22 @@ def _execute(run: ExperimentRun) -> tuple[dict[str, Any], list[RunMetric], list[
     if run.data is not None:
         datasets.verify(run.data["id"], run.data["files"])
         data_dir = datasets.folder(run.data["id"])
+    checkpoint_dir = None
+    if run.resumed is not None:
+        checkpoint_dir = directory / "checkpoint"
+        content = (checkpoint_dir / CHECKPOINT).read_bytes()
+        if hashlib.sha256(content).hexdigest() != run.resumed["checkpoint"]:
+            raise ValueError("The checkpoint changed after the approval, so nothing was executed")
     # Checked last, so the code that runs is the code that was approved.
     if hash_code(code_dir) != run.code_hash:
         raise ValueError("The code changed after the run was created, so it was not executed")
     limits = ResourceLimits.model_validate(run.limits)
+
+    def record(usage: sandbox.Usage) -> None:
+        with open(usage_path(run.id), "a", encoding="utf-8", newline="\n") as file:
+            row = [usage.seconds, round(usage.cpus, 3), round(usage.memory_mb, 1)]
+            file.write(json.dumps(row) + "\n")
+
     outcome = sandbox.run_sandboxed(
         str(run.id),
         image,
@@ -220,6 +250,8 @@ def _execute(run: ExperimentRun) -> tuple[dict[str, Any], list[RunMetric], list[
         directory / "log.txt",
         is_cancelled,
         data_dir=data_dir,
+        checkpoint_dir=checkpoint_dir,
+        on_usage=record,
     )
 
     artifacts = []

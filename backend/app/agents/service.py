@@ -49,6 +49,7 @@ from app.experiments import report as reports
 from app.experiments.service import run_dir
 from app.jobs import queue
 from app.planning import service as plans
+from app.retrieval import related
 from app.schemas.experiment import ExperimentSpec
 from app.schemas.profile import ComparedPaper, ProfileEntry
 from app.schemas.report import Report
@@ -396,7 +397,13 @@ def _earlier_changes(db: Session, project: GeneratedProject) -> list[str]:
 
 def _supervise(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
     result.update(
-        note="", answers=[], plan_id=None, review_id=None, analysis_id=None, comparison_id=None
+        note="",
+        answers=[],
+        plan_id=None,
+        review_id=None,
+        analysis_id=None,
+        comparison_id=None,
+        related_id=None,
     )
     with get_sessionmaker()() as db:
         papers = db.scalars(
@@ -449,6 +456,17 @@ def _supervise(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
             db.commit()
         return "the papers are being compared; the table will open from here"
 
+    def find_related(index: int, words: str | None) -> str:
+        with get_sessionmaker()() as db:
+            paper = db.get_one(Paper, paper_ids[index])
+            words = words if words and related.words(words) else related.suggest_words(paper)
+            if not words:
+                raise Refused("say in Latin letters what to search for")
+            related.start(db, paper, words)
+            result["related_id"] = str(paper.id)
+            db.commit()
+        return "arXiv is being searched; the list will be on the page of the paper"
+
     def plan(index: int, goal: str) -> str:
         with get_sessionmaker()() as db:
             made = plans.create(db, db.get_one(Paper, paper_ids[index]), goal)
@@ -465,7 +483,7 @@ def _supervise(work: AgentRun, watch: Watcher, result: dict[str, Any]) -> None:
             db.commit()
         return "the critic is looking into it; its findings will be in the report of the run"
 
-    hands = Hands(ask, ask_all, analyse, compare, plan, review)
+    hands = Hands(ask, ask_all, analyse, compare, find_related, plan, review)
     supervisor = Supervisor(work.goal, listed_papers, listed_runs, hands, watch, MAX_WAIT)
     supervisor.run()
     watch(supervisor.trail)

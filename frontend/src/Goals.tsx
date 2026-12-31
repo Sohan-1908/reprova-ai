@@ -121,6 +121,23 @@ function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
           </span>
         </p>
       )}
+      {goal.related && (
+        <p>
+          <Link
+            to={`/papers/${goal.related.paper.id}?tab=related`}
+            className="font-medium text-accent hover:underline"
+          >
+            Open the related papers: {goal.related.paper.title}
+          </Link>{" "}
+          <span className="text-soft">
+            {goal.related.status === "working"
+              ? "arXiv is being searched."
+              : goal.related.status === "failed"
+                ? "The search did not work."
+                : "The search is done."}
+          </span>
+        </p>
+      )}
       {goal.note && <p className="max-w-prose text-soft">{goal.note}</p>}
       {!working && <Steps steps={goal.steps} />}
     </li>
@@ -140,6 +157,7 @@ export function Goals({ workspaceId }: { workspaceId: string }) {
         (goal) =>
           isWorking(goal) ||
           [goal.review, goal.analysis, goal.comparison].some((item) => item && isWorking(item)) ||
+          goal.related?.status === "working" ||
           ["finding", "drafting"].includes(goal.plan?.status ?? ""),
       )
         ? 1000

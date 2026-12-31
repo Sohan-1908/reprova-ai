@@ -310,6 +310,11 @@ def facts(report: Report, spec: ExperimentSpec | None = None) -> list[str]:
     if spec:
         found += [f"Step of the plan: {step}" for step in spec.implementation_steps]
     found += [f"Chosen by the AI that wrote the code: {choice}" for choice in report.choices]
+    found += [
+        f"{item.name}, paper: {item.paper or 'not found'}; this run: {item.run}. {item.note}"
+        for item in report.conditions
+        if item.fit in ("changed", "differs")
+    ]
     if report.unread_settings:
         found.append(f"The code never reads: {', '.join(report.unread_settings)}")
     if report.edited_files:

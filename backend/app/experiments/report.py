@@ -6,6 +6,7 @@ critic in app/agents/critic.py can look for possible reasons. It cannot change t
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -28,7 +29,8 @@ from app.db.models import (
     Verdict,
 )
 from app.db.session import get_sessionmaker
-from app.experiments import service
+from app.experiments import fairness, service
+from app.experiments.fairness import Condition, Fit
 from app.schemas.experiment import ExperimentSpec, Provenance, label, sourced_fields
 from app.schemas.plan import EvidenceRead
 from app.schemas.report import Explanation, OtherRun, Report, ReportSetting
@@ -63,6 +65,7 @@ def judge(
     tolerance: float,
     leaks: list[str],
     unread: list[str],
+    conditions: Sequence[Condition] = (),
 ) -> tuple[Verdict, list[str]]:
     """The only place that decides whether a result counts as reproduced."""
     if measured is None:
@@ -73,16 +76,28 @@ def judge(
             f"The number that the paper reports appears in {', '.join(leaks)}, so the code may "
             "return it instead of measuring it."
         ]
+    if unlike := [item for item in conditions if item.fit is Fit.DIFFERS]:
+        return Verdict.INCONCLUSIVE, [
+            "This is not a fair comparison with the paper. "
+            + " ".join(f"{item.name}: {item.run}. {item.note}" for item in unlike)
+        ]
+    changed = [item.name.lower() for item in conditions if item.fit is Fit.CHANGED]
     difference = measured - reported
     unit = points(unit)
     size = f"{abs(difference):.4g} {unit}"
     # Rounding keeps 91.5 inside 92.5 plus or minus 1, whatever the floating point says.
     if round(abs(difference) - tolerance, 9) > 0:
         better = (difference > 0) == higher_is_better
-        return Verdict.NOT_REPRODUCED, [
+        reasons = [
             f"The result is {size} {'better' if better else 'worse'} than the paper reports. "
             f"That is outside the tolerance of {number(tolerance)} {unit}."
         ]
+        if changed:
+            reasons.append(
+                f"The plan does not follow what was found in the paper on: {', '.join(changed)}. "
+                "That alone could explain a difference."
+            )
+        return Verdict.NOT_REPRODUCED, reasons
     reasons = [
         f"The result differs from the paper by {size}, which is within the tolerance of "
         f"{number(tolerance)} {unit}."
@@ -92,6 +107,12 @@ def judge(
             f"The code never reads these settings of the plan: {', '.join(unread)}. "
             "Part of the plan may not have been followed."
         )
+    if changed:
+        reasons.append(
+            f"The plan does not follow what was found in the paper on: {', '.join(changed)}. So "
+            "the two numbers may not measure the same thing."
+        )
+    if unread or changed:
         return Verdict.PARTIALLY_REPRODUCED, reasons
     return Verdict.REPRODUCED, reasons
 
@@ -185,6 +206,10 @@ def _build(db: Session, run: ExperimentRun) -> Report:
     leaks = coder.mentions_result(spec, files) if coder.is_distinctive(spec) else []
     tolerance = _tolerance(db, spec, run, approval.created_at)
     planned = target.tolerance or 0.0
+    draft = db.get_one(ExperimentPlan, project.plan_id).draft
+    conditions = fairness.conditions(
+        ExperimentSpec.model_validate(draft or approval.spec), spec, run.data, _facts(run)
+    )
 
     verdict, reasons = judge(
         run_status=run.status,
@@ -195,6 +220,7 @@ def _build(db: Session, run: ExperimentRun) -> Report:
         tolerance=tolerance,
         leaks=leaks,
         unread=unread,
+        conditions=conditions,
     )
     if tolerance < planned:
         reasons.append(
@@ -223,6 +249,7 @@ def _build(db: Session, run: ExperimentRun) -> Report:
         relative_difference=relative,
         tolerance=tolerance,
         planned_tolerance=planned,
+        conditions=conditions,
         settings=[
             ReportSetting(
                 path=path,
@@ -251,6 +278,11 @@ def _build(db: Session, run: ExperimentRun) -> Report:
     )
 
 
+def _facts(run: ExperimentRun) -> dict[str, float]:
+    path = service.run_dir(run.id) / "artifacts" / "timing.json"
+    return fairness.read_facts(path.read_bytes() if path.is_file() else None)
+
+
 def _limitations(spec: ExperimentSpec, run: ExperimentRun, project: GeneratedProject) -> list[str]:
     limits = [
         "This is one run with one random seed. How much the result varies between seeds was not "
@@ -269,6 +301,12 @@ def _limitations(spec: ExperimentSpec, run: ExperimentRun, project: GeneratedPro
             "This code was changed after an earlier run had measured "
             f"{number(project.change['measured'])} {spec.target.unit}: "
             f"{project.change['change']['title']}. So this is not an independent first attempt."
+        )
+    if run.resumed:
+        limits.append(
+            "This run continued from the checkpoint of an earlier one, which was stopped after "
+            f"{run.resumed['seconds']:.0f} seconds. If the code does not save everything that "
+            "matters, the result can differ from a run in one go."
         )
     if run.data is not None:
         limits.append(
@@ -327,6 +365,14 @@ TITLES = {
     Verdict.PARTIALLY_REPRODUCED: "Partially reproduced",
     Verdict.NOT_REPRODUCED: "Not reproduced",
     Verdict.INCONCLUSIVE: "Inconclusive",
+}
+
+
+FITS = {
+    Fit.SAME: "Same",
+    Fit.UNCONFIRMED: "Not confirmed",
+    Fit.CHANGED: "Changed in the plan",
+    Fit.DIFFERS: "Different",
 }
 
 
@@ -396,6 +442,22 @@ def markdown(
         f"| Tolerance, fixed before the result | {number(report.tolerance)} "
         f"{line(points(report.unit))} |",
         "",
+        *(
+            [
+                "Is the comparison fair?",
+                "",
+                *table(
+                    ["", "In the paper", "In this run", "Result"],
+                    [
+                        [c.name, c.paper or "not found", c.run, f"{FITS[c.fit]}. {c.note}"]
+                        for c in report.conditions
+                    ],
+                ),
+                "",
+            ]
+            if report.conditions
+            else []
+        ),
         "Where the paper says it:",
         "",
         *[f"> Page {item.page}: “{line(item.quote)}”" for item in report.evidence],

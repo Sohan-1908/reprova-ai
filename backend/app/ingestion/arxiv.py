@@ -15,6 +15,8 @@ import httpx
 API_URL = "https://export.arxiv.org/api/query"
 HOSTS = {"arxiv.org", "export.arxiv.org", "www.arxiv.org"}
 PAUSE_SECONDS = 3  # requested by arXiv's API terms
+SEARCH_TIMEOUT = 45  # a search often takes ten seconds
+SEARCH_RESULTS = 40
 ATOM = "{http://www.w3.org/2005/Atom}"
 ARXIV_ID = re.compile(r"(?P<id>\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?P<version>v\d+)?")
 PREFIX = re.compile(
@@ -44,33 +46,59 @@ def parse_arxiv_id(text: str) -> str | None:
     return match.group() if match else None
 
 
+def unversioned(text: str) -> str:
+    """1607.01759 for the ID or link of any version of that paper; empty for anything else."""
+    found = parse_arxiv_id(text)
+    return re.sub(r"v\d+$", "", found) if found else ""
+
+
 def abstract_url(arxiv_id: str) -> str:
     return f"https://arxiv.org/abs/{arxiv_id}"
 
 
-def fetch_metadata(client: httpx.Client, arxiv_id: str) -> ArxivPaper:
+def _ask(client: httpx.Client, **params: str | int) -> list[ArxivPaper]:
     try:
-        response = client.get(API_URL, params={"id_list": arxiv_id})
+        response = client.get(API_URL, params=params)
         response.raise_for_status()
     except httpx.HTTPError as exc:
         raise ArxivError("arXiv could not be reached. Try again in a few minutes.") from exc
     return parse_feed(response.text)
 
 
-def parse_feed(xml: str) -> ArxivPaper:
+def fetch_metadata(client: httpx.Client, arxiv_id: str) -> ArxivPaper:
+    found = _ask(client, id_list=arxiv_id)
+    if not found:
+        raise ArxivError("arXiv has no paper with this ID.")
+    return found[0]
+
+
+def search(client: httpx.Client, words: list[str]) -> list[ArxivPaper]:
+    """Papers that have all these words, in arXiv's order. Words are letters and digits only."""
+    query = " AND ".join(f"all:{word}" for word in words if word.isalnum())
+    return _ask(client, search_query=query, max_results=SEARCH_RESULTS) if query else []
+
+
+def look_up(client: httpx.Client, arxiv_ids: list[str]) -> list[ArxivPaper]:
+    return _ask(client, id_list=",".join(arxiv_ids), max_results=len(arxiv_ids))
+
+
+def parse_feed(xml: str) -> list[ArxivPaper]:
     try:
-        entry = ET.fromstring(xml).find(f"{ATOM}entry")
+        entries = ET.fromstring(xml).findall(f"{ATOM}entry")
     except ET.ParseError as exc:
         raise ArxivError("arXiv sent an unreadable answer.") from exc
+    return [paper for entry in entries if (paper := _parse_entry(entry))]
 
+
+def _parse_entry(entry: ET.Element) -> ArxivPaper | None:
     def text(name: str) -> str:
         words = " ".join((entry.findtext(f"{ATOM}{name}") or "").split())
         return re.sub(r"(?<=\w)~(?=\w)", " ", words)  # LaTeX's fixed space, but not "/~user"
 
     # Unknown IDs come back as no entry, or as an entry that has no paper link.
-    match = re.search(r"arxiv\.org/abs/(.+)$", text("id")) if entry is not None else None
+    match = re.search(r"arxiv\.org/abs/(.+)$", text("id"))
     if match is None or not ARXIV_ID.fullmatch(match[1]) or not text("published"):
-        raise ArxivError("arXiv has no paper with this ID.")
+        return None
     authors = [
         " ".join(name.text.split())
         for name in entry.iterfind(f"{ATOM}author/{ATOM}name")

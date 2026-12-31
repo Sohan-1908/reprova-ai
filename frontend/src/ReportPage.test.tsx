@@ -230,3 +230,21 @@ test("the evaluation page shows scores with their limits", async () => {
   expect(screen.getByRole("cell", { name: "10%" })).toBeTruthy();
   expect(screen.getByText(/You approved 2 and rejected 1 plans/)).toBeTruthy();
 });
+
+test("a report says whether the comparison is fair, if it was checked", async () => {
+  const conditions = [
+    { name: "Metric", fit: "same" as const, paper: "accuracy", run: "accuracy", note: "The plan follows the paper." },
+    { name: "Test examples", fit: "differs" as const, paper: "7600", run: "500", note: "Only a part was used." },
+  ];
+  const answer = async () => Response.json({ ...found, report: { ...found.report, conditions } });
+  renderApp(routes, "/runs/r1/report", answer);
+  await screen.findByText("Partially reproduced");
+  const fair = section("Is the comparison fair?");
+  expect(fair.getByText("Both: accuracy")).toBeTruthy();
+  expect(fair.getByText("Different")).toBeTruthy();
+  expect(fair.getByText("Paper: 7600")).toBeTruthy();
+  cleanup();
+  renderApp(routes, "/runs/r1/report", async () => Response.json(found)); // an older report
+  await screen.findByText("Partially reproduced");
+  expect(screen.queryByText("Is the comparison fair?")).toBeNull();
+});

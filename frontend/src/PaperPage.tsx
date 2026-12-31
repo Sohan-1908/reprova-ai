@@ -16,9 +16,10 @@ import {
 import { Chat } from "./Chat";
 import { PdfViewer } from "./PdfViewer";
 import { Profile } from "./Profile";
+import { Related } from "./Related";
 import { Reproduce } from "./Reproduce";
 
-const TABS = { overview: "Overview", ask: "Ask", reproduce: "Reproduce", text: "Extracted text" };
+const TABS = { overview: "Overview", ask: "Ask", reproduce: "Reproduce", related: "Related", text: "Extracted text" };
 
 function pagesLabel(chunk: Chunk) {
   return chunk.page_start === chunk.page_end
@@ -80,7 +81,9 @@ export default function PaperPage() {
   const chunkId = params.get("chunk");
   const quotePage = Number(params.get("page")); // a passage can span pages; 0 if not given
   const [page, setPage] = useState(1);
-  const [tab, setTab] = useState<keyof typeof TABS>(chunkId ? "text" : "overview");
+  const [tab, setTab] = useState<keyof typeof TABS>(
+    chunkId ? "text" : params.get("tab") === "related" ? "related" : "overview",
+  );
 
   const paper = useQuery({
     queryKey: ["paper", paperId],
@@ -216,6 +219,7 @@ export default function PaperPage() {
             />
           </div>
           {tab === "reproduce" && <Reproduce paperId={paperId} />}
+          {tab === "related" && <Related paper={paper.data} />}
           {tab === "text" && content.isPending && <p className="p-4">Loading text…</p>}
           {tab === "text" && content.isError && (
             <p role="alert" className="p-4 text-bad">
