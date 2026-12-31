@@ -1,9 +1,40 @@
 {
- "agents": [],
+ "agents": [
+  {
+   "agent": "supervisor",
+   "runs": 4,
+   "done": 4,
+   "failed": 0,
+   "steps": 1.25,
+   "refused": 0.0,
+   "seconds": 4.7706565,
+   "tokens": 3653.5
+  },
+  {
+   "agent": "analyst",
+   "runs": 1,
+   "done": 0,
+   "failed": 1,
+   "steps": 6.0,
+   "refused": 0.0,
+   "seconds": 189.274439,
+   "tokens": 24690.0
+  },
+  {
+   "agent": "critic",
+   "runs": 1,
+   "done": 1,
+   "failed": 0,
+   "steps": 6.0,
+   "refused": 0.16666666666666666,
+   "seconds": 123.918262,
+   "tokens": 24858.0
+  }
+ ],
  "decisions": {
-  "plans_approved": 0,
+  "plans_approved": 3,
   "plans_rejected": 0,
-  "runs_approved": 0,
-  "changes_approved": 0
+  "runs_approved": 3,
+  "changes_approved": 1
  }
 }

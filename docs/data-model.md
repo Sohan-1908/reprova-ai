@@ -4,7 +4,9 @@
 
 | Table | Holds |
 |---|---|
-| `workspaces` | A named research project |
+| `users` | Name and password hash |
+| `user_sessions` | Hash of the token in a browser's cookie, its user and when it ends |
+| `workspaces` | A named research project and its owner |
 | `papers` | Source, content hash, parse status, metadata and the user's tags. A file is unique per workspace |
 | `paper_sections` | Section tree with 1-based page ranges |
 | `paper_chunks` | Text, section, pages, page regions, content type and a 384-dimension embedding |
@@ -18,7 +20,7 @@
 | `reported_results` | Numbers in the paper that match a plan's goal; one is chosen as the target |
 | `evidence` | Quote, page and section behind each value of a plan |
 | `approvals` | Each decision on a plan, with the hash and a copy of what was decided on |
-| `datasets` | Uploaded or downloaded data: file names, sizes, rows and hashes. Files are in `storage/datasets/<id>` |
+| `datasets` | Uploaded or downloaded data, with an owner if it was uploaded: file names, sizes, rows and hashes. Files are in `storage/datasets/<id>` |
 | `generated_projects` | Code for one plan and dataset: all files, the plan hash it was written for, the AI's own choices, the function it named for each step, the files the user edited, the last check, the agent's steps, and the critic's change and earlier run it started from, if any |
 | `jobs` | Background work: status, attempts, lease and error |
 | `experiment_runs` | Project, approved hash, code hash, data hashes, config, limits, environment, status, exit code and times, and the earlier run it continued, if any. Use of CPU and memory is in `storage/runs/<id>/usage.jsonl` |
@@ -43,6 +45,6 @@ be deleted while code refers to it.
 Deleting a paper also deletes its profile, every comparison that it is part of, and every answer to a
 question about the whole library that quotes it.
 
-## Planned
-
-`users` waits until login is added after the MVP. Until then the app is for one local user.
+Only workspaces and uploaded data have an owner. Papers, plans, code, runs and agent work belong to the owner
+of their workspace. An owner is empty only until the first account is made, which then gets everything that is
+there, and for downloaded data, which everyone may use. The handwritten sample run has no workspace.

@@ -7,10 +7,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from app.agents.service import title_of
+from app.api.access import SignedIn
 from app.db.models import (
     ExperimentPlan,
     ExperimentRun,
@@ -29,6 +30,7 @@ router = APIRouter(tags=["overview"])
 Db = Annotated[Session, Depends(get_db)]
 RECENT_PAPERS = 5
 LOOKED_AT = 20  # latest items of each kind
+Mine = ColumnElement[bool]  # the condition for workspaces of the user
 
 
 class Decide(StrEnum):
@@ -63,10 +65,12 @@ class Overview(BaseModel):
 
 
 @router.get("/overview")
-def get_overview(db: Db) -> Overview:
+def get_overview(user: SignedIn, db: Db) -> Overview:
+    mine = Workspace.owner_id == user.id
     recent = db.execute(
         select(Paper, Workspace.name)
         .join(Workspace)
+        .where(mine)
         .order_by(Paper.created_at.desc())
         .limit(RECENT_PAPERS)
     )
@@ -81,16 +85,17 @@ def get_overview(db: Db) -> Overview:
         )
         for paper, name in recent
     ]
-    waiting = [*_plans(db), *_code(db), *_changes(db)]
+    waiting = [*_plans(db, mine), *_code(db, mine), *_changes(db, mine)]
     return Overview(waiting=sorted(waiting, key=lambda w: w.since, reverse=True), papers=papers)
 
 
-def _plans(db: Session) -> list[Waiting]:
+def _plans(db: Session, mine: Mine) -> list[Waiting]:
     kinds = {PlanStatus.CHOOSING: Decide.TARGET, PlanStatus.REVIEW: Decide.PLAN}
     query = (
         select(ExperimentPlan, Paper)
         .join(Paper)
-        .where(ExperimentPlan.status.in_(kinds))
+        .join(Workspace)
+        .where(mine, ExperimentPlan.status.in_(kinds))
         .order_by(ExperimentPlan.created_at.desc())
         .limit(LOOKED_AT)
     )
@@ -106,13 +111,15 @@ def _plans(db: Session) -> list[Waiting]:
     ]
 
 
-def _code(db: Session) -> list[Waiting]:
+def _code(db: Session, mine: Mine) -> list[Waiting]:
     ran = select(ExperimentRun.id).where(ExperimentRun.project_id == GeneratedProject.id)
     query = (
         select(GeneratedProject, ExperimentPlan, Paper)
         .join(ExperimentPlan, GeneratedProject.plan_id == ExperimentPlan.id)
         .join(Paper)
+        .join(Workspace)
         .where(
+            mine,
             GeneratedProject.status == ProjectStatus.REVIEW,
             ExperimentPlan.status == PlanStatus.APPROVED,
             ExperimentPlan.content_hash == GeneratedProject.plan_hash,
@@ -133,14 +140,16 @@ def _code(db: Session) -> list[Waiting]:
     ]
 
 
-def _changes(db: Session) -> list[Waiting]:
+def _changes(db: Session, mine: Mine) -> list[Waiting]:
     query = (
         select(RunReport, ExperimentRun, Paper)
         .join(ExperimentRun, RunReport.run_id == ExperimentRun.id)
         .join(GeneratedProject, ExperimentRun.project_id == GeneratedProject.id)
         .join(ExperimentPlan, GeneratedProject.plan_id == ExperimentPlan.id)
         .join(Paper)
+        .join(Workspace)
         .where(
+            mine,
             RunReport.explanation["change"]["title"].astext.is_not(None),
             ExperimentPlan.status == PlanStatus.APPROVED,
             ExperimentPlan.content_hash == GeneratedProject.plan_hash,

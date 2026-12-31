@@ -49,7 +49,7 @@ class TakeNotes(Tool):
 class Analyst(Agent):
     name = "analyst"
     max_steps = 8
-    finishing = 1
+    finishing = 2  # so that it can correct notes whose quotes were not found
     answer_tokens = 2200
     rules = f"""You are an analyst of research papers. You write the profile of one paper for a \
 researcher who has not read it. You work in steps: look at what you have, then choose one tool.
@@ -73,7 +73,8 @@ How to take notes:
 - Give each note one or two short quotes, copied character for character from one passage. Every \
 number in the note must be in its quotes. For a table, copy the whole row, including the " | " \
 separators, and read its columns against the header row.
-- limitations: only what the authors themselves say.
+- limitations: only what the authors themselves say about their own method. A weakness of another \
+method, or of a variant they tested, is not one.
 - Write plain text, without Markdown."""
 
     def __init__(

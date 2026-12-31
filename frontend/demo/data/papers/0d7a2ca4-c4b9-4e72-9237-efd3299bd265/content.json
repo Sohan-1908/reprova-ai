@@ -1,0 +1,563 @@
+{
+ "sections": [
+  {
+   "id": "243065af-1290-4a1d-abdc-3e576efb45ad",
+   "parent_id": null,
+   "heading": "Abstract",
+   "page_start": 1,
+   "page_end": 1
+  },
+  {
+   "id": "cc611fdd-bf75-4c5b-84cc-96b00d7a2d75",
+   "parent_id": null,
+   "heading": "1 Introduction",
+   "page_start": 1,
+   "page_end": 2
+  },
+  {
+   "id": "f66e19d6-9e74-4576-8fd1-4f588b274332",
+   "parent_id": null,
+   "heading": "2 Related Work",
+   "page_start": 2,
+   "page_end": 2
+  },
+  {
+   "id": "201ce585-6a9b-4a8c-ba4d-6f936c9eb5b2",
+   "parent_id": "f66e19d6-9e74-4576-8fd1-4f588b274332",
+   "heading": "2.1 Unsupervised Feature-based Approaches",
+   "page_start": 2,
+   "page_end": 2
+  },
+  {
+   "id": "c6d70a95-a783-416a-8f0d-28a8a85b9df9",
+   "parent_id": "f66e19d6-9e74-4576-8fd1-4f588b274332",
+   "heading": "2.2 Unsupervised Fine-tuning Approaches",
+   "page_start": 2,
+   "page_end": 3
+  },
+  {
+   "id": "974cfcf8-9fd8-46fb-81e2-d3f696229285",
+   "parent_id": "f66e19d6-9e74-4576-8fd1-4f588b274332",
+   "heading": "2.3 Transfer Learning from Supervised Data",
+   "page_start": 3,
+   "page_end": 3
+  },
+  {
+   "id": "e9de6ec7-1e21-493c-83a8-5487a1b5af9f",
+   "parent_id": null,
+   "heading": "3 BERT",
+   "page_start": 3,
+   "page_end": 4
+  },
+  {
+   "id": "d0a019df-c04c-4a36-b74b-51e27f99aa72",
+   "parent_id": "e9de6ec7-1e21-493c-83a8-5487a1b5af9f",
+   "heading": "3.1 Pre-training BERT",
+   "page_start": 4,
+   "page_end": 5
+  },
+  {
+   "id": "518aba32-f4f4-43f9-a3dd-c9ed02718e45",
+   "parent_id": "e9de6ec7-1e21-493c-83a8-5487a1b5af9f",
+   "heading": "3.2 Fine-tuning BERT",
+   "page_start": 5,
+   "page_end": 5
+  },
+  {
+   "id": "f5fb02f7-76d2-4d04-81cf-1943c227875d",
+   "parent_id": null,
+   "heading": "4 Experiments",
+   "page_start": 5,
+   "page_end": 5
+  },
+  {
+   "id": "2c06458b-bd4b-493e-aedd-30ebf60c274c",
+   "parent_id": "f5fb02f7-76d2-4d04-81cf-1943c227875d",
+   "heading": "4.1 GLUE",
+   "page_start": 5,
+   "page_end": 6
+  },
+  {
+   "id": "6961436a-4a61-4296-b22a-dcd31ca4be32",
+   "parent_id": "f5fb02f7-76d2-4d04-81cf-1943c227875d",
+   "heading": "4.2 SQuAD v1.1",
+   "page_start": 6,
+   "page_end": 7
+  },
+  {
+   "id": "7b79f86c-e6dc-4bca-b09a-7597b737e0a8",
+   "parent_id": "f5fb02f7-76d2-4d04-81cf-1943c227875d",
+   "heading": "4.3 SQuAD v2.0",
+   "page_start": 7,
+   "page_end": 7
+  },
+  {
+   "id": "7508107d-0182-4a3d-aaf5-13ef9ce9d280",
+   "parent_id": "f5fb02f7-76d2-4d04-81cf-1943c227875d",
+   "heading": "4.4 SWAG",
+   "page_start": 7,
+   "page_end": 7
+  },
+  {
+   "id": "ccf75fd8-8721-4306-b1c5-2c964fff4634",
+   "parent_id": null,
+   "heading": "5 Ablation Studies",
+   "page_start": 7,
+   "page_end": 8
+  },
+  {
+   "id": "3868123c-7100-49a4-ac2f-481388d3cd77",
+   "parent_id": "ccf75fd8-8721-4306-b1c5-2c964fff4634",
+   "heading": "5.1 Effect of Pre-training Tasks",
+   "page_start": 8,
+   "page_end": 8
+  },
+  {
+   "id": "346625f7-5beb-4b6e-b256-b04797c8c074",
+   "parent_id": "ccf75fd8-8721-4306-b1c5-2c964fff4634",
+   "heading": "5.2 Effect of Model Size",
+   "page_start": 8,
+   "page_end": 9
+  },
+  {
+   "id": "d8e20876-690a-4b2b-be91-999c1491548c",
+   "parent_id": "ccf75fd8-8721-4306-b1c5-2c964fff4634",
+   "heading": "5.3 Feature-based Approach with BERT",
+   "page_start": 9,
+   "page_end": 9
+  },
+  {
+   "id": "e4ed33aa-63f3-495e-a4f6-0f1185058507",
+   "parent_id": null,
+   "heading": "6 Conclusion",
+   "page_start": 9,
+   "page_end": 9
+  },
+  {
+   "id": "2a45f07d-6430-4c5c-a275-002300ff4c2c",
+   "parent_id": null,
+   "heading": "References",
+   "page_start": 10,
+   "page_end": 12
+  },
+  {
+   "id": "86effc33-09dc-4ccb-8628-d157da9a477e",
+   "parent_id": null,
+   "heading": "A Additional Details for BERT",
+   "page_start": 12,
+   "page_end": 12
+  },
+  {
+   "id": "b248e2ac-e709-4586-b6ab-ab6b6e4aa815",
+   "parent_id": "86effc33-09dc-4ccb-8628-d157da9a477e",
+   "heading": "A.1 Illustration of the Pre-training Tasks",
+   "page_start": 12,
+   "page_end": 13
+  },
+  {
+   "id": "dcce0221-8db1-482b-98fa-aa2cc6acfafe",
+   "parent_id": "86effc33-09dc-4ccb-8628-d157da9a477e",
+   "heading": "A.2 Pre-training Procedure",
+   "page_start": 13,
+   "page_end": 13
+  },
+  {
+   "id": "be18eb26-9ded-44de-8984-86b23e8bb655",
+   "parent_id": "86effc33-09dc-4ccb-8628-d157da9a477e",
+   "heading": "A.3 Fine-tuning Procedure",
+   "page_start": 13,
+   "page_end": 14
+  },
+  {
+   "id": "5a251a2c-2fa9-4069-8fe2-cb786ac99777",
+   "parent_id": "86effc33-09dc-4ccb-8628-d157da9a477e",
+   "heading": "A.4 Comparison of BERT, ELMo ,and OpenAI GPT",
+   "page_start": 14,
+   "page_end": 14
+  },
+  {
+   "id": "ccacba3f-a5d0-4270-b280-7e746a7b87b6",
+   "parent_id": "86effc33-09dc-4ccb-8628-d157da9a477e",
+   "heading": "A.5 Illustrations of Fine-tuning on Different Tasks",
+   "page_start": 14,
+   "page_end": 14
+  },
+  {
+   "id": "76df524f-74fd-4de4-ac1a-9afc709d2faf",
+   "parent_id": null,
+   "heading": "B Detailed Experimental Setup",
+   "page_start": 14,
+   "page_end": 14
+  },
+  {
+   "id": "32b9e4c8-2198-4c44-9cc3-8d0fe8e713e2",
+   "parent_id": "76df524f-74fd-4de4-ac1a-9afc709d2faf",
+   "heading": "B.1 Detailed Descriptions for the GLUE Benchmark Experiments.",
+   "page_start": 14,
+   "page_end": 16
+  },
+  {
+   "id": "66cbede4-5a28-4a98-9821-1b5c452a2ec1",
+   "parent_id": null,
+   "heading": "C Additional Ablation Studies",
+   "page_start": 16,
+   "page_end": 16
+  },
+  {
+   "id": "ecb9b3ca-81db-4d9a-8a90-64d5dfc04ad7",
+   "parent_id": "66cbede4-5a28-4a98-9821-1b5c452a2ec1",
+   "heading": "C.1 Effect of Number of Training Steps",
+   "page_start": 16,
+   "page_end": 16
+  },
+  {
+   "id": "47ebd448-160f-469c-8557-dceec4a515d4",
+   "parent_id": "66cbede4-5a28-4a98-9821-1b5c452a2ec1",
+   "heading": "C.2 Ablation for Different Masking Procedures",
+   "page_start": 16,
+   "page_end": 16
+  }
+ ],
+ "chunks": [
+  {
+   "id": "2f98946e-582c-4a7c-b41e-d02df1d44c9d",
+   "section_id": "cc611fdd-bf75-4c5b-84cc-96b00d7a2d75",
+   "content_type": "paragraph",
+   "text": "We argue that current techniques restrict the power of the pre-trained representations, especially for the fine-tuning approaches. The major limitation is that standard language models are unidirectional, and this limits the choice of architectures that can be used during pre-training. For example, in OpenAI GPT, the authors use a left-toright architecture, where every token can only attend to previous tokens in the self-attention layers of the Transformer (Vaswani et al., 2017). Such restrictions are sub-optimal for sentence-level tasks, and could be very harmful when applying finetuning based approaches to token-level tasks such as question answering, where it is crucial to incorporate context from both directions.\n\nIn this paper, we improve the fine-tuning based approaches by proposing BERT: Bidirectional Encoder Representations from Transformers. BERT alleviates the previously mentioned unidirectionality constraint by using a “masked language model” (MLM) pre-training objective, inspired by the Cloze task (Taylor, 1953). The masked language model randomly masks some of the tokens from the input, and the objective is to predict the original vocabulary id of the masked word based only on its context. Unlike left-toright language model pre-training, the MLM objective enables the representation to fuse the left and the right context, which allows us to pretrain a deep bidirectional Transformer. In addition to the masked language model, we also use a “next sentence prediction” task that jointly pretrains text-pair representations. The contributions of our paper are as follows:",
+   "page_start": 1,
+   "page_end": 2,
+   "regions": [
+    {
+     "page": 1,
+     "x0": 0.51619,
+     "y0": 0.50955,
+     "x1": 0.88286,
+     "y1": 0.74782,
+     "start": 0
+    },
+    {
+     "page": 1,
+     "x0": 0.51619,
+     "y0": 0.75158,
+     "x1": 0.88286,
+     "y1": 0.90938,
+     "start": 728
+    },
+    {
+     "page": 2,
+     "x0": 0.12095,
+     "y0": 0.07779,
+     "x1": 0.48762,
+     "y1": 0.2195,
+     "start": 1190
+    }
+   ]
+  },
+  {
+   "id": "bd98d2fc-ac83-4f39-a4f9-58b1fcbb6036",
+   "section_id": "d0a019df-c04c-4a36-b74b-51e27f99aa72",
+   "content_type": "paragraph",
+   "text": "Unlike Peters et al. (2018a) and Radford et al. (2018), we do not use traditional left-to-right or right-to-left language models to pre-train BERT. Instead, we pre-train BERT using two unsupervised tasks, described in this section. This step is presented in the left part of Figure 1.\n\nTask #1: Masked LM Intuitively, it is reasonable to believe that a deep bidirectional model is strictly more powerful than either a left-to-right model or the shallow concatenation of a left-toright and a right-to-left model. Unfortunately, standard conditional language models can only be trained left-to-right or right-to-left, since bidirectional conditioning would allow each word to indirectly “see itself”, and the model could trivially predict the target word in a multi-layered context.\n\nformer is often referred to as a “Transformer encoder” while the left-context-only version is referred to as a “Transformer decoder” since it can be used for text generation.",
+   "page_start": 4,
+   "page_end": 4,
+   "regions": [
+    {
+     "page": 4,
+     "x0": 0.12095,
+     "y0": 0.59657,
+     "x1": 0.48762,
+     "y1": 0.68999,
+     "start": 0
+    },
+    {
+     "page": 4,
+     "x0": 0.12095,
+     "y0": 0.70395,
+     "x1": 0.48762,
+     "y1": 0.86187,
+     "start": 286
+    },
+    {
+     "page": 4,
+     "x0": 0.12095,
+     "y0": 0.87451,
+     "x1": 0.48762,
+     "y1": 0.90883,
+     "start": 782
+    }
+   ]
+  },
+  {
+   "id": "0f038c9b-2feb-4eaa-a4a6-6a93811898f2",
+   "section_id": "d0a019df-c04c-4a36-b74b-51e27f99aa72",
+   "content_type": "table",
+   "text": "[CLS] | he | likes | play | ##ing | [SEP]\nmy | dog | is | cute | [SEP]\nInput",
+   "page_start": 5,
+   "page_end": 5,
+   "regions": [
+    {
+     "page": 5,
+     "x0": 0.19713,
+     "y0": 0.08098,
+     "x1": 0.78144,
+     "y1": 0.09126,
+     "start": 0
+    }
+   ]
+  },
+  {
+   "id": "2febed3d-f76c-4afb-af24-585336a7ce9e",
+   "section_id": "d0a019df-c04c-4a36-b74b-51e27f99aa72",
+   "content_type": "table",
+   "text": "EA | EB | EB | EB | EB | EB\nEA | EA | EA | EA | EA\nSegment\nEmbeddings",
+   "page_start": 5,
+   "page_end": 5,
+   "regions": [
+    {
+     "page": 5,
+     "x0": 0.19713,
+     "y0": 0.14189,
+     "x1": 0.77679,
+     "y1": 0.15933,
+     "start": 0
+    }
+   ]
+  },
+  {
+   "id": "bb709f65-5f45-43c4-83b8-0809e4072327",
+   "section_id": "2c06458b-bd4b-493e-aedd-30ebf60c274c",
+   "content_type": "paragraph",
+   "text": "The General Language Understanding Evaluation (GLUE) benchmark (Wang et al., 2018a) is a collection of diverse natural language understanding tasks. Detailed descriptions of GLUE datasets are included in Appendix B.1.\n\nTo fine-tune on GLUE, we represent the input sequence (for single sentence or sentence pairs) as described in Section 3, and use the final hidden vector C ∈RH corresponding to the first input token ([CLS]) as the aggregate representation. The only new parameters introduced during fine-tuning are classification layer weights W ∈ RK×H, where K is the number of labels. We compute a standard classification loss with C and W, i.e., log(softmax(CW T )).\n\n7For example, the BERT SQuAD model can be trained in around 30 minutes on a single Cloud TPU to achieve a Dev F1 score of 91.0%.\n\n8See (10) in https://gluebenchmark.com/faq.\n\nWe use a batch size of 32 and fine-tune for 3 epochs over the data for all GLUE tasks. For each task, we selected the best fine-tuning learning rate (among 5e-5, 4e-5, 3e-5, and 2e-5) on the Dev set. Additionally, for BERTLARGE we found that finetuning was sometimes unstable on small datasets, so we ran several random restarts and selected the best model on the Dev set. With random restarts, we use the same pre-trained checkpoint but perform different fine-tuning data shuffling and classifier layer initialization.9",
+   "page_start": 5,
+   "page_end": 6,
+   "regions": [
+    {
+     "page": 5,
+     "x0": 0.51619,
+     "y0": 0.61292,
+     "x1": 0.88286,
+     "y1": 0.69025,
+     "start": 0
+    },
+    {
+     "page": 5,
+     "x0": 0.51619,
+     "y0": 0.69339,
+     "x1": 0.88287,
+     "y1": 0.85119,
+     "start": 219
+    },
+    {
+     "page": 5,
+     "x0": 0.51619,
+     "y0": 0.85976,
+     "x1": 0.88286,
+     "y1": 0.89591,
+     "start": 672
+    },
+    {
+     "page": 5,
+     "x0": 0.53744,
+     "y0": 0.89634,
+     "x1": 0.87902,
+     "y1": 0.90883,
+     "start": 802
+    },
+    {
+     "page": 6,
+     "x0": 0.12095,
+     "y0": 0.29849,
+     "x1": 0.48763,
+     "y1": 0.47239,
+     "start": 847
+    }
+   ]
+  },
+  {
+   "id": "c0e1620f-9f3d-47f5-9374-374d5b13b90b",
+   "section_id": "6961436a-4a61-4296-b22a-dcd31ca4be32",
+   "content_type": "paragraph",
+   "text": "The Stanford Question Answering Dataset (SQuAD v1.1) is a collection of 100k crowdsourced question/answer pairs (Rajpurkar et al., 2016). Given a question and a passage from\n\n9The GLUE data set distribution does not include the Test labels, and we only made a single GLUE evaluation server submission for each of BERTBASE and BERTLARGE.\n\n10https://gluebenchmark.com/leaderboard\n\nWikipedia containing the answer, the task is to predict the answer text span in the passage.\n\nAs shown in Figure 1, in the question answering task, we represent the input question and passage as a single packed sequence, with the question using the A embedding and the passage using the B embedding. We only introduce a start vector S ∈RH and an end vector E ∈RH during fine-tuning. The probability of word i being the start of the answer span is computed as a dot product between Ti and S followed by a softmax over all of the words in the paragraph: Pi = eS·Ti P\n\nThe analogous formula is used for the end of the answer span. The score of a candidate span from position i to position j is defined as S·Ti + E·Tj, and the maximum scoring span where j ≥i is used as a prediction. The training objective is the sum of the log-likelihoods of the correct start and end positions. We fine-tune for 3 epochs with a learning rate of 5e-5 and a batch size of 32.",
+   "page_start": 6,
+   "page_end": 6,
+   "regions": [
+    {
+     "page": 6,
+     "x0": 0.12095,
+     "y0": 0.78582,
+     "x1": 0.48762,
+     "y1": 0.84706,
+     "start": 0
+    },
+    {
+     "page": 6,
+     "x0": 0.12095,
+     "y0": 0.85976,
+     "x1": 0.48762,
+     "y1": 0.89709,
+     "start": 175
+    },
+    {
+     "page": 6,
+     "x0": 0.13719,
+     "y0": 0.89634,
+     "x1": 0.38777,
+     "y1": 0.90883,
+     "start": 338
+    },
+    {
+     "page": 6,
+     "x0": 0.51619,
+     "y0": 0.29849,
+     "x1": 0.88286,
+     "y1": 0.32755,
+     "start": 379
+    },
+    {
+     "page": 6,
+     "x0": 0.51619,
+     "y0": 0.33212,
+     "x1": 0.88287,
+     "y1": 0.49674,
+     "start": 473
+    },
+    {
+     "page": 6,
+     "x0": 0.51619,
+     "y0": 0.49956,
+     "x1": 0.88286,
+     "y1": 0.62518,
+     "start": 945
+    }
+   ]
+  },
+  {
+   "id": "928c4979-a903-415a-8a71-1f65c8819576",
+   "section_id": "7508107d-0182-4a3d-aaf5-13ef9ce9d280",
+   "content_type": "paragraph",
+   "text": "The Situations With Adversarial Generations (SWAG) dataset contains 113k sentence-pair completion examples that evaluate grounded commonsense inference (Zellers et al., 2018). Given a sentence, the task is to choose the most plausible continuation among four choices.\n\nWhen fine-tuning on the SWAG dataset, we construct four input sequences, each containing the concatenation of the given sentence (sentence A) and a possible continuation (sentence B). The only task-specific parameters introduced is a vector whose dot product with the [CLS] token representation C denotes a score for each choice which is normalized with a softmax layer.\n\nWe fine-tune the model for 3 epochs with a learning rate of 2e-5 and a batch size of 16. Results are presented in Table 4. BERTLARGE outperforms the authors’ baseline ESIM+ELMo system by +27.1% and OpenAI GPT by 8.3%.",
+   "page_start": 7,
+   "page_end": 7,
+   "regions": [
+    {
+     "page": 7,
+     "x0": 0.51619,
+     "y0": 0.51629,
+     "x1": 0.88286,
+     "y1": 0.60971,
+     "start": 0
+    },
+    {
+     "page": 7,
+     "x0": 0.51619,
+     "y0": 0.6135,
+     "x1": 0.88286,
+     "y1": 0.73912,
+     "start": 269
+    },
+    {
+     "page": 7,
+     "x0": 0.51619,
+     "y0": 0.74291,
+     "x1": 0.88286,
+     "y1": 0.82024,
+     "start": 641
+    }
+   ]
+  },
+  {
+   "id": "974b4991-bd4c-4019-b4e9-a165aec3db8a",
+   "section_id": "ccf75fd8-8721-4306-b1c5-2c964fff4634",
+   "content_type": "table",
+   "text": "Table 5: Ablation over the pre-training tasks using the BERTBASE architecture. “No NSP” is trained without the next sentence prediction task. “LTR & No NSP” is trained as a left-to-right LM without the next sentence prediction, like OpenAI GPT. “+ BiLSTM” adds a randomly initialized BiLSTM on top of the “LTR + No NSP” model during fine-tuning.\nDev Set\nTasks | MNLI-m QNLI MRPC SST-2 SQuAD\n(Acc) | (Acc) | (Acc) | (Acc) | (F1)\nBERTBASE | 84.4 | 88.4 | 86.7 | 92.7 | 88.5\nNo NSP | 83.9 | 84.9 | 86.5 | 92.6 | 87.9\nLTR & No NSP | 82.1 | 84.3 | 77.5 | 92.1 | 77.8\n+ BiLSTM | 82.1 | 84.1 | 75.7 | 91.6 | 84.9",
+   "page_start": 8,
+   "page_end": 8,
+   "regions": [
+    {
+     "page": 8,
+     "x0": 0.12095,
+     "y0": 0.18468,
+     "x1": 0.48763,
+     "y1": 0.28171,
+     "start": 0
+    },
+    {
+     "page": 8,
+     "x0": 0.12095,
+     "y0": 0.07947,
+     "x1": 0.49074,
+     "y1": 0.16763,
+     "start": 346
+    }
+   ]
+  },
+  {
+   "id": "bda53793-1506-41dd-903c-e345ebe49f1f",
+   "section_id": "3868123c-7100-49a4-ac2f-481388d3cd77",
+   "content_type": "paragraph",
+   "text": "results are still far worse than those of the pretrained bidirectional models. The BiLSTM hurts performance on the GLUE tasks.\n\nWe recognize that it would also be possible to train separate LTR and RTL models and represent each token as the concatenation of the two models, as ELMo does. However: (a) this is twice as expensive as a single bidirectional model; (b) this is non-intuitive for tasks like QA, since the RTL model would not be able to condition the answer on the question; (c) this it is strictly less powerful than a deep bidirectional model, since it can use both left and right context at every layer.",
+   "page_start": 8,
+   "page_end": 8,
+   "regions": [
+    {
+     "page": 8,
+     "x0": 0.51619,
+     "y0": 0.07779,
+     "x1": 0.88286,
+     "y1": 0.12294,
+     "start": 0
+    },
+    {
+     "page": 8,
+     "x0": 0.51619,
+     "y0": 0.12784,
+     "x1": 0.88286,
+     "y1": 0.28564,
+     "start": 128
+    }
+   ]
+  },
+  {
+   "id": "98525d29-2649-425c-bfad-ad64280d62d7",
+   "section_id": "dcce0221-8db1-482b-98fa-aa2cc6acfafe",
+   "content_type": "paragraph",
+   "text": "To generate each training input sequence, we sample two spans of text from the corpus, which we refer to as “sentences” even though they are typically much longer than single sentences (but can be shorter also). The first sentence receives the A embedding and the second receives the B embedding. 50% of the time B is the actual next sentence that follows A and 50% of the time it is a random sentence, which is done for the “next sentence prediction” task. They are sampled such that the combined length is ≤512 tokens. The LM masking is applied after WordPiece tokenization with a uniform masking rate of 15%, and no special consideration given to partial word pieces.\n\nWe train with batch size of 256 sequences (256 sequences * 512 tokens = 128,000 tokens/batch) for 1,000,000 steps, which is approximately 40 epochs over the 3.3 billion word corpus. We use Adam with learning rate of 1e-4, β1 = 0.9, β2 = 0.999, L2 weight decay of 0.01, learning rate warmup over the first 10,000 steps, and linear decay of the learning rate. We use a dropout probability of 0.1 on all layers. We use a gelu activation (Hendrycks and Gimpel, 2016) rather than the standard relu, following OpenAI GPT. The training loss is the sum of the mean masked LM likelihood and the mean next sentence prediction likelihood.\n\nTraining of BERTBASE was performed on 4 Cloud TPUs in Pod configuration (16 TPU chips total).13 Training of BERTLARGE was performed on 16 Cloud TPUs (64 TPU chips total). Each pretraining took 4 days to complete.",
+   "page_start": 13,
+   "page_end": 13,
+   "regions": [
+    {
+     "page": 13,
+     "x0": 0.12095,
+     "y0": 0.63849,
+     "x1": 0.48762,
+     "y1": 0.86067,
+     "start": 0
+    },
+    {
+     "page": 13,
+     "x0": 0.12095,
+     "y0": 0.86424,
+     "x1": 0.48762,
+     "y1": 0.90938,
+     "start": 672
+    },
+    {
+     "page": 13,
+     "x0": 0.51619,
+     "y0": 0.31481,
+     "x1": 0.88286,
+     "y1": 0.48871,
+     "start": 813
+    },
+    {
+     "page": 13,
+     "x0": 0.51619,
+     "y0": 0.49249,
+     "x1": 0.88286,
+     "y1": 0.56982,
+     "start": 1301
+    }
+   ]
+  }
+ ]
+}

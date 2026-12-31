@@ -175,10 +175,15 @@ def preview(dataset: Dataset, rows: int = 2, width: int = 300) -> str:
     return "\n\n".join(parts)
 
 
-def add_upload(db: Session, name: str, uploads: Iterable[tuple[str, IO[bytes]]]) -> Dataset:
+def add_upload(
+    db: Session,
+    name: str,
+    uploads: Iterable[tuple[str, IO[bytes]]],
+    owner_id: uuid.UUID | None = None,
+) -> Dataset:
     """Commits."""
     limit = get_settings().max_dataset_mb
-    dataset = Dataset(id=uuid.uuid4(), name=name, status=DatasetStatus.READY)
+    dataset = Dataset(id=uuid.uuid4(), owner_id=owner_id, name=name, status=DatasetStatus.READY)
     root = folder(dataset.id)
     root.mkdir(parents=True)
     try:

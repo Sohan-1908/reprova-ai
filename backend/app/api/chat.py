@@ -2,11 +2,12 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents import service
+from app.api.access import SignedIn, find
 from app.api.papers import FoundPaper
 from app.core import llm
 from app.core.config import get_settings
@@ -18,11 +19,8 @@ router = APIRouter(tags=["chat"])
 Db = Annotated[Session, Depends(get_db)]
 
 
-def find_conversation(conversation_id: uuid.UUID, db: Db) -> Conversation:
-    conversation = db.get(Conversation, conversation_id)
-    if conversation is None:
-        raise HTTPException(404, "Conversation not found")
-    return conversation
+def find_conversation(conversation_id: uuid.UUID, user: SignedIn, db: Db) -> Conversation:
+    return find(db, user, Conversation, conversation_id, "Conversation not found")
 
 
 FoundConversation = Annotated[Conversation, Depends(find_conversation)]

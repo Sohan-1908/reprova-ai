@@ -17,6 +17,7 @@ import json
 import logging
 import shutil
 import uuid
+from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
@@ -393,7 +394,9 @@ def _advance(project_id: uuid.UUID) -> bool:
             "files": coder.fixed_files(spec, evidence, choices)
             | {"data.py": written.data_py, "model.py": written.model_py},
             "choices": choices,
-            "step_links": checklist.valid_links(written.steps, len(spec.implementation_steps)),
+            "step_links": checklist.valid_links(
+                written.steps, [coder.without_result(spec, s) for s in spec.implementation_steps]
+            ),
             "model": get_settings().llm_model,
         }
         step = _step("write_code", _lines(values["files"], "data.py", "model.py"))
@@ -414,6 +417,8 @@ def _advance(project_id: uuid.UUID) -> bool:
         step = _step("change_code", note)
     else:
         problem = (project.check_result or {}).get("problem") or "Unknown problem"
+        if tried := _tried(project.steps):
+            problem += "\n\nThis was tried already, and did not solve it:\n" + "\n".join(tried)
         fixed, cause = coder.fix(spec, project.files, problem, rows)
         values = {
             "files": project.files | fixed,
@@ -432,6 +437,12 @@ def _advance(project_id: uuid.UUID) -> bool:
         project.steps = [*project.steps, step]
         db.commit()
     return True
+
+
+def _tried(steps: list[dict[str, Any]]) -> list[str]:
+    """What the last repairs in a row did."""
+    row = takewhile(lambda step: step["tool"] in ("repair_code", "run_tests"), reversed(steps))
+    return [f"- {step['outcome']}" for step in row if step["tool"] == "repair_code"][::-1]
 
 
 def work_dir(project_id: uuid.UUID) -> Path:

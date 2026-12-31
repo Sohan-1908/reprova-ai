@@ -5,7 +5,7 @@ it. You give it a goal. A small team of AI agents reads the paper, plans the exp
 and looks into the result. The code runs in a sandbox after your approval, and fixed rules compare the
 result with the paper.
 
-![A reproducibility report: 92.105 percent measured against 92.5 percent in the paper](docs/images/report.png)
+![A reproducibility report: 92.355 percent measured against 92.5 percent in the paper, partially reproduced](docs/images/report.png)
 
 The start page, in the dark theme:
 
@@ -31,21 +31,27 @@ The start page, in the dark theme:
 
 | What was measured | Result |
 |---|---|
-| fastText on AG News, code written by an AI | 92.11% accuracy; the paper reports 92.5% |
+| fastText on AG News, code written by an AI | 92.11% accuracy, *reproduced*; a second pass gave 92.36%, *partially reproduced*. The paper reports 92.5% |
+| Planning: settings in the paper are right | 11 of 14; the 3 wrong ones are from one paper |
+| Planning: settings that are not in the paper are left empty | 15 of 15 |
+| The supervisor gives a goal to the right agent | 24 of 27; 23 in an earlier run |
 | Search: a labelled passage is among the 6 the AI reads | 28 of 30 questions |
 | Answers have every expected fact, *before* the research agent | 27 of 30 (tuning papers 15/15, held-out papers 12/15) |
 | Statements fully supported by their own quotes, judged by another AI, *before* the research agent | 34 of 40; the other 6 partly |
 | Says so when the paper has no answer, *before* the research agent | 10 of 10 questions |
 | Extracted passages open at the right place | 820 of 820, on 11 papers |
 
-The fastText run went through the whole app with a live AI, from the arXiv link to the report, which
-calls it *reproduced*: the difference is within the tolerance of 0.5 set before the run. A person
-corrected the AI's plan before approving it. Earlier code gave 92.41% but only *partially reproduced*,
-because it never reads two settings of its plan. The three answer scores belong to the earlier version,
+The first fastText run went through the whole app with a live AI, from the arXiv link to the report, which
+calls it *reproduced*: the difference is within the tolerance of 0.5 set before the run. Claude,
+the AI assistant that helps to build this project, corrected the plan and approved it in the user's place. Earlier code gave 92.41% but only *partially reproduced*,
+because it never reads two settings of its plan. A second pass with new code gave 91.87%, *not reproduced*. A change
+that the critic proposed did not help. After Claude edited the code to follow the plan, it gave 92.36%, *partially
+reproduced*. The online demo and the pictures above show this second pass. No independent person has reviewed these runs. The three answer scores belong to the earlier version,
 which searched once and answered in one request. **Whether the research agent does better has not been
-measured yet.** Profiles, comparisons and library questions have not been measured either, and the
-analyst and the comparison have only been tested with scripted answers, not with a live AI. The test sets are small and were written by an AI without human review, and only this
-one experiment has been reproduced. The scores for planning are incomplete. The Evaluation page of the
+measured yet.** Profiles, comparisons and library questions have not been measured either. They were tried with a live AI on two
+papers: the library answer was right, but **2 of the 5 points in two comparisons were wrong**, so check each one against its
+quotes. The test sets are small and were written by an AI without human review, and only this
+one experiment has been reproduced. The Evaluation page of the
 app and [evals/results.json](evals/results.json) give the method and limits of each number.
 
 ## How it works
@@ -91,11 +97,13 @@ appears in the app while the agent works.
 ## Limitations
 
 - For small experiments only: supervised training on a CPU with NumPy, SciPy or scikit-learn.
-- A stopped run can go on only if its code saved a checkpoint of at most 24 MB. Larger models start again.
+- A stopped run can go on only if its code saved a checkpoint of at most 24 MB. Larger models start again,
+  and so does the fastText example.
 - One seed per run, so the variation between seeds is unknown.
-- The AI can take a value from another experiment in the same paper. Review each value before approving.
+- The AI can take a value from another experiment in the same paper. The plan shows other learning rates, batch
+  sizes and epochs that the paper gives. Review each value before approving.
 - Tests written by the same AI can share the mistakes of its code.
-- For one user on their own computer. There is no login.
+- For people who share one computer. Accounts keep their work apart, but the app is not made for a network.
 
 [Implementation status](docs/IMPLEMENTATION_STATUS.md) has the full list.
 
@@ -117,7 +125,14 @@ for confidential papers. An agent sends about 4,000 to 7,000 tokens per step, an
 8,000 a minute and 200,000 a day for each model. That is roughly 30 steps a day, or 8 to 10 questions, so
 an agent often waits for a minute between two steps.
 
-Then open http://127.0.0.1:5173. Add `--check` to the second command to start everything, smoke
+Then open http://127.0.0.1:5173 and create your account. The first one also gets everything that was made before
+there were accounts. Later accounts are added on the account page. For a lost password, run this on the same computer:
+
+```
+uv run --project backend python scripts/reset_password.py <name>
+```
+
+Add `--check` to the second command to start everything, smoke
 test it and stop.
 
 To try the sandbox without an LLM, keep that running and, in a second terminal:
@@ -179,5 +194,6 @@ uv run --project backend python evals/rag/answers.py --rescore evals/rag/answers
 - Decisions: [initial stack](docs/decisions/0001-initial-stack.md),
   [agents that choose their own steps](docs/decisions/0002-agents-with-tools.md),
   [papers side by side](docs/decisions/0003-comparing-papers.md),
-  [fair comparisons and continued runs](docs/decisions/0004-fair-comparison-and-checkpoints.md)
+  [fair comparisons and continued runs](docs/decisions/0004-fair-comparison-and-checkpoints.md),
+  [accounts](docs/decisions/0005-accounts.md)
 - [Original blueprint](docs/PROJECT_BLUEPRINT.md)

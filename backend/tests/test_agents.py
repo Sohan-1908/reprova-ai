@@ -232,13 +232,23 @@ def test_the_supervisor_has_limits(client, sessions, fake_llm, workspace, paper_
     assert found["steps"][1]["outcome"] == "Refused: there is no paper 9"
     assert fake_llm.prompts[0].count("</workspace>") == 1
 
-    ask = use("ask_paper", paper=2, question="Which rate?")
-    fake_llm.answers = [*[ask, LOOK, ANSWER] * 3, use("finish", note="Done.")]
+    asks = [use("ask_paper", paper=2, question=f"Which rate{x}?") for x in ("", " now", " then")]
+    asked = [answer for ask in asks for answer in (ask, LOOK, ANSWER)]
+    fake_llm.answers = [*asked, use("finish", note="Done.")]
     fake_llm.prompts.clear()
     assert len(goal(client, sessions, workspace)["answers"]) == 3
     others = "analyse_paper, find_related, plan_reproduction, review_run, finish."
     assert f"tools now: ask_paper, {others}" in fake_llm.prompts[6]
     assert f"tools now: {others}" in fake_llm.prompts[9]
+
+
+def test_the_supervisor_does_not_ask_the_same_twice(client, sessions, fake_llm, workspace):
+    first = use("ask_paper", paper=1, question="Which rate?")
+    again = use("ask_paper", paper=1, question="which  rate?")
+    fake_llm.answers = [first, LOOK, ANSWER, again, use("finish", note="Done.")]
+    found = goal(client, sessions, workspace)
+    assert len(found["answers"]) == 1
+    assert found["steps"][-2]["outcome"].startswith("Refused: this was asked and answered already")
 
 
 def test_a_goal_that_fails_keeps_what_was_done(client, sessions, fake_llm, workspace):

@@ -1,0 +1,52 @@
+[
+ {
+  "seconds": 1.6,
+  "cpus": 0.628,
+  "memory_mb": 100.5
+ },
+ {
+  "seconds": 3.6,
+  "cpus": 1.002,
+  "memory_mb": 290.3
+ },
+ {
+  "seconds": 7.6,
+  "cpus": 0.999,
+  "memory_mb": 429.9
+ },
+ {
+  "seconds": 12.5,
+  "cpus": 0.996,
+  "memory_mb": 433.2
+ },
+ {
+  "seconds": 16.5,
+  "cpus": 1.003,
+  "memory_mb": 433.7
+ },
+ {
+  "seconds": 20.6,
+  "cpus": 1.0,
+  "memory_mb": 434.7
+ },
+ {
+  "seconds": 24.7,
+  "cpus": 1.002,
+  "memory_mb": 433.7
+ },
+ {
+  "seconds": 28.7,
+  "cpus": 1.0,
+  "memory_mb": 433.7
+ },
+ {
+  "seconds": 33.5,
+  "cpus": 1.002,
+  "memory_mb": 434.2
+ },
+ {
+  "seconds": 37.5,
+  "cpus": 1.002,
+  "memory_mb": 433.8
+ }
+]

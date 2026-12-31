@@ -1,0 +1,402 @@
+{
+ "sections": [
+  {
+   "id": "60b8ec70-adbd-4f79-94e9-495f65e131df",
+   "parent_id": null,
+   "heading": "Abstract",
+   "page_start": 1,
+   "page_end": 1
+  },
+  {
+   "id": "bd40d6e9-4695-4f9d-9241-72a76994322a",
+   "parent_id": null,
+   "heading": "1 Introduction",
+   "page_start": 1,
+   "page_end": 1
+  },
+  {
+   "id": "709ab46f-ef2f-41ed-9a48-e830d37514d2",
+   "parent_id": null,
+   "heading": "2 Model architecture",
+   "page_start": 1,
+   "page_end": 2
+  },
+  {
+   "id": "ef5f33c7-269f-472c-b962-01f617bd926c",
+   "parent_id": "709ab46f-ef2f-41ed-9a48-e830d37514d2",
+   "heading": "2.1 Hierarchical softmax",
+   "page_start": 2,
+   "page_end": 2
+  },
+  {
+   "id": "c15fd3dd-e306-4d5a-a515-b5289eb594e1",
+   "parent_id": "709ab46f-ef2f-41ed-9a48-e830d37514d2",
+   "heading": "2.2 N-gram features",
+   "page_start": 2,
+   "page_end": 2
+  },
+  {
+   "id": "509f6aca-c5e7-408e-85a2-a909df0bb869",
+   "parent_id": null,
+   "heading": "3 Experiments",
+   "page_start": 2,
+   "page_end": 2
+  },
+  {
+   "id": "22e0fdf2-35a3-475d-940d-40ec9668780c",
+   "parent_id": "509f6aca-c5e7-408e-85a2-a909df0bb869",
+   "heading": "3.1 Sentiment analysis",
+   "page_start": 2,
+   "page_end": 4
+  },
+  {
+   "id": "50c9bd68-f1b1-4ece-aaa2-2f2d17f705fe",
+   "parent_id": "509f6aca-c5e7-408e-85a2-a909df0bb869",
+   "heading": "3.2 Tag prediction",
+   "page_start": 4,
+   "page_end": 4
+  },
+  {
+   "id": "b9960e05-3444-4d9c-9903-1ded8f815011",
+   "parent_id": null,
+   "heading": "4 Discussion and conclusion",
+   "page_start": 4,
+   "page_end": 5
+  },
+  {
+   "id": "529acbfe-d02a-4228-b9a3-edd616acfda5",
+   "parent_id": null,
+   "heading": "References",
+   "page_start": 5,
+   "page_end": 5
+  }
+ ],
+ "chunks": [
+  {
+   "id": "57bf6c6d-4286-4163-8b44-d0bfb473649a",
+   "section_id": "bd40d6e9-4695-4f9d-9241-72a76994322a",
+   "content_type": "paragraph",
+   "text": "Text classification is an important task in Natural Language Processing with many applications, such as web search, information retrieval, ranking and document classification (Deerwester et al., 1990; Pang and Lee, 2008). Recently, models based on neural networks have become increasingly popular (Kim, 2014; Zhang and LeCun, 2015; Conneau et al., 2016). While these models achieve very good performance in practice, they tend to be relatively slow both at train and test time, limiting their use on very large datasets.\n\nMeanwhile, linear classifiers are often considered as strong baselines for text classification problems (Joachims, 1998; McCallum and Nigam, 1998; Fan et al., 2008). Despite their simplicity, they often obtain stateof-the-art performances if the right features are used (Wang and Manning, 2012). They also have the potential to scale to very large corpus (Agarwal et al., 2014).\n\nIn this work, we explore ways to scale these baselines to very large corpus with a large output space, in the context of text classification. Inspired by the recent work in efficient word representation learning (Mikolov et al., 2013; Levy et al., 2015), we show that linear models with a rank constraint and a fast loss approximation can train on a billion words within ten minutes, while achieving performance on par with the state-of-the-art. We evaluate the quality of our approach fastText1 on two different tasks, namely tag prediction and sentiment analysis.",
+   "page_start": 1,
+   "page_end": 1,
+   "regions": [
+    {
+     "page": 1,
+     "x0": 0.11765,
+     "y0": 0.56944,
+     "x1": 0.48829,
+     "y1": 0.75887,
+     "start": 0
+    },
+    {
+     "page": 1,
+     "x0": 0.11765,
+     "y0": 0.75777,
+     "x1": 0.48829,
+     "y1": 0.91296,
+     "start": 522
+    },
+    {
+     "page": 1,
+     "x0": 0.51176,
+     "y0": 0.31746,
+     "x1": 0.88244,
+     "y1": 0.52402,
+     "start": 902
+    }
+   ]
+  },
+  {
+   "id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+   "section_id": "709ab46f-ef2f-41ed-9a48-e830d37514d2",
+   "content_type": "paragraph",
+   "text": "A simple and efficient baseline for sentence classification is to represent sentences as bag of words (BoW) and train a linear classifier, e.g., a logistic regression or an SVM (Joachims, 1998; Fan et al., 2008). However, linear classifiers do not share parameters among features and classes. This possibly limits their generalization in the context of large output space where some classes have very few examples. Common solutions to this problem are to factorize the linear classifier into low rank matrices (Schutze, 1992; Mikolov et al., 2013) or to use multilayer neural networks (Collobert and Weston, 2008; Zhang et al., 2015).\n\nFigure 1 shows a simple linear model with rank constraint. The first weight matrix A is a look-up table over the words. The word representations are then averaged into a text representation, which is in turn fed to a linear classifier. The text representa-\n\n1https://github.com/facebookresearch/fastText x1 x2 . . . xN−1 xN hidden output tion is an hidden variable which can be potentially be reused. This architecture is similar to the cbow model of Mikolov et al. (2013), where the middle word is replaced by a label. We use the softmax function f to compute the probability distribution over the predefined classes. For a set of N documents, this leads to minimizing the negative loglikelihood over the classes:\n\n−1\n\nN\n\nN X n=1 yn log(f(BAxn)), where xn is the normalized bag of features of the nth document, yn the label, A and B the weight matrices. This model is trained asynchronously on multiple CPUs using stochastic gradient descent and a linearly decaying learning rate.",
+   "page_start": 1,
+   "page_end": 2,
+   "regions": [
+    {
+     "page": 1,
+     "x0": 0.51176,
+     "y0": 0.56231,
+     "x1": 0.88242,
+     "y1": 0.80296,
+     "start": 0
+    },
+    {
+     "page": 1,
+     "x0": 0.51176,
+     "y0": 0.80186,
+     "x1": 0.88225,
+     "y1": 0.88857,
+     "start": 636
+    },
+    {
+     "page": 1,
+     "x0": 0.53235,
+     "y0": 0.89629,
+     "x1": 0.92604,
+     "y1": 0.91268,
+     "start": 894
+    },
+    {
+     "page": 2,
+     "x0": 0.15509,
+     "y0": 0.19865,
+     "x1": 0.45143,
+     "y1": 0.21405,
+     "start": 940
+    },
+    {
+     "page": 2,
+     "x0": 0.27862,
+     "y0": 0.14506,
+     "x1": 0.32675,
+     "y1": 0.16344,
+     "start": 960
+    },
+    {
+     "page": 2,
+     "x0": 0.28019,
+     "y0": 0.08925,
+     "x1": 0.32534,
+     "y1": 0.10763,
+     "start": 967
+    },
+    {
+     "page": 2,
+     "x0": 0.11765,
+     "y0": 0.29731,
+     "x1": 0.48809,
+     "y1": 0.43539,
+     "start": 974
+    },
+    {
+     "page": 2,
+     "x0": 0.18647,
+     "y0": 0.44709,
+     "x1": 0.21479,
+     "y1": 0.47026,
+     "start": 1352
+    },
+    {
+     "page": 2,
+     "x0": 0.20235,
+     "y0": 0.4655,
+     "x1": 0.21667,
+     "y1": 0.47928,
+     "start": 1356
+    },
+    {
+     "page": 2,
+     "x0": 0.22471,
+     "y0": 0.44084,
+     "x1": 0.24821,
+     "y1": 0.45706,
+     "start": 1359
+    },
+    {
+     "page": 2,
+     "x0": 0.22333,
+     "y0": 0.47205,
+     "x1": 0.24946,
+     "y1": 0.48333,
+     "start": 1363
+    },
+    {
+     "page": 2,
+     "x0": 0.25255,
+     "y0": 0.45611,
+     "x1": 0.3867,
+     "y1": 0.47238,
+     "start": 1367
+    },
+    {
+     "page": 2,
+     "x0": 0.11765,
+     "y0": 0.48913,
+     "x1": 0.48831,
+     "y1": 0.57584,
+     "start": 1384
+    }
+   ]
+  },
+  {
+   "id": "b4912dd2-65af-4c11-8af1-58302862b307",
+   "section_id": "ef5f33c7-269f-472c-b962-01f617bd926c",
+   "content_type": "paragraph",
+   "text": "When the number of classes is large, computing the linear classifier is computationally expensive. More precisely, the computational complexity is O(kh) where k is the number of classes and h the dimension of the text representation. In order to improve our running time, we use a hierarchical softmax (Goodman, 2001) based on the Huffman coding tree (Mikolov et al., 2013). During training, the computational complexity drops to O(h log2(k)).\n\nThe hierarchical softmax is also advantageous at test time when searching for the most likely class. Each node is associated with a probability that is the probability of the path from the root to that node. If the node is at depth l + 1 with parents n1, . . . , nl, its probability is\n\nP(nl+1) = lY i=1\n\nP(ni).\n\nThis means that the probability of a node is always lower than the one of its parent. Exploring the tree with a depth first search and tracking the maximum probability among the leaves allows us to discard any branch associated with a small probability. In practice, we observe a reduction of the complexity to O(h log2(k)) at test time. This approach is further extended to compute the T-top targets at the cost of O(log(T)), using a binary heap.",
+   "page_start": 2,
+   "page_end": 2,
+   "regions": [
+    {
+     "page": 2,
+     "x0": 0.11765,
+     "y0": 0.60716,
+     "x1": 0.48829,
+     "y1": 0.76318,
+     "start": 0
+    },
+    {
+     "page": 2,
+     "x0": 0.11765,
+     "y0": 0.7611,
+     "x1": 0.48811,
+     "y1": 0.86508,
+     "start": 445
+    },
+    {
+     "page": 2,
+     "x0": 0.22333,
+     "y0": 0.88869,
+     "x1": 0.30326,
+     "y1": 0.90303,
+     "start": 732
+    },
+    {
+     "page": 2,
+     "x0": 0.30902,
+     "y0": 0.87342,
+     "x1": 0.32981,
+     "y1": 0.88964,
+     "start": 742
+    },
+    {
+     "page": 2,
+     "x0": 0.30824,
+     "y0": 0.90478,
+     "x1": 0.33064,
+     "y1": 0.91606,
+     "start": 745
+    },
+    {
+     "page": 2,
+     "x0": 0.33373,
+     "y0": 0.88869,
+     "x1": 0.38258,
+     "y1": 0.90284,
+     "start": 750
+    },
+    {
+     "page": 2,
+     "x0": 0.51176,
+     "y0": 0.09019,
+     "x1": 0.88225,
+     "y1": 0.24554,
+     "start": 758
+    }
+   ]
+  },
+  {
+   "id": "b7727f0f-a662-498a-847e-9fbc856092cd",
+   "section_id": "509f6aca-c5e7-408e-85a2-a909df0bb869",
+   "content_type": "paragraph",
+   "text": "We evaluate fastText on two different tasks. First, we compare it to existing text classifers on the problem of sentiment analysis. Then, we evaluate its capacity to scale to large output space on a tag prediction dataset. Note that our model could be implemented with the Vowpal Wabbit library,2 but we observe in practice, that our tailored implementation is at least 2-5× faster.",
+   "page_start": 2,
+   "page_end": 2,
+   "regions": [
+    {
+     "page": 2,
+     "x0": 0.51176,
+     "y0": 0.54323,
+     "x1": 0.88242,
+     "y1": 0.6813,
+     "start": 0
+    }
+   ]
+  },
+  {
+   "id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+   "section_id": "22e0fdf2-35a3-475d-940d-40ec9668780c",
+   "content_type": "paragraph",
+   "text": "Datasets and baselines. We employ the same 8 datasets and evaluation protocol of Zhang et al. (2015). We report the n-grams and TFIDF baselines from Zhang et al. (2015), as well as the character level convolutional model (char-CNN) of Zhang and LeCun (2015), the character based convolution recurrent network (char-CRNN) of (Xiao and Cho, 2016) and the very deep convolutional network (VDCNN) of Conneau et al. (2016). We also compare\n\n2Using the options --nn, --ngrams and --log multi to Tang et al. (2015) following their evaluation protocol. We report their main baselines as well as their two approaches based on recurrent networks (Conv-GRNN and LSTM-GRNN).\n\nResults. We present the results in Figure 1. We use 10 hidden units and run fastText for 5 epochs with a learning rate selected on a validation set from {0.05, 0.1, 0.25, 0.5}. On this task, adding bigram information improves the performance by 1-4%. Overall our accuracy is slightly better than char-CNN and char-CRNN and, a bit worse than VDCNN. Note that we can increase the accuracy slightly by using more n-grams, for example with trigrams, the performance on Sogou goes up to 97.1%. Finally, Figure 3 shows that our method is competitive with the methods presented in Tang et al. (2015). We tune the hyperparameters on the validation set and observe that using n-grams up to 5 leads to the best performance. Unlike Tang et al. (2015), fastText does not use pre-trained word embeddings, which can be explained the 1% difference in accuracy.",
+   "page_start": 2,
+   "page_end": 3,
+   "regions": [
+    {
+     "page": 2,
+     "x0": 0.51176,
+     "y0": 0.71505,
+     "x1": 0.8826,
+     "y1": 0.88736,
+     "start": 0
+    },
+    {
+     "page": 2,
+     "x0": 0.53235,
+     "y0": 0.89629,
+     "x1": 0.87977,
+     "y1": 0.91268,
+     "start": 436
+    },
+    {
+     "page": 3,
+     "x0": 0.11765,
+     "y0": 0.52625,
+     "x1": 0.48811,
+     "y1": 0.59599,
+     "start": 486
+    },
+    {
+     "page": 3,
+     "x0": 0.11765,
+     "y0": 0.60383,
+     "x1": 0.48833,
+     "y1": 0.91296,
+     "start": 664
+    }
+   ]
+  },
+  {
+   "id": "84024ff3-78da-4760-be59-c0f02538b259",
+   "section_id": "22e0fdf2-35a3-475d-940d-40ec9668780c",
+   "content_type": "paragraph",
+   "text": "Training time. Both char-CNN and VDCNN are trained on a NVIDIA Tesla K40 GPU, while our models are trained on a CPU using 20 threads. Table 2 shows that methods using convolutions are several orders of magnitude slower than fastText. While it is possible to have a 10× speed up for char-CNN by using more recent CUDA implementations of convolutions, fastText takes less than a minute to train on these datasets. The GRNNs method of Tang et al. (2015) takes around 12 hours per epoch on CPU with a single thread. Our speedup compared to neural network based methods increases with the size of the dataset, going up to at least a 15,000× speed-up.",
+   "page_start": 3,
+   "page_end": 4,
+   "regions": [
+    {
+     "page": 3,
+     "x0": 0.51176,
+     "y0": 0.72353,
+     "x1": 0.88308,
+     "y1": 0.91296,
+     "start": 0
+    },
+    {
+     "page": 4,
+     "x0": 0.11765,
+     "y0": 0.3558,
+     "x1": 0.48809,
+     "y1": 0.40842,
+     "start": 521
+    }
+   ]
+  },
+  {
+   "id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+   "section_id": "22e0fdf2-35a3-475d-940d-40ec9668780c",
+   "content_type": "table",
+   "text": "Table 1: Test accuracy [%] on sentiment datasets. FastText has been run with the same parameters for all the datasets. It has 10 hidden units and we evaluate it with and without bigrams. For char-CNN, we show the best reported numbers without data augmentation.\nModel | AG | Sogou | DBP | Yelp P. | Yelp F. | Yah. A. | Amz. F. | Amz. P.\nBoW (Zhang et al., 2015) | 88.8 | 92.9 | 96.6 | 92.2 | 58.0 | 68.9 | 54.6 | 90.4\nngrams (Zhang et al., 2015) | 92.0 | 97.1 | 98.6 | 95.6 | 56.3 | 68.5 | 54.3 | 92.0\nngrams TFIDF (Zhang et al., 2015) | 92.4 | 97.2 | 98.7 | 95.4 | 54.8 | 68.5 | 52.4 | 91.5\nchar-CNN (Zhang and LeCun, 2015) | 87.2 | 95.1 | 98.3 | 94.7 | 62.0 | 71.2 | 59.5 | 94.5\nchar-CRNN (Xiao and Cho, 2016) | 91.4 | 95.2 | 98.6 | 94.5 | 61.8 | 71.7 | 59.2 | 94.1\nVDCNN (Conneau et al., 2016) | 91.3 | 96.8 | 98.7 | 95.7 | 64.7 | 73.4 | 63.0 | 95.7\nfastText, h = 10 | 91.5 | 93.9 | 98.1 | 93.8 | 60.4 | 72.0 | 55.8 | 91.2\nfastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6",
+   "page_start": 3,
+   "page_end": 3,
+   "regions": [
+    {
+     "page": 3,
+     "x0": 0.11765,
+     "y0": 0.2499,
+     "x1": 0.88239,
+     "y1": 0.29924,
+     "start": 0
+    },
+    {
+     "page": 3,
+     "x0": 0.12255,
+     "y0": 0.09312,
+     "x1": 0.8725,
+     "y1": 0.24505,
+     "start": 262
+    }
+   ]
+  }
+ ]
+}

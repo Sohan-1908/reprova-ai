@@ -295,6 +295,7 @@ function Review({
       field={read(spec)!}
       original={plan.draft ? read(plan.draft) : undefined}
       suggestion={plan.suggestions[path]}
+      mentions={plan.mentions[path]}
       evidence={evidence}
       paperId={plan.paper_id}
       onSave={(value) => save((next) => write(next, value))}

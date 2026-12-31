@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents import planner
+from app.api.access import SignedIn, find
 from app.api.agents import NeedsAi
 from app.api.papers import FoundPaper
 from app.db.models import (
@@ -20,6 +21,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.experiments.service import remove_files, runs_in
 from app.planning import service
+from app.planning.mentions import other_mentions
 from app.schemas.experiment import ExperimentSpec, approval_blockers
 from app.schemas.plan import (
     PlanCreate,
@@ -34,11 +36,8 @@ router = APIRouter(tags=["plans"])
 Db = Annotated[Session, Depends(get_db)]
 
 
-def find_plan(plan_id: uuid.UUID, db: Db) -> ExperimentPlan:
-    plan = db.get(ExperimentPlan, plan_id)
-    if plan is None:
-        raise HTTPException(404, "Plan not found")
-    return plan
+def find_plan(plan_id: uuid.UUID, user: SignedIn, db: Db) -> ExperimentPlan:
+    return find(db, user, ExperimentPlan, plan_id, "Plan not found")
 
 
 FoundPlan = Annotated[ExperimentPlan, Depends(find_plan)]
@@ -49,17 +48,20 @@ def read(db: Session, plan: ExperimentPlan) -> PlanRead:
         return db.scalars(select(table).where(table.plan_id == plan.id).order_by(order)).all()
 
     spec = plan.spec and ExperimentSpec.model_validate(plan.spec)
+    evidence = rows(Evidence, Evidence.id)
+    quotes = {item.id: item.quote for item in evidence}
     return PlanRead.model_validate(
         {
             **PlanSummary.model_validate(plan).model_dump(),
             "model": plan.model,
             "results": rows(ReportedResult, ReportedResult.position),
-            "evidence": rows(Evidence, Evidence.id),
+            "evidence": evidence,
             "draft": plan.draft,
             "spec": spec,
             "content_hash": plan.content_hash,
             "suggestions": plan.suggestions,
             "steps": plan.steps,
+            "mentions": other_mentions(db, plan.paper_id, spec, quotes) if spec else {},
             "blockers": approval_blockers(spec) if spec else [],
             "approvals": rows(Approval, Approval.created_at),
         }

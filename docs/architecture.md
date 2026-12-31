@@ -10,6 +10,15 @@ React UI --/api--> FastAPI ----> PostgreSQL + pgvector <---- Worker ----> sandbo
 - **Worker** is a separate host process and the only component that talks to Docker.
 - **PostgreSQL** is the only stateful service. PDFs and run artifacts go in `storage/`.
 
+## Accounts
+
+Every route needs a signed-in person, except the health check, creating the first account and signing in
+([decision](decisions/0005-accounts.md)). `app/api/access.py` holds the rules in one place: `signed_in` reads the
+cookie, and `find` returns an item only if its workspace belongs to that person. A test walks through all
+routes, with nobody signed in and with a second person.
+
+The worker does not know about people. It gets jobs that the API has already allowed.
+
 ## Job queue
 
 `app/jobs/queue.py` keeps jobs in Postgres, so they survive restarts. A worker holds a job under a
@@ -199,6 +208,12 @@ becomes *unknown*, with no value. A proposed value is stored next to the plan as
 only enters it, as an assumption, when the user accepts it. For a table, code also reads the column
 header above the number, and shows it only when the table's shape leaves no doubt.
 
+**Other values in the paper** (`mentions.py`): a real quote does not prove that a value belongs to the chosen
+result. LoRA has about ten tables of hyperparameters, and the AI read the wrong one. So code searches the whole
+paper for learning rates, batch sizes and epochs, and the plan page shows where the paper gives another value than
+the plan. It is a hint that does not block the approval: code cannot know which value is right. It knows the
+usual ways of writing these three settings, in sentences and in table rows that start with the name.
+
 **Edits** can change any choice, but the API refuses a value marked as reported that differs from
 what was extracted, and refuses changes to the target number.
 
@@ -244,12 +259,13 @@ appears in the code.
 
 **Check:** `check.py` runs the tests and then the whole experiment on at most 1,000 evenly spaced rows
 of each file. If it fails, or its time suggests that the full run would pass the time limit, the LLM
-gets the end of the log and returns small text replacements, up to 3 times. Settings the code never
+gets the end of the log and returns small text replacements, up to 3 times. It is told which repairs did not help
+and which replacements did not fit the file. A stray bracket after the end of a file is removed by code. Settings the code never
 reads are shown, and fixed only when the user asks, because every fix costs tokens. Passing shows that
 the code runs, not that it implements the method.
 
-**From the plan to the code** (`checklist.py`): while writing, the LLM names a function for each step of the
-plan. Code looks it up in the files as they are now, and finds the settings by their names. The page links to
+**From the plan to the code** (`checklist.py`): while writing, the LLM copies the first words of each step of the
+plan and names the function for it. (Asked for the number of the step, it numbered its own functions.) Code looks it up in the files as they are now, and finds the settings by their names. The page links to
 these lines, and says where none was found.
 
 **Two approvals:** approving the plan allows writing and checking code. Each run on the full data needs

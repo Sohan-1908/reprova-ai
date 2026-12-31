@@ -110,8 +110,21 @@ def fake_llm(monkeypatch) -> fakes.FakeLlm:
 
 
 @pytest.fixture
-def client(sessions) -> Iterator[TestClient]:
+def visitor(sessions, monkeypatch) -> Iterator[TestClient]:
+    """A browser that is not signed in, on an installation without accounts."""
+    from app.api import account
+    from app.core import passwords
     from app.main import app
 
+    monkeypatch.setattr(passwords, "COST", 2)  # real hashes take 0.1 seconds each
+    account._wrong.clear()
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def client(visitor) -> TestClient:
+    """A browser that is signed in."""
+    body = {"name": "tester", "password": "a long password"}
+    assert visitor.post("/api/account", json=body).status_code == 201
+    return visitor

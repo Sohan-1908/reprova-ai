@@ -1,7 +1,7 @@
 # Threat model
 
-**Scope:** a single user on their own machine. There is no login, so the servers and database
-listen on localhost only. Do not expose them to a network.
+**Scope:** a few people who share one computer, each with an account. The servers and the database listen on
+localhost only and use no HTTPS. Do not expose them to a network.
 
 | Threat | Control | State |
 |---|---|---|
@@ -24,6 +24,10 @@ listen on localhost only. Do not expose them to a network.
 | An agent acts without the user | No agent has a tool to approve a plan, a change or a run. The approval of a change names the hash of the proposal on the screen | Tested |
 | An agent never stops or uses up the AI limit | A fixed number of steps and questions; its job is never repeated | Tested |
 | The code prints false progress values | The page only takes numbers, limits their count, and says that this is not the measured result. No verdict uses them | Tested |
+| Someone opens or changes the work of another person | Every route except the health check, creating the first account and signing in needs a session. One function leads each item to the owner of its workspace, and anything else is "not found" | Tested on every route |
+| Someone guesses a password | At least 10 characters, `scrypt`, 10 wrong tries per name in 15 minutes. An unknown name takes as long as a wrong password | Tested |
+| A session is stolen | The cookie is `HttpOnly` and `SameSite=Strict`, and the database has only a hash of it. It ends after 30 days, on signing out, and everywhere else when the password changes | Tested |
+| Another website, or another program's page on this computer, sends a request with the user's cookie | Browsers say where a request comes from; anything that changes data is refused unless it comes from the app itself | Tested |
 | Text in a report breaks out of the downloaded file | Markdown and HTML signs are escaped; the browser only saves the file | Tested |
 | A downloaded dataset was replaced | Fixed commit, size and SHA-256; other content is discarded | Tested |
 | Uploaded data with hostile names or size | Text files only, safe names, count and size limits | Tested |
@@ -42,6 +46,9 @@ listen on localhost only. Do not expose them to a network.
 
 **Remaining risks**
 
+- Accounts protect against other people in the app, not against whoever can read the database or the files in
+  `storage/`. The first account belongs to whoever opens the app first.
+- Someone on this computer can block another person's name for 15 minutes with wrong passwords.
 - A hostile paper can waste an agent's steps, or steer what it searches for next.
 - Code checks that a quote exists and holds the numbers of a note, not that the note follows from it. A point
   in a comparison can misread its notes. Both are shown with their sources.

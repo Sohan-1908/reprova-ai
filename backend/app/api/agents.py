@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agents import service
+from app.api.access import SignedIn, find
 from app.api.papers import FoundPaper
 from app.api.workspaces import FoundWorkspace
 from app.core import llm
@@ -30,6 +31,7 @@ from app.db.models import (
     PaperStatus,
     RelatedSearch,
     RunReport,
+    Workspace,
 )
 from app.db.session import get_db
 from app.schemas.agents import (
@@ -71,11 +73,8 @@ NeedsAi = Depends(need_ai)
 
 
 @router.get("/agent-runs/{id}", response_model=AgentRunRead)
-def get_agent_run(id: uuid.UUID, db: Db) -> AgentRun:
-    work = db.get(AgentRun, id)
-    if work is None:
-        raise HTTPException(404, "Not found")
-    return work
+def get_agent_run(id: uuid.UUID, user: SignedIn, db: Db) -> AgentRun:
+    return find(db, user, AgentRun, id, "Not found")
 
 
 @router.post(
@@ -135,9 +134,9 @@ def list_goals(workspace: FoundWorkspace, db: Db) -> list[GoalRead]:
 
 
 @router.delete("/agent-runs/{id}", status_code=204)
-def delete_agent_run(id: uuid.UUID, db: Db) -> None:
+def delete_agent_run(id: uuid.UUID, user: SignedIn, db: Db) -> None:
     """Removes it from the list. What the agents made stays."""
-    work = get_agent_run(id, db)
+    work = get_agent_run(id, user, db)
     if work.status in service.ACTIVE:
         raise HTTPException(409, "The agent is still working")
     db.delete(work)
@@ -206,13 +205,15 @@ def _named(paper: Paper) -> NamedPaper:
 
 
 @router.get("/agent-usage")
-def agent_usage(db: Db) -> AgentUsage:
+def agent_usage(user: SignedIn, db: Db) -> AgentUsage:
     """How often the agents finish, and what it takes. Counted from their latest work."""
+    mine = Workspace.owner_id == user.id
     agents = []
     for name in AgentName:
         works = db.scalars(
             select(AgentRun)
-            .where(AgentRun.agent == name, AgentRun.finished_at.is_not(None))
+            .join(Workspace, AgentRun.workspace_id == Workspace.id)
+            .where(mine, AgentRun.agent == name, AgentRun.finished_at.is_not(None))
             .order_by(AgentRun.created_at.desc())
             .limit(COUNTED)
         ).all()
@@ -237,18 +238,32 @@ def agent_usage(db: Db) -> AgentUsage:
             )
         )
     plans = dict(
-        db.execute(select(Approval.decision, func.count()).group_by(Approval.decision)).all()
+        db.execute(
+            select(Approval.decision, func.count())
+            .join(ExperimentPlan, Approval.plan_id == ExperimentPlan.id)
+            .join(Paper)
+            .join(Workspace)
+            .where(mine)
+            .group_by(Approval.decision)
+        ).all()
     )
+    projects = select(GeneratedProject.id).join(ExperimentPlan).join(Paper).join(Workspace)
     return AgentUsage(
         agents=agents,
         decisions=Decisions(
             plans_approved=plans.get(Decision.APPROVED, 0),
             plans_rejected=plans.get(Decision.REJECTED, 0),
             runs_approved=db.scalar(
-                select(func.count(ExperimentRun.id)).where(ExperimentRun.approved_hash.is_not(None))
+                select(func.count(ExperimentRun.id)).where(
+                    ExperimentRun.approved_hash.is_not(None),
+                    ExperimentRun.project_id.in_(projects.where(mine)),
+                )
             ),
             changes_approved=db.scalar(
-                select(func.count(GeneratedProject.id)).where(GeneratedProject.change.is_not(None))
+                select(func.count(GeneratedProject.id)).where(
+                    GeneratedProject.change.is_not(None),
+                    GeneratedProject.id.in_(projects.where(mine)),
+                )
             ),
         ),
     )
@@ -304,11 +319,8 @@ def list_comparisons(workspace: FoundWorkspace, db: Db) -> list[ComparisonSummar
     return [ComparisonSummary.model_validate(_comparison(db, made)) for made in found]
 
 
-def find_comparison(id: uuid.UUID, db: Db) -> Comparison:
-    made = db.get(Comparison, id)
-    if made is None:
-        raise HTTPException(404, "Comparison not found")
-    return made
+def find_comparison(id: uuid.UUID, user: SignedIn, db: Db) -> Comparison:
+    return find(db, user, Comparison, id, "Comparison not found")
 
 
 FoundComparison = Annotated[Comparison, Depends(find_comparison)]

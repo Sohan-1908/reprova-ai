@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
-import type { Evidence, FieldValue, Sourced } from "./api";
+import type { Evidence, FieldValue, Mention, Sourced } from "./api";
 import { Badge, input as inputStyle, smallButton, type Tone } from "./ui";
 
 export type Kind = "text" | "number" | "lines";
@@ -17,7 +17,9 @@ const BADGES: Record<Sourced["provenance"], { label: string; tone: Tone }> = {
 export const show = (value: FieldValue | null) =>
   Array.isArray(value) ? value.join("; ") : String(value ?? "");
 
-export function Quotes({ paperId, quotes }: { paperId: string; quotes: Evidence[] }) {
+type Quoted = Pick<Evidence, "id" | "chunk_id" | "page" | "quote">;
+
+export function Quotes({ paperId, quotes }: { paperId: string; quotes: Quoted[] }) {
   return (
     <ul className="mt-1 space-y-1">
       {quotes.map((item) => (
@@ -38,6 +40,37 @@ export function Quotes({ paperId, quotes }: { paperId: string; quotes: Evidence[
         </li>
       ))}
     </ul>
+  );
+}
+
+const MANY = 6;
+
+/** Other values that code found in the paper. Which one fits the result is for the user to say. */
+function Mentions({
+  found,
+  planned,
+  paperId,
+}: {
+  found: Mention[];
+  planned: FieldValue | null;
+  paperId: string;
+}) {
+  const known = planned !== null;
+  const values = [...new Set(found.flatMap((mention) => mention.values))].filter(
+    (value) => value !== planned,
+  );
+  const some = values.slice(0, MANY).join(", ") + (values.length > MANY ? " and more" : "");
+  return (
+    <details className="mt-1.5 text-sm">
+      <summary className="cursor-pointer break-words text-warn">
+        {known ? "The paper also gives" : "The paper mentions"} {some}.{" "}
+        {known ? "Check which one belongs to your result." : "Check whether one belongs to your result."}
+      </summary>
+      <Quotes
+        paperId={paperId}
+        quotes={found.map((mention, index) => ({ ...mention, id: String(index) }))}
+      />
+    </details>
   );
 }
 
@@ -151,6 +184,7 @@ export function PlanField({
   field,
   original,
   suggestion,
+  mentions = [],
   evidence,
   paperId,
   busy,
@@ -164,6 +198,7 @@ export function PlanField({
   field: Sourced;
   original?: Sourced; // as extracted from the paper
   suggestion?: { value: FieldValue; rationale: string };
+  mentions?: Mention[];
   evidence: Map<string, Evidence>;
   paperId: string;
   busy: boolean;
@@ -201,6 +236,9 @@ export function PlanField({
           </p>
         )}
         <Quotes paperId={paperId} quotes={quotes} />
+        {mentions.length > 0 && (
+          <Mentions found={mentions} planned={field.value} paperId={paperId} />
+        )}
         {!editing && field.provenance === "unknown" && suggestion && (
           <div className="mt-1 text-sm">
             <p className="break-words">
@@ -223,7 +261,7 @@ export function PlanField({
             type="button"
             disabled={busy}
             onClick={() => onSave(original)}
-            className={`mt-1 ${smallButton}`}
+            className={`mr-3 mt-1 ${smallButton}`}
           >
             Use the paper’s value: {show(original.value)}
           </button>

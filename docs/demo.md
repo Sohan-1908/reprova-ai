@@ -8,7 +8,7 @@ Groq's free plan is the bottleneck: planning and writing code use roughly 40,000
 day, each step of an agent 4,000 to 7,000 more, and only 8,000 a minute. Waiting for that does not fit into five minutes, so prepare these steps
 with the real app and show their stored results:
 
-1. Start Docker Desktop and the app (see the [README](../README.md)).
+1. Start Docker Desktop and the app (see the [README](../README.md)), and sign in.
 2. Create a workspace and add the paper with the arXiv link `1607.01759`.
 3. Write the goal *Reproduce the AG News accuracy of fastText with bigrams*. The supervisor starts the
    plan. Choose 92.5. Check every value,

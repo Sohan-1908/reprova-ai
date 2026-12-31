@@ -219,16 +219,18 @@ def test_the_project_shows_where_everything_comes_from(ready, approved):
 
 def test_the_plan_is_linked_to_the_code(client, sessions, approved, dataset, fake_llm, box):
     steps = [
-        {"step": 1, "file": "model.py", "function": "train"},
-        {"step": 1, "file": "data.py", "function": "no_such_function"},
-        {"step": 99, "file": "model.py", "function": "train"},
+        {"starts": "2. Train the", "file": "model.py", "function": "train"},
+        {"starts": "Train the model", "file": "data.py", "function": "no_such_function"},
+        {"starts": "Load the weights", "file": "model.py", "function": "train"},
+        {"starts": "", "file": "model.py", "function": "train"},
     ]
     fake_llm.answers = [CODE | {"steps": steps}, WRITTEN[1]]
     found = generate(client, sessions, approved, dataset)
     listed = found["checklist"]
     assert [item["text"] for item in listed["steps"]] == approved["spec"]["implementation_steps"]
     line = MODEL.splitlines().index("def train(train, config):") + 1
-    assert listed["steps"][0]["places"] == [{"file": "model.py", "line": line, "name": "train"}]
+    assert listed["steps"][0]["places"] == []  # these words are not the start of any step
+    assert listed["steps"][1]["places"] == [{"file": "model.py", "line": line, "name": "train"}]
     settings = {item["text"]: item for item in listed["settings"]}
     rate = settings["learning rate"]
     assert (rate["value"], rate["assumed"]) == (0.25, False)
@@ -239,7 +241,7 @@ def test_the_plan_is_linked_to_the_code(client, sessions, approved, dataset, fak
     moved = {"model.py": "# one more line\n" + MODEL.replace("def train(", "def fit(")}
     body = {"content_hash": found["content_hash"], "files": moved}
     changed = client.patch(f"/api/projects/{found['id']}", json=body).json()["checklist"]
-    assert changed["steps"][0]["places"] == []  # the function is gone, so the link is too
+    assert changed["steps"][1]["places"] == []  # the function is gone, so the link is too
 
 
 def test_neither_the_llm_nor_the_code_sees_the_reported_result(
@@ -297,6 +299,8 @@ def test_failed_check_is_fixed_by_the_llm(client, sessions, approved, dataset, f
     assert "NameError: spam" in fake_llm.prompts[-1]
     assert found["status"] == "review"
     assert found["files"]["model.py"] == MODEL.replace("A perceptron.", "Fixed.")
+    note = found["steps"][-2]["outcome"]
+    assert "`not in the file` is in model.py 0 times" in note and "`training` is in" in note
     assert found["files"]["data.py"] == DATA
     assert box.calls[-1]["files"] == found["files"]
     assert box.calls[-1]["script"] == "check.py"
@@ -311,6 +315,8 @@ def test_code_that_stays_broken_fails_and_can_be_tried_again(
     found = generate(client, sessions, approved, dataset)
     assert (found["status"], found["error"]) == ("failed", "The code did not pass its check.")
     assert "boom" in found["check"]["log"]
+    repairs = fake_llm.prompts[-projects.MAX_REPAIRS :]
+    assert ["tried already" in prompt for prompt in repairs[:2]] == [False, True]
     assert approve(client, found).status_code == 409
 
     fake_llm.answers = [nothing]
@@ -318,6 +324,28 @@ def test_code_that_stays_broken_fails_and_can_be_tried_again(
     client.post(f"/api/projects/{found['id']}/retry")
     run_one(sessions, 60)
     assert project(client, found["id"])["status"] == "review"
+
+
+def test_a_repair_reaches_every_copy_of_a_line(client, sessions, approved, dataset, fake_llm, box):
+    line, right = "    model = train(train, CONFIG)\n", "    model = train(rows, CONFIG)\n"
+    twice = f"def one():\n{line}\n\ndef two():\n{line}"
+    box.results = [broken(), passed()]
+    edits = [
+        {"file": "tests.py", "find": line.strip(), "replace": right.strip()},
+        {"file": "tests.py", "find": "def", "replace": "class"},
+    ]
+    fake_llm.answers = [CODE, {"tests_py": twice}, {"cause": "A shadowed name.", "edits": edits}]
+    found = generate(client, sessions, approved, dataset)
+    assert found["files"]["tests.py"] == twice.replace(line, right)
+    assert found["steps"][-2]["outcome"].endswith("Edit not made: `def` is in tests.py 2 times.")
+
+
+def test_a_stray_bracket_at_the_end_is_dropped():
+    body = "import csv\nROWS = {'a': 1}\n"
+    assert coder.tidy(body + "}") == body
+    assert coder.tidy(body + '"\n}\n') == body
+    for same in (body, "x = {\n    'a': 1,\n}\n", "def broken(:\n    x = {}\n}"):
+        assert coder.tidy(same) == same
 
 
 @pytest.mark.parametrize("quotes", ['"""', "'''", "```"])
@@ -446,7 +474,7 @@ def test_code_needs_an_approved_plan_and_a_ready_dataset(client, sessions, plan,
         db.execute(update(Dataset).values(status="downloading"))
         db.commit()
     assert client.post(path, json={"dataset_id": dataset["id"]}).status_code == 422
-    assert client.post(path, json={"dataset_id": plan["id"]}).status_code == 422
+    assert client.post(path, json={"dataset_id": plan["id"]}).status_code == 404
 
 
 def test_a_run_needs_approval_of_the_exact_code(client, sessions, ready, fake_llm, box):

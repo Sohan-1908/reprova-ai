@@ -7,6 +7,7 @@ from pydantic import StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.access import SignedIn, may_use
 from app.db.models import Dataset
 from app.db.session import get_db
 from app.experiments import datasets
@@ -18,14 +19,17 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 
 @router.get("", response_model=list[DatasetRead])
-def list_datasets(db: Db) -> Sequence[Dataset]:
-    return db.scalars(select(Dataset).order_by(Dataset.created_at)).all()
+def list_datasets(user: SignedIn, db: Db) -> Sequence[Dataset]:
+    return db.scalars(select(Dataset).where(may_use(user)).order_by(Dataset.created_at)).all()
 
 
 @router.post("", status_code=201, response_model=DatasetRead)
-def upload_dataset(name: Annotated[Name, Form()], files: list[UploadFile], db: Db) -> Dataset:
+def upload_dataset(
+    name: Annotated[Name, Form()], files: list[UploadFile], user: SignedIn, db: Db
+) -> Dataset:
+    given = [(file.filename or "", file.file) for file in files]
     try:
-        return datasets.add_upload(db, name, [(file.filename or "", file.file) for file in files])
+        return datasets.add_upload(db, name, given, user.id)
     except datasets.DatasetError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -47,8 +51,8 @@ def download_dataset(key: str, db: Db) -> Dataset:
 
 
 @router.delete("/{dataset_id}", status_code=204)
-def delete_dataset(dataset_id: uuid.UUID, db: Db) -> None:
-    dataset = db.get(Dataset, dataset_id)
+def delete_dataset(dataset_id: uuid.UUID, user: SignedIn, db: Db) -> None:
+    dataset = db.scalar(select(Dataset).where(Dataset.id == dataset_id, may_use(user)))
     if dataset is None:
         raise HTTPException(404, "Dataset not found")
     try:

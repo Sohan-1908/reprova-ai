@@ -1,0 +1,22 @@
+{
+ "id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+ "workspace_id": "8102d7f1-45d5-458a-8fd6-d01a157a7c42",
+ "source": "arxiv",
+ "source_url": "https://arxiv.org/abs/1607.01759v3",
+ "file_name": "1607.01759.pdf",
+ "status": "ready",
+ "error": null,
+ "title": "Bag of Tricks for Efficient Text Classification",
+ "authors": [
+  "Armand Joulin",
+  "Edouard Grave",
+  "Piotr Bojanowski",
+  "Tomas Mikolov"
+ ],
+ "abstract": "This paper explores a simple and efficient baseline for text classification. Our experiments show that our fast text classifier fastText is often on par with deep learning classifiers in terms of accuracy, and many orders of magnitude faster for training and evaluation. We can train fastText on more than one billion words in less than ten minutes using a standard multicore CPU, and classify half a million sentences among 312K classes in less than a minute.",
+ "year": 2016,
+ "page_count": 5,
+ "extraction_warnings": [],
+ "tags": [],
+ "created_at": "2026-12-31T12:21:55.111799Z"
+}

@@ -1,0 +1,116 @@
+{
+ "id": "91d88ad5-26d6-4fc0-a8a8-e73d1bb41efe",
+ "status": "completed",
+ "verdict": "not_reproduced",
+ "error": null,
+ "created_at": "2026-12-31T12:32:59.465123Z",
+ "started_at": "2026-12-31T12:33:00.389354Z",
+ "finished_at": "2026-12-31T12:33:43.728218Z",
+ "name": "fastText, h = 10, bigram on AG",
+ "project_id": "cafd5047-dd72-4314-ba19-a173e6c528a7",
+ "plan_id": "032f742e-07a1-4055-b0a3-bbce5b39f96e",
+ "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+ "cancel_requested": false,
+ "exit_code": 0,
+ "code_hash": "d758c56183a6472b17f3d164d2fb62218fcb13a6483aa2027f244a876460796f",
+ "approved_hash": "9c49f5654133e52f5834441aa8a281ca2982ec6a06a604d7dc555c905369cd01",
+ "config": {
+  "name": "fastText, h = 10, bigram on AG",
+  "target": {
+   "unit": "percent",
+   "metric": "Test accuracy",
+   "protocol": "test accuracy",
+   "higher_is_better": true
+  },
+  "dataset": {
+   "name": "AG",
+   "split": "120,000 training and 7,600 test articles",
+   "version": "AG News, 4 classes, version by Zhang et al. (2015)",
+   "preprocessing": [
+    "lowercase",
+    "keep words and single punctuation marks as tokens"
+   ]
+  },
+  "training": {
+   "seed": 1,
+   "other": {
+    "n-gram size": "unigrams and bigrams together",
+    "hidden units": "10"
+   },
+   "epochs": 5,
+   "optimizer": "stochastic gradient descent",
+   "batch_size": 1,
+   "learning_rate": 0.25
+  },
+  "architecture": "linear classifier with bag-of-words averaged embeddings and softmax"
+ },
+ "limits": {
+  "cpus": 2.0,
+  "memory_mb": 3000,
+  "timeout_seconds": 1800
+ },
+ "data": {
+  "id": "3c56f8c0-bc1d-4490-b613-a8a0b8375322",
+  "name": "AG News",
+  "files": [
+   {
+    "name": "test.csv",
+    "rows": 7600,
+    "size": 1857427,
+    "sha256": "521465c2428ed7f02f8d6db6ffdd4b5447c1c701962353eb2c40d548c3c85699"
+   },
+   {
+    "name": "train.csv",
+    "rows": 120000,
+    "size": 29470338,
+    "sha256": "76a0a2d2f92b286371fe4d4044640910a04a803fdd2538e0f3f29a5c6f6b672e"
+   }
+  ],
+  "content_hash": "7f33be354e9c0bd54b94644b87726db18dccf11ef70977383913e8ef8d591d06"
+ },
+ "environment": {
+  "image": "reprova-sandbox:531d47adc336d8e9",
+  "docker": "29.10.2",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "image_id": "sha256:6c7d78e55168f60f1e34939b592a809c8491552ef48135eff1f36654bc5e1157",
+  "packages": {
+   "numpy": "2.4.6",
+   "scipy": "1.17.1",
+   "joblib": "1.6.0",
+   "narwhals": "2.31.0",
+   "cloudpickle": "3.1.3",
+   "scikit-learn": "1.9.1",
+   "threadpoolctl": "3.8.0"
+  },
+  "host_cpus": 8,
+  "architecture": "x86_64",
+  "host_memory_bytes": 8243531776
+ },
+ "target": {
+  "metric": "Test accuracy",
+  "unit": "percent",
+  "reported_value": 92.5
+ },
+ "metrics": [
+  {
+   "name": "Test accuracy",
+   "value": 91.86842105263158,
+   "unit": "percent",
+   "split": "test"
+  }
+ ],
+ "artifacts": [
+  {
+   "name": "metrics.json",
+   "size": 104,
+   "sha256": "20729a45f5bdbe14296caf978978d39676be6addf3649c63ff1364047fdd8754"
+  },
+  {
+   "name": "timing.json",
+   "size": 79,
+   "sha256": "818dbfb0b6a448e71cce926d04dc4054e433a6015b504b1235d09b411a128cf9"
+  }
+ ],
+ "resumed": null,
+ "resume_hash": null
+}

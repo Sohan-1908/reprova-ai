@@ -17,10 +17,16 @@ const NEXT: Record<NonNullable<Goal["plan"]>["status"], string> = {
   failed: "The plan could not be made.",
 };
 
+const outcome = (work: Parameters<typeof isWorking>[0], working: string, done: string) =>
+  isWorking(work)
+    ? working
+    : work.status === "failed"
+      ? "It stopped before it was finished. Open it to see why."
+      : done;
+
 function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
   const navigate = useNavigate();
   const working = isWorking(goal);
-  const reviewing = goal.review && isWorking(goal.review);
   return (
     <li className="space-y-3 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
@@ -91,7 +97,7 @@ function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
             Open the report: {goal.review.name}
           </Link>{" "}
           <span className="text-soft">
-            {reviewing ? "The critic is looking into this run." : "The critic has finished."}
+            {outcome(goal.review, "The critic is looking into this run.", "The critic has finished.")}
           </span>
         </p>
       )}
@@ -104,7 +110,7 @@ function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
             Open the overview: {goal.analysis.paper.title}
           </Link>{" "}
           <span className="text-soft">
-            {isWorking(goal.analysis) ? "The analyst is reading the paper." : "The analyst has finished."}
+            {outcome(goal.analysis, "The analyst is reading the paper.", "The analyst has finished.")}
           </span>
         </p>
       )}
@@ -117,7 +123,7 @@ function GoalItem({ goal, onDelete }: { goal: Goal; onDelete: () => void }) {
             Open the comparison: {goal.comparison.title}
           </Link>{" "}
           <span className="text-soft">
-            {isWorking(goal.comparison) ? "The papers are being compared." : "It is ready."}
+            {outcome(goal.comparison, "The papers are being compared.", "It is ready.")}
           </span>
         </p>
       )}

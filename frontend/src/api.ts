@@ -3,6 +3,12 @@ export interface Health {
   pgvector: string | null;
 }
 
+export interface Account {
+  name: string | null;
+  /** False until the first account is made. */
+  exists: boolean;
+}
+
 export interface Workspace {
   id: string;
   name: string;
@@ -341,6 +347,14 @@ export interface ExperimentSpec {
   risks: string[];
 }
 
+/** A place where the paper gives another value for a setting than the plan does. */
+export interface Mention {
+  values: number[];
+  quote: string;
+  page: number;
+  chunk_id: string;
+}
+
 export interface Plan extends PlanSummary {
   model: string | null;
   results: ReportedResult[];
@@ -349,6 +363,7 @@ export interface Plan extends PlanSummary {
   spec: ExperimentSpec | null;
   content_hash: string | null;
   suggestions: Record<string, { value: FieldValue; rationale: string }>;
+  mentions: Record<string, Mention[]>;
   blockers: string[];
   steps: AgentStep[];
   approvals: { decision: "approved" | "rejected"; content_hash: string; created_at: string }[];
@@ -601,12 +616,18 @@ export interface Evaluation {
 
 /** The online demo has no server: it shows recorded answers of the API (scripts/export_demo.py). */
 export const DEMO = import.meta.env.MODE === "demo";
+/** Sent to the window when the API no longer knows who is asking. */
+export const SIGNED_OUT = "reprova-signed-out";
 const demoFile = (path: string) => `${import.meta.env.BASE_URL}demo${path}`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (DEMO && init) throw new Error("This online demo is read-only.");
   const response = await fetch(DEMO ? demoFile(`${path}.json`) : `/api${path}`, init);
   if (!response.ok) {
+    // Of these two, 401 can also mean a wrong password.
+    if (response.status === 401 && !/^\/(account|session)/.test(path)) {
+      window.dispatchEvent(new Event(SIGNED_OUT));
+    }
     const body = await response.json().catch(() => null);
     // FastAPI gives a list when the request itself does not fit the schema.
     const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg : body?.detail;
@@ -622,6 +643,17 @@ const postJson = (body: unknown): RequestInit => ({
 });
 
 export const getHealth = () => request<Health>("/health");
+
+export const getAccount = () => request<Account>("/account");
+/** The first one is signed in at once. Later ones are added for someone else. */
+export const addAccount = (name: string, password: string) =>
+  request<Account>("/account", postJson({ name, password }));
+export const signIn = (name: string, password: string) =>
+  request<Account>("/session", postJson({ name, password }));
+export const signOut = () => request<void>("/session", { method: "DELETE" });
+export const changePassword = (old: string, next: string) =>
+  request<void>("/account/password", { ...postJson({ old, new: next }), method: "PUT" });
+
 export const listWorkspaces = () => request<WorkspaceSummary[]>("/workspaces");
 export const getWorkspace = (id: string) => request<Workspace>(`/workspaces/${id}`);
 export const createWorkspace = (name: string) =>

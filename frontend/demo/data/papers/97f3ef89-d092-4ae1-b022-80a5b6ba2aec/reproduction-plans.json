@@ -1,0 +1,10 @@
+[
+ {
+  "id": "032f742e-07a1-4055-b0a3-bbce5b39f96e",
+  "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+  "goal": "fastText with bigrams on AG News test accuracy",
+  "status": "approved",
+  "error": null,
+  "created_at": "2026-12-31T12:22:06.222886Z"
+ }
+]

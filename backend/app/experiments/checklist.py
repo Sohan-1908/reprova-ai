@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.agents import coder
+from app.retrieval.quotes import fold
 from app.schemas.experiment import ExperimentSpec, Provenance, label, sourced_fields
 
 MAX_PLACES = 4
@@ -95,6 +96,12 @@ def _mentions(name: str, files: dict[str, str]) -> list[Place]:
     ][:MAX_PLACES]
 
 
-def valid_links(links: list["coder.StepLink"], steps: int) -> list[dict[str, Any]]:
-    """What the LLM named, without steps that do not exist."""
-    return [link.model_dump() for link in links if 1 <= link.step <= steps]
+def valid_links(links: list["coder.StepLink"], steps: list[str]) -> list[dict[str, Any]]:
+    """What the LLM named, for the one step of the plan that starts with the words it copied."""
+    found = []
+    for link in links:
+        starts = fold(re.sub(r"^\s*\d+[.)]\s*", "", link.starts))
+        fits = [n for n, step in enumerate(steps, start=1) if fold(step).startswith(starts)]
+        if starts and len(fits) == 1:
+            found.append({"step": fits[0], "file": link.file, "function": link.function})
+    return found

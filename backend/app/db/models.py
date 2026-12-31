@@ -152,10 +152,31 @@ class Base(DeclarativeBase):
     }
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(60), unique=True)  # in lower case
+    password_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class UserSession(Base):
+    """A browser that is signed in. Only the hash of its cookie is kept."""
+
+    __tablename__ = "user_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime]
+
+
 class Workspace(Base):
     __tablename__ = "workspaces"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Null if it is older than the first account, which then becomes its owner.
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -448,6 +469,7 @@ class Dataset(Base):
     job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
     name: Mapped[str] = mapped_column(String(200))
     catalog_key: Mapped[str | None] = mapped_column(String(64), unique=True)  # null for uploads
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))  # of an upload
     status: Mapped[DatasetStatus] = mapped_column(str_enum(DatasetStatus, "status"))
     error: Mapped[str | None] = mapped_column(Text)
     files: Mapped[list[dict[str, Any]]] = mapped_column(default=list)  # {name, size, sha256, rows}

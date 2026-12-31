@@ -1,0 +1,341 @@
+{
+ "run_id": "d5ec75d2-dc20-4df2-b8c5-527a51a56fe4",
+ "project_id": "19aa733a-6f8e-4958-a8c2-9caf541aa41c",
+ "plan_id": "032f742e-07a1-4055-b0a3-bbce5b39f96e",
+ "report": {
+  "name": "fastText, h = 10, bigram on AG",
+  "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+  "paper_title": "Bag of Tricks for Efficient Text Classification",
+  "paper_source": "1607.01759.pdf",
+  "verdict": "not_reproduced",
+  "reasons": [
+   "The result is 0.6447 percentage points worse than the paper reports. That is outside the tolerance of 0.5 percentage points."
+  ],
+  "metric": "Test accuracy",
+  "unit": "percent",
+  "higher_is_better": true,
+  "reported_value": 92.5,
+  "evidence": [
+   {
+    "id": "cf3f4bb2-3c98-4e7a-9a53-da8789b5024f",
+    "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+    "page": 3,
+    "section": "3.1 Sentiment analysis",
+    "quote": "Model | AG | Sogou | DBP | Yelp P. | Yelp F. | Yah. A. | Amz. F. | Amz. P."
+   },
+   {
+    "id": "1f216421-8fd9-4607-9e06-f2882fe04fb4",
+    "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+    "page": 3,
+    "section": "3.1 Sentiment analysis",
+    "quote": "fastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6"
+   }
+  ],
+  "measured_value": 91.85526315789474,
+  "difference": -0.6447368421052602,
+  "relative_difference": -0.697012802275957,
+  "tolerance": 0.5,
+  "planned_tolerance": 0.5,
+  "conditions": [
+   {
+    "name": "Metric",
+    "fit": "same",
+    "paper": "Test accuracy, in percent",
+    "run": "Test accuracy, in percent",
+    "note": "Its name and unit come from the plan. Whether the code computes it correctly is for the tests and for you to check."
+   },
+   {
+    "name": "Dataset",
+    "fit": "same",
+    "paper": "AG",
+    "run": "AG",
+    "note": "The plan follows the paper."
+   },
+   {
+    "name": "Split",
+    "fit": "unconfirmed",
+    "paper": null,
+    "run": "120,000 training and 7,600 test articles",
+    "note": "It was not found in the paper, so the plan assumes it."
+   },
+   {
+    "name": "Protocol",
+    "fit": "same",
+    "paper": "test accuracy",
+    "run": "test accuracy",
+    "note": "The plan follows the paper."
+   },
+   {
+    "name": "Data that was used",
+    "fit": "same",
+    "paper": "AG",
+    "run": "AG News",
+    "note": "Compared by name only."
+   },
+   {
+    "name": "Test examples",
+    "fit": "same",
+    "paper": null,
+    "run": "7,600 of 7,600 rows in test.csv",
+    "note": "The code loaded the whole test file."
+   }
+  ],
+  "settings": [
+   {
+    "path": "dataset.name",
+    "label": "dataset name",
+    "value": "AG",
+    "provenance": "reported",
+    "rationale": null,
+    "evidence": [
+     {
+      "id": "cf3f4bb2-3c98-4e7a-9a53-da8789b5024f",
+      "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "Model | AG | Sogou | DBP | Yelp P. | Yelp F. | Yah. A. | Amz. F. | Amz. P."
+     },
+     {
+      "id": "1f216421-8fd9-4607-9e06-f2882fe04fb4",
+      "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "fastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6"
+     }
+    ]
+   },
+   {
+    "path": "dataset.version",
+    "label": "dataset version",
+    "value": "AG News, 4 classes, version by Zhang et al. (2015)",
+    "provenance": "assumed",
+    "rationale": "The version that can be downloaded here.",
+    "evidence": []
+   },
+   {
+    "path": "dataset.split",
+    "label": "dataset split",
+    "value": "120,000 training and 7,600 test articles",
+    "provenance": "assumed",
+    "rationale": "The official split.",
+    "evidence": []
+   },
+   {
+    "path": "dataset.preprocessing",
+    "label": "dataset preprocessing",
+    "value": [
+     "lowercase",
+     "keep words and single punctuation marks as tokens"
+    ],
+    "provenance": "assumed",
+    "rationale": "Close to fastText's own script.",
+    "evidence": []
+   },
+   {
+    "path": "architecture",
+    "label": "architecture",
+    "value": "linear classifier with bag-of-words averaged embeddings and softmax",
+    "provenance": "reported",
+    "rationale": null,
+    "evidence": [
+     {
+      "id": "5c38bf73-7375-4335-8540-634934516fad",
+      "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+      "page": 1,
+      "section": "2 Model architecture",
+      "quote": "A simple and efficient baseline for sentence classification is to represent sentences as bag of words (BoW) and train a linear classifier"
+     },
+     {
+      "id": "36d1f621-4203-4d6a-8315-66c0f2467668",
+      "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+      "page": 1,
+      "section": "2 Model architecture",
+      "quote": "The word representations are then averaged into a text representation, which is in turn fed to a linear classifier"
+     }
+    ]
+   },
+   {
+    "path": "training.optimizer",
+    "label": "optimizer",
+    "value": "stochastic gradient descent",
+    "provenance": "reported",
+    "rationale": null,
+    "evidence": [
+     {
+      "id": "9346a987-e94f-4361-b675-ec661df4c9d0",
+      "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+      "page": 2,
+      "section": "2 Model architecture",
+      "quote": "This model is trained asynchronously on multiple CPUs using stochastic gradient descent and a linearly decaying learning rate"
+     }
+    ]
+   },
+   {
+    "path": "training.learning_rate",
+    "label": "learning rate",
+    "value": 0.25,
+    "provenance": "assumed",
+    "rationale": "From the range that the paper searched.",
+    "evidence": []
+   },
+   {
+    "path": "training.batch_size",
+    "label": "batch size",
+    "value": 1,
+    "provenance": "assumed",
+    "rationale": "fastText updates after every example.",
+    "evidence": []
+   },
+   {
+    "path": "training.epochs",
+    "label": "epochs",
+    "value": 5,
+    "provenance": "reported",
+    "rationale": null,
+    "evidence": [
+     {
+      "id": "22e4dafd-8765-4fae-82b2-fedec7306cf7",
+      "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "We use 10 hidden units and run fastText for 5 epochs with a learning rate selected on a validation set from {0.05, 0.1, 0.25, 0.5}"
+     }
+    ]
+   },
+   {
+    "path": "training.seed",
+    "label": "seed",
+    "value": 1,
+    "provenance": "assumed",
+    "rationale": "Any fixed seed.",
+    "evidence": []
+   },
+   {
+    "path": "training.other.n-gram size",
+    "label": "n-gram size",
+    "value": "unigrams and bigrams together",
+    "provenance": "assumed",
+    "rationale": "Bigrams are added to the words, they do not replace them.",
+    "evidence": []
+   },
+   {
+    "path": "training.other.hidden units",
+    "label": "hidden units",
+    "value": "10",
+    "provenance": "reported",
+    "rationale": null,
+    "evidence": [
+     {
+      "id": "c1351ce3-2d0a-421f-87b1-65da40aac660",
+      "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "We use 10 hidden units"
+     }
+    ]
+   },
+   {
+    "path": "target.protocol",
+    "label": "target protocol",
+    "value": "test accuracy",
+    "provenance": "reported",
+    "rationale": null,
+    "evidence": [
+     {
+      "id": "745f0ae9-24c4-4cfa-8dc8-697928232855",
+      "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "Test accuracy [%] on sentiment datasets"
+     }
+    ]
+   }
+  ],
+  "unread_settings": [
+   "n-gram size"
+  ],
+  "choices": [
+   "Initialize embeddings uniformly in [-1/hidden_dim, 1/hidden_dim]",
+   "Skip tokens not present in the vocabulary",
+   "Use zero‑initialized classifier weights",
+   "Apply linear learning‑rate decay each epoch",
+   "Shuffle training examples each epoch using a deterministic seed",
+   "Changed after an earlier run: Fix learning‑rate decay to reach zero"
+  ],
+  "limitations": [
+   "This is one run with one random seed. How much the result varies between seeds was not measured.",
+   "The code and its tests were written by the same AI, and nobody has compared them with the authors' code.",
+   "This code was changed after an earlier run had measured 91.8684 percent: Fix learning‑rate decay to reach zero. So this is not an independent first attempt.",
+   "The data is “AG News”. Whether the authors used exactly this version was not checked."
+  ],
+  "run_status": "completed",
+  "run_error": null,
+  "started_at": "2026-12-31T12:37:07.174248Z",
+  "finished_at": "2026-12-31T12:37:50.401973Z",
+  "model": "openai/gpt-oss-120b",
+  "edited_files": [],
+  "code_hash": "e1b4d2caffbfc0541d0b6c140e571b68238dd39197dd68623607d0871a12e40a",
+  "approved_hash": "bc4eeeb286f80086a31bc44625e6a6fee5c897684233ce1ad9a55107bf0f8cd7",
+  "data": {
+   "id": "3c56f8c0-bc1d-4490-b613-a8a0b8375322",
+   "name": "AG News",
+   "files": [
+    {
+     "name": "test.csv",
+     "rows": 7600,
+     "size": 1857427,
+     "sha256": "521465c2428ed7f02f8d6db6ffdd4b5447c1c701962353eb2c40d548c3c85699"
+    },
+    {
+     "name": "train.csv",
+     "rows": 120000,
+     "size": 29470338,
+     "sha256": "76a0a2d2f92b286371fe4d4044640910a04a803fdd2538e0f3f29a5c6f6b672e"
+    }
+   ],
+   "content_hash": "7f33be354e9c0bd54b94644b87726db18dccf11ef70977383913e8ef8d591d06"
+  },
+  "limits": {
+   "cpus": 2.0,
+   "memory_mb": 3000,
+   "timeout_seconds": 1800
+  },
+  "environment": {
+   "image": "reprova-sandbox:531d47adc336d8e9",
+   "docker": "29.10.2",
+   "kernel": "6.18.58.1-microsoft-standard-WSL2",
+   "image_id": "sha256:6c7d78e55168f60f1e34939b592a809c8491552ef48135eff1f36654bc5e1157",
+   "packages": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "joblib": "1.6.0",
+    "narwhals": "2.31.0",
+    "cloudpickle": "3.1.3",
+    "scikit-learn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+   },
+   "host_cpus": 8,
+   "architecture": "x86_64",
+   "host_memory_bytes": 8243531776
+  }
+ },
+ "explanation": null,
+ "review": null,
+ "improved_by": null,
+ "other_runs": [
+  {
+   "id": "91d88ad5-26d6-4fc0-a8a8-e73d1bb41efe",
+   "status": "completed",
+   "verdict": "not_reproduced",
+   "measured_value": 91.86842105263158,
+   "created_at": "2026-12-31T12:32:59.465123Z"
+  },
+  {
+   "id": "5c716982-7a22-4ab2-9aad-b1df31835701",
+   "status": "completed",
+   "verdict": "partially_reproduced",
+   "measured_value": 92.35526315789474,
+   "created_at": "2026-12-31T12:50:21.747638Z"
+  }
+ ]
+}

@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 
+from app.agents import research
 from app.agents.analyst import MAX_NOTES
 from app.agents.tools import SearchLibrary, Shelf
 from app.core import llm
@@ -143,11 +144,12 @@ def test_papers_side_by_side(client, sessions, fake_llm, workspace, paper_id, se
                 point("agree", "Both are good.", 1, 2),  # two notes of the same paper
                 point("differ", "One reaches 99.9%.", 1, 3),  # in none of the notes
                 point("agree", "Both exist.", 7, 8),
+                point("differ", "One only trains a model, the other is fast.", 2, 3),
             ]
         },
     ]
     found = compare(client, sessions, workspace, paper_id, second, focus="learning rates")
-    assert (found["status"], found["removed"]) == ("done", 3)
+    assert (found["status"], found["removed"]) == ("done", 4)
     assert [len(paper["entries"]) for paper in found["papers"]] == [2, 1]
     [kept] = found["points"]
     assert kept["entries"] == [
@@ -163,7 +165,7 @@ def test_papers_side_by_side(client, sessions, fake_llm, workspace, paper_id, se
         ("analyst", "take_notes"),
         ("comparer", "find_differences"),
     ]
-    assert found["work"]["steps"][-1]["outcome"] == "1 points; 3 left out"
+    assert found["work"]["steps"][-1]["outcome"] == "1 points; 4 left out"
     assert client.get(f"/api/papers/{second}/analysis").json()["profile"]
     [listed] = client.get(f"/api/workspaces/{workspace}/comparisons").json()
     assert (listed["id"], "papers" in listed) == (found["id"], False)
@@ -294,3 +296,10 @@ def test_code_waits_until_it_ran(client, ready, sessions):
 
 def test_a_run_without_a_proposal_waits_for_nothing(client, finished):
     assert client.get("/api/overview").json()["waiting"] == []
+
+
+def test_answers_name_papers_by_title_not_number():
+    titles = ["BERT: Pre-training of Deep Transformers", "Bag of Tricks"]
+    text = "Paper\u202f1 (BERT) reads text; paper 2 does not, and Paper 7 is unknown. Paper 1 wins."
+    expected = "BERT reads text; Bag of Tricks does not, and Paper 7 is unknown. BERT wins."
+    assert research.with_titles(text, titles) == expected

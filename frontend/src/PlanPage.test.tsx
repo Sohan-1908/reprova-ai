@@ -81,6 +81,7 @@ const plan: Plan = {
   spec,
   content_hash: "h1",
   suggestions: { "training.batch_size": { value: 32, rationale: "A common size." } },
+  mentions: {},
   steps: [],
   blockers: ["Decide training.batch_size: it was not found in the paper."],
   approvals: [],
@@ -218,4 +219,19 @@ test("starting a plan opens it", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Find this result" }));
   await screen.findByText("plan page");
   expect(router.state.location.pathname).toBe("/plans/x");
+});
+
+test("shows where the paper gives other values", async () => {
+  const mention = (values: number[], quote: string) => ({ values, quote, page: 19, chunk_id: "c9" });
+  open({
+    mentions: {
+      "training.epochs": [mention([30, 5, 60], "# Epochs | 30 | 5 | 60"), mention([2], "for 2 epochs")],
+      "training.batch_size": [mention([16], "a batch size of 16")],
+    },
+  });
+  await screen.findByText(/The paper also gives 30, 60, 2\. Check which one belongs/);
+  screen.getByText(/The paper mentions 16\. Check whether one belongs/);
+  screen.getByText("“# Epochs | 30 | 5 | 60”");
+  const link = screen.getAllByRole("link", { name: "Open page 19 in a new tab", hidden: true })[0]!;
+  expect(link.getAttribute("href")).toBe("/papers/p?chunk=c9&page=19");
 });

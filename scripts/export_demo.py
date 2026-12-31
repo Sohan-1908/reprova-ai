@@ -2,11 +2,13 @@
 
     uv run --project backend python scripts/export_demo.py <workspace id>
 
-Reprova must be running. Everything in the workspace becomes public with the demo, so give it one
-that you made for this. The PDF is not copied, and of its text only the passages that are quoted.
+Reprova must be running. The script asks for your name and password. Everything in the workspace
+becomes public with the demo, so give it one that you made for this. The PDF is not copied, and of
+its text only the passages that are quoted.
 """
 
 import argparse
+import getpass
 import json
 import shutil
 from collections.abc import Iterator
@@ -36,6 +38,8 @@ def main() -> None:
     parser.add_argument("--api", default="http://127.0.0.1:8000/api")
     args = parser.parse_args()
     client = httpx.Client(base_url=args.api, timeout=60)
+    who = {"name": input("Name: "), "password": getpass.getpass("Password: ")}
+    client.post("/session", json=who).raise_for_status()
 
     answers: dict[str, object] = {}
 

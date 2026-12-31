@@ -5,7 +5,9 @@ papers it searches all of them at once, or one by one. Code checks every quote. 
 a confirmed quote is sent back once and then left out.
 """
 
+import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
@@ -180,15 +182,32 @@ def _run(agent: Researcher) -> Findings:
     return agent.findings
 
 
+def with_titles(text: str, titles: Sequence[str]) -> str:
+    """The user does not see the numbers that papers have in the prompt: "Paper 2" is its title."""
+
+    def title(match: re.Match) -> str:
+        number = int(match[1])
+        if not 1 <= number <= len(titles):
+            return match[0]
+        return match[2] or titles[number - 1].split(":")[0]
+
+    return re.sub(r"\bpaper\s?(\d{1,2})\b(?:\s\(([^()]+)\))?", title, text, flags=re.IGNORECASE)
+
+
 def ask_library(
     papers: list[tuple[uuid.UUID, str]],
     question: str,
     on_step: Watcher | None = None,
     max_wait: float = llm.MAX_WAIT_SECONDS,
 ) -> Findings:
-    return _run(
+    found = _run(
         Librarian(Shelf(papers), "The papers of the library:", question, None, on_step, max_wait)
     )
+    titles = [title for _, title in papers]
+    for statement in found.statements:
+        statement.text = with_titles(statement.text, titles)
+    found.missing = found.missing and with_titles(found.missing, titles)
+    return found
 
 
 def ask(

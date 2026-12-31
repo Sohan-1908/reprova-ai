@@ -6,21 +6,25 @@
 | 1 Sandbox proof | Done | Metrics saved; network, timeout and memory limits proven by tests |
 | 2 Ingestion | Done | Every chunk opens at its correct page |
 | 3 RAG | Done; labels await human review | Scores recorded for dense, hybrid and reranked search |
-| 4 Planning | Done; scores incomplete | Every reported value has evidence; a restart keeps the workflow |
+| 4 Planning | Done; labels await human review | Every reported value has evidence; a restart keeps the workflow |
 | 5 Generate and run | Done | An approved plan runs end to end |
 | 6 Report and polish | Done | Full demo works without mocked steps |
-| 7 Agents | Built and tested; not fully seen with a live AI, gain over the earlier version not measured | Agents choose their own steps, and one run is improved by the critic without help |
-| 8 Library | Built and tested with scripted answers; not seen with a live AI, routing not measured | Papers have a profile, and can be asked and compared with a source for everything |
-| 9 Rest of the blueprint | Built and tested; planning scores still incomplete, new code rules not seen with a live AI | Related papers, fair comparison, live charts, continued runs, checklist, more RAG scores |
+| 7 Agents | Built, tested and seen with a live AI; gain over the earlier version not measured. The critic's one accepted change did not improve the result | Agents choose their own steps, and one run is improved by the critic without help |
+| 8 Library | Built, tested and seen with a live AI on two papers. Comparisons are not reliable: 2 of 5 points were wrong | Papers have a profile, and can be asked and compared with a source for everything |
+| 9 Rest of the blueprint | Built, tested and seen with a live AI, except continuing a run from a checkpoint | Related papers, fair comparison, live charts, continued runs, checklist, more RAG scores |
+| 10 Missing parts | Done; the live comparison ran, but made wrong points | Accounts keep people apart, plans show other values in the paper, missing scores are measured |
 
-After the MVP: login, MLflow, GPU workers, knowledge graph, reading equations and figures, more data
+After the MVP: MLflow, GPU workers, knowledge graph, reading equations and figures, more data
 sources.
 
 ## Works today
 
 - `scripts/dev.py` starts the database, API, worker and frontend
+- Create an account, sign in and out, change the password and add other people. Nobody sees or changes the
+  workspaces, papers, runs or uploads of someone else
+- See on the plan page where the paper gives another learning rate, batch size or number of epochs
 - Create, rename and delete workspaces. Deleting one also deletes its papers, plans, runs and reports
-- A read-only online demo with the recorded answers of one real pass (`npm run build:demo`), published by
+- A read-only online demo with the recorded answers of the live pass of Milestone 10 (`npm run build:demo`), published by
   `.github/workflows/pages.yml`
 - Light and dark themes: the app follows the system setting until you switch, then remembers your choice
 - Add papers by PDF upload or arXiv link, and follow their processing in the Library
@@ -79,7 +83,7 @@ sources.
 - The time estimate assumes that time grows with the number of rows. For fastText it said 3 to 5
   minutes and the run took 1 to 2
 - A stopped run can only be continued if its code saves checkpoints of at most 24 MB. The fastText demo is
-  larger. The code rules ask the AI to save them, but no live AI has written such code yet
+  larger, and so is the model that the AI wrote on 2026-12-31. Continuing code by a live AI was not tried
 - The checklist shows where the AI says it does a step, not that it does it well. Code from before
   Milestone 9 has no links for its steps
 - Whether a comparison is fair is judged from names and counts, not from the contents of the data
@@ -95,7 +99,13 @@ sources.
   answer from a passage about something else. In a large library it reads only a few passages of each paper
 - A profile covers what the analyst read in at most 8 steps, so "not found" does not mean that the paper
   does not say it. A comparison only knows what is in the profiles
-- **Not measured: profiles, comparisons, library questions, and whether the supervisor picks the right agent**
+- **Not measured: profiles, comparisons and library questions.** They were only tried on two papers
+- **Check every point of a comparison against the papers.** Code checks that a point names notes of two papers and that its
+  numbers are in them, not that it follows from them. A mistake in a profile is carried on into the comparison
+- The supervisor sometimes does more than was asked, or nothing for a reproduction: 24 of 27 test goals were right
+- The list of other values on the plan page knows three settings in their usual forms. It misses tables that have
+  the settings as columns, and it cannot say which value is right
+- Accounts are for people who share one computer. There is no HTTPS, no roles and no sharing of a workspace
 - The critic can be wrong. Code checks that its quote exists and holds the new number, not that it is
   about this setting. It proposes one change at a time and nothing repeats the loop by itself
 - The supervisor's note is not checked against the paper
@@ -112,6 +122,50 @@ sources.
 - Some headings are missed (see below); their text is then filed under the section before
 - Runs of the handwritten sample are never deleted from `storage/runs`. Other runs are deleted by the
   user, or with their code, plan or paper
+
+## Milestone 10, 2026-12-31
+
+**Who did what.** "By hand" and "the reviewer" on this page mean Claude, the AI assistant that helps to build this
+project, acting in the user's place. No independent person has reviewed the plans, the code or the results.
+
+**Accounts.** A test sends every route without a session, and every route that names an item with items of someone
+else. In a browser: first account, a second person, a wrong password and signing out.
+
+**Other values in the paper.** Tried on the text of the six test papers. For the three wrong values that planning
+gave for LoRA, the right value is in the list. For five right values of ResNet and BERT the list appears too. The
+patterns were written while looking at these papers, so this is not an independent test.
+
+**Does the supervisor pick the right agent?** `python evals/agents/routing.py` scores 27 labelled goals with the real
+small model and stand-ins for the other agents. First run: 23 right. After the fixes below: 24. One goal more is within
+chance. Of the three mistakes, two did extra work after answering, and one started nothing for a wish to check a BLEU
+score by running it, as in the first run. The goals and labels were written by an AI, and no person has reviewed them.
+
+**A pass with a live AI**, on fastText and BERT, from goals in plain words. Faults were fixed on the way, so it was
+not one clean pass:
+
+| Part | What happened |
+|---|---|
+| Supervisor | Sent five goals to the right agents |
+| Question to the library | Right, with two confirmed quotes from BERT |
+| Related papers | Twelve from arXiv, mostly about text classification |
+| Plan | Target and settings right. The steps had 100 dimensions next to the paper's 10; the reviewer corrected this and later the n-gram setting |
+| Code | Two attempts failed their check, with three repairs each. After the fixes below, the third passed at once |
+| Run 1 | 91.87%, not reproduced (tolerance 0.5) |
+| Critic | Found that the learning rate never reaches zero, unlike the plan. Its change was approved and made |
+| Run 2 | 91.86%: the change did not help |
+| Run 3 | 92.36%, partially reproduced, after the reviewer edited the code to follow the plan: learning rate per example, punctuation as separate tokens. The critic had not named the second |
+| Profiles | Both written, with quotes. BERT's "limitations" are really findings about other models that its authors tested, and its training settings were not found, although the paper gives them |
+| Comparison, first run | Three points, two of them right. Wrong: that fastText is evaluated only by accuracy. The paper also reports precision at 1 |
+| Comparison, second run | After the change below. Two points, one right; a third was left out by the code. Wrong: that BERT's training is noted to be more expensive, "with BiLSTM variants costing twice as much". The paper says that of two separate one-directional models |
+
+Faults found this way: a stray `}` at the end of a file, repairs that were dropped without a word, wrong links from
+steps to code, an analyst with no step left to correct its notes, and a stopped comparison shown as ready.
+After the first comparison, code also leaves out a point that says "only" if none of its notes or quotes do, and the
+analyst got a clearer rule for limitations. That rule has not been seen with a live AI: a new reading of BERT stopped at the
+daily limit.
+
+The online demo shows this pass without the comparison, because its wrong points should not be published as
+statements about real papers.
 
 ## Milestone 9, 2026-12-30
 
@@ -153,9 +207,7 @@ written by a live AI yet**.
 - **Live, before the limit:** one attempt at a single goal. The supervisor asked the library three times and
   then started a comparison that nobody wanted. It can now ask the library once per goal, and its rules were
   made clearer. This was not run live again.
-- **To run next:** `python evals/agents/routing.py` scores 27 labelled goals, about 50,000 tokens on the
-  small model. None is scored so far. The goals and labels were written by an AI, and no person has reviewed
-  them.
+- The routing score that was still missing then is in the section on Milestone 10.
 
 ## Agents with a live AI, 2026-12-30
 
@@ -192,8 +244,6 @@ to the code, and the supervisor with its final rules. All three have automated t
 **The comparison to run:** `python evals/rag/answers.py --split test` asks the 20 questions on held-out
 papers, about two days on the free plan, continued with `--more`. The earlier version had 12 of 15 correct and
 5 of 5 declined. With so few questions, only a difference of several would mean anything.
-
-The online demo still shows the pass from before the agents, with no agent steps.
 
 ## Question answering scores, 2026-12-29
 
@@ -249,9 +299,18 @@ only the real result. One test paper does not prove this is solved.
 
 ## Planning scores, 2026-12-30
 
-**With the final prompts and the main model, three of seven goals are scored** (fastText on AG News, Transformer on
-English to German, and a number that the Adam paper does not report): right target or correctly none 3/3, labelled settings 4/4, others left empty 9/9, no wrong value, extra settings
-5/7. The free daily limit has not allowed the other four yet. The rest of this section is about earlier versions.
+**With the final prompts and the main model, all seven goals are scored:**
+
+| | Tuning (fastText, Transformer, LoRA, two without an answer) | Held-out (ResNet, BERT) |
+|---|---|---|
+| Right target number, or correctly none | 5/5 | 2/2 |
+| Settings in the paper: correct | 5/8 | 6/6 |
+| Settings not in the paper: left empty | 10/10 | 5/5 |
+| Wrong values | 3 | 0 |
+| Extra settings found | 6/8 | 2/3 |
+
+The three wrong values are the learning rate, batch size and epochs for LoRA on MNLI. The rest of this section is
+about earlier versions.
 
 Seven cases in `evals/planning/labels.json`: five experiments, and two goals the paper has no number
 for. The labels were written by an AI, and **no person has reviewed them yet**. ResNet and BERT are
@@ -279,9 +338,6 @@ paper correct, 6 of 6 others left empty, 1 of 3 labelled extras found. It also g
 order: 5" from another experiment in the paper, with a real quote. This is why the user has to
 review each value.
 
-To finish, run `evals/planning/extraction.py` on a day with an unused limit. It needs about 55,000 of
-the 200,000 daily tokens, keeps finished answers, and continues where it stopped.
-
 **Checked without an LLM limit:** a browser run with a local server that replays real answers. The API
 and worker were killed while waiting for a choice, and the worker again while drafting. The plan was
 finished afterwards without repeating the extraction.
@@ -302,7 +358,7 @@ AG News download, code, run, report and possible reasons. **92.11%** against the
 - The code reads the batch size but trains one example at a time whatever it says. The check for unread
   settings cannot see that. Here the batch size is 1, so the result is not affected.
 
-The online demo shows this pass.
+The online demo showed this pass until Milestone 10.
 
 ## Demo experiment, 2026-12-29
 

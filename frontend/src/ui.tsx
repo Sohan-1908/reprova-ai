@@ -11,6 +11,14 @@ export const input = "rounded-lg border border-line-strong bg-surface px-3 py-1.
 export const panel = "rounded-xl border border-line bg-surface shadow-xs print:shadow-none";
 export const quietDelete = "text-sm text-muted hover:text-bad hover:underline";
 
+/** The rings of the paper and of your run. */
+export const Logo = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 34 24" aria-hidden className={className}>
+    <circle cx="12" cy="12" r="10" strokeWidth="3" className="fill-none stroke-mark-paper" />
+    <circle cx="22" cy="12" r="10" strokeWidth="3" className="fill-none stroke-mark-run" />
+  </svg>
+);
+
 export function Card({
   title,
   note,

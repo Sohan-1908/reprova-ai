@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.agents import planner
 from app.agents.service import LISTED_PAPERS, forget_paper, title_of
+from app.api.access import SignedIn, find
 from app.core.config import get_settings
 from app.db.models import (
     ExperimentPlan,
@@ -39,18 +40,12 @@ router = APIRouter(tags=["papers"])
 Db = Annotated[Session, Depends(get_db)]
 
 
-def find_workspace(workspace_id: uuid.UUID, db: Db) -> Workspace:
-    workspace = db.get(Workspace, workspace_id)
-    if workspace is None:
-        raise HTTPException(404, "Workspace not found")
-    return workspace
+def find_workspace(workspace_id: uuid.UUID, user: SignedIn, db: Db) -> Workspace:
+    return find(db, user, Workspace, workspace_id, "Workspace not found")
 
 
-def find_paper(paper_id: uuid.UUID, db: Db) -> Paper:
-    paper = db.get(Paper, paper_id)
-    if paper is None:
-        raise HTTPException(404, "Paper not found")
-    return paper
+def find_paper(paper_id: uuid.UUID, user: SignedIn, db: Db) -> Paper:
+    return find(db, user, Paper, paper_id, "Paper not found")
 
 
 InWorkspace = Annotated[Workspace, Depends(find_workspace)]

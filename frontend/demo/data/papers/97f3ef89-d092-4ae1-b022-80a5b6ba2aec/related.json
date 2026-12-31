@@ -1,0 +1,158 @@
+{
+ "words": "fasttext",
+ "status": "done",
+ "error": null,
+ "found": [
+  {
+   "arxiv_id": "1702.05531",
+   "title": "Analysis and Optimization of fastText Linear Text Classifier",
+   "authors": [
+    "Vladimir Zolotov",
+    "David Kung"
+   ],
+   "abstract": "The paper [1] shows that simple linear classifier can compete with complex deep learning algorithms in text classification applications. Combining bag of words (BoW) and linear classification techniques, fastText [1] attains same or only slightly lower accuracy than deep learning algorithms [2-9] that are orders of magnitude slower. We proved formally that fastText can be transformed into a simpler equivalent classifier, which unlike fastText does not have any hidden layer. We also proved that the necessary and sufficient dimensionality of the word vector embedding space is exactly the number of document classes. These results help constructing more optimal linear text classifiers with guaranteed maximum classification capabilities. The results are proven exactly by pure formal algebraic methods without attracting any empirical data.",
+   "year": 2017,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "2010.16143",
+   "title": "HyperText: Endowing FastText with Hyperbolic Geometry",
+   "authors": [
+    "Yudong Zhu",
+    "Di Zhou",
+    "Jinghui Xiao",
+    "Xin Jiang",
+    "Xiao Chen",
+    "Qun Liu"
+   ],
+   "abstract": "Natural language data exhibit tree-like hierarchical structures such as the hypernym-hyponym relations in WordNet. FastText, as the state-of-the-art text classifier based on shallow neural network in Euclidean space, may not model such hierarchies precisely with limited representation capacity. Considering that hyperbolic space is naturally suitable for modeling tree-like hierarchical data, we propose a new model named HyperText for efficient text classification by endowing FastText with hyperbolic geometry. Empirically, we show that HyperText outperforms FastText on a range of text classification tasks with much reduced parameters.",
+   "year": 2020,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "2312.03789",
+   "title": "Comparative Analysis of Multilingual Text Classification & Identification through Deep Learning and Embedding Visualization",
+   "authors": [
+    "Arinjay Wyawhare"
+   ],
+   "abstract": "This research conducts a comparative study on multilingual text classification methods, utilizing deep learning and embedding visualization. The study employs LangDetect, LangId, FastText, and Sentence Transformer on a dataset encompassing 17 languages. It explores dimensionality's impact on clustering, revealing FastText's clearer clustering in 2D visualization due to its extensive multilingual corpus training. Notably, the FastText multi-layer perceptron model achieved remarkable accuracy, precision, recall, and F1 score, outperforming the Sentence Transformer model. The study underscores the effectiveness of these techniques in multilingual text classification, emphasizing the importance of large multilingual corpora for training embeddings. It lays the groundwork for future research and assists practitioners in developing language detection and classification systems. Additionally, it includes the comparison of multi-layer perceptron, LSTM, and Convolution models for classification.",
+   "year": 2023,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1809.01771",
+   "title": "An Analysis of Hierarchical Text Classification Using Word Embeddings",
+   "authors": [
+    "Roger A. Stein",
+    "Patricia A. Jaques",
+    "Joao F. Valiati"
+   ],
+   "abstract": "Efficient distributed numerical word representation models (word embeddings) combined with modern machine learning algorithms have recently yielded considerable improvement on automatic document classification tasks. However, the effectiveness of such techniques has not been assessed for the hierarchical text classification (HTC) yet. This study investigates the application of those models and algorithms on this specific problem by means of experimentation and analysis. We trained classification models with prominent machine learning algorithm implementations---fastText, XGBoost, SVM, and Keras' CNN---and noticeable word embeddings generation methods---GloVe, word2vec, and fastText---with publicly available data and evaluated them with measures specifically appropriate for the hierarchical context. FastText achieved an ${}_{LCA}F_1$ of 0.893 on a single-labeled version of the RCV1 dataset. An analysis indicates that using word embeddings and its flavors is a very promising approach for HTC.",
+   "year": 2018,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1606.01781",
+   "title": "Very Deep Convolutional Networks for Text Classification",
+   "authors": [
+    "Alexis Conneau",
+    "Holger Schwenk",
+    "Loïc Barrault",
+    "Yann Lecun"
+   ],
+   "abstract": "The dominant approach for many NLP tasks are recurrent neural networks, in particular LSTMs, and convolutional neural networks. However, these architectures are rather shallow in comparison to the deep convolutional networks which have pushed the state-of-the-art in computer vision. We present a new architecture (VDCNN) for text processing which operates directly at the character level and uses only small convolutions and pooling operations. We are able to show that the performance of this model increases with depth: using up to 29 convolutional layers, we report improvements over the state-of-the-art on several public text classification tasks. To the best of our knowledge, this is the first time that very deep convolutional nets have been applied to text processing.",
+   "year": 2016,
+   "cited": true,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1708.02657",
+   "title": "Which Encoding is the Best for Text Classification in Chinese, English, Japanese and Korean?",
+   "authors": [
+    "Xiang Zhang",
+    "Yann LeCun"
+   ],
+   "abstract": "This article offers an empirical study on the different ways of encoding Chinese, Japanese, Korean (CJK) and English languages for text classification. Different encoding levels are studied, including UTF-8 bytes, characters, words, romanized characters and romanized words. For all encoding levels, whenever applicable, we provide comparisons with linear models, fastText and convolutional networks. For convolutional networks, we compare between encoding mechanisms using character glyph images, one-hot (or one-of-n) encoding, and embedding. In total there are 473 models, using 14 large-scale text classification datasets in 4 languages including Chinese, English, Japanese and Korean. Some conclusions from these results include that byte-level one-hot encoding based on UTF-8 consistently produces competitive results for convolutional networks, that word-level n-grams linear models are competitive even without perfect word segmentation, and that fastText provides the best result using character-level n-gram encoding but can overfit when the features are overly rich.",
+   "year": 2017,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1502.01710",
+   "title": "Text Understanding from Scratch",
+   "authors": [
+    "Xiang Zhang",
+    "Yann LeCun"
+   ],
+   "abstract": "This article demontrates that we can apply deep learning to text understanding from character-level inputs all the way up to abstract text concepts, using temporal convolutional networks (ConvNets). We apply ConvNets to various large-scale datasets, including ontology classification, sentiment analysis, and text categorization. We show that temporal ConvNets can achieve astonishing performance without the knowledge of words, phrases, sentences and any other syntactic or semantic structures with regards to a human language. Evidence shows that our models can work for both English and Chinese.",
+   "year": 2015,
+   "cited": true,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1602.00367",
+   "title": "Efficient Character-level Document Classification by Combining Convolution and Recurrent Layers",
+   "authors": [
+    "Yijun Xiao",
+    "Kyunghyun Cho"
+   ],
+   "abstract": "Document classification tasks were primarily tackled at word level. Recent research that works with character-level inputs shows several benefits over word-level approaches such as natural incorporation of morphemes and better handling of rare words. We propose a neural network architecture that utilizes both convolution and recurrent layers to efficiently encode character inputs. We validate the proposed model on eight large scale document classification tasks and compare with character-level convolution-only models. It achieves comparable performances with much less parameters.",
+   "year": 2016,
+   "cited": true,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "2502.19801",
+   "title": "Text classification using machine learning methods",
+   "authors": [
+    "Bogdan Oancea"
+   ],
+   "abstract": "In this paper we present the results of an experiment aimed to use machine learning methods to obtain models that can be used for the automatic classification of products. In order to apply automatic classification methods, we transformed the product names from a text representation to numeric vectors, a process called word embedding. We used several embedding methods: Count Vectorization, TF-IDF, Word2Vec, FASTTEXT, and GloVe. Having the product names in a form of numeric vectors, we proceeded with a set of machine learning methods for automatic classification: Logistic Regression, Multinomial Naive Bayes, kNN, Artificial Neural Networks, Support Vector Machines, and Decision trees with several variants. The results show an impressive accuracy of the classification process for Support Vector Machines, Logistic Regression, and Random Forests. Regarding the word embedding methods, the best results were obtained with the FASTTEXT technique.",
+   "year": 2025,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1301.3781",
+   "title": "Efficient Estimation of Word Representations in Vector Space",
+   "authors": [
+    "Tomas Mikolov",
+    "Kai Chen",
+    "Greg Corrado",
+    "Jeffrey Dean"
+   ],
+   "abstract": "We propose two novel model architectures for computing continuous vector representations of words from very large data sets. The quality of these representations is measured in a word similarity task, and the results are compared to the previously best performing techniques based on different types of neural networks. We observe large improvements in accuracy at much lower computational cost, i.e. it takes less than a day to learn high quality word vectors from a 1.6 billion words data set. Furthermore, we show that these vectors provide state-of-the-art performance on our test set for measuring syntactic and semantic word similarities.",
+   "year": 2013,
+   "cited": true,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "2506.01254",
+   "title": "Memory-Efficient FastText: A Comprehensive Approach Using Double-Array Trie Structures and Mark-Compact Memory Management",
+   "authors": [
+    "Yimin Du"
+   ],
+   "abstract": "FastText remains a practical choice for industrial word representation because it can synthesize vectors for out-of-vocabulary words from character n-grams. Its original hash-bucket implementation, however, couples two engineering compromises that become painful at large scale: unrelated n-grams collide into the same row, while increasing the bucket count quickly turns the input matrix into the dominant memory cost. This paper presents a memory-efficient FastText variant based on an exact-then-compress principle: first give every observed word and n-gram an explicit identity, then compress only those rows whose learned vectors and lexical structure justify sharing. Concretely, we replace hash buckets with collision-free double-array trie indexes and compress the resulting n-gram matrix through structurally constrained prefix and suffix merging followed by mark-compact row reorganization. Unlike arbitrary hashing, the proposed method shares rows only after a high cosine-similarity test, preserving interpretable n-gram identities while reducing the number of live rows. We describe the full training and serving pipeline, including UTF-8 aware n-gram enumeration, double-array trie lookup, memory-mapped model loading, and vector reconstruction for words and sentences. On a large Chinese vocabulary benchmark with 30.1M words and 287.4M extracted n-grams, the compressed model reduces memory from 145.2GB to 28.9GB, improves load time from 12.3 minutes to 3.2 minutes, and preserves downstream quality within 0.3 points of a hash-free model. We position the result as a compact lexical memory layer for LLM-era retrieval systems and release the implementation as an extended FastText prototype.",
+   "year": 2025,
+   "cited": false,
+   "paper_id": null
+  },
+  {
+   "arxiv_id": "1806.02901",
+   "title": "Probabilistic FastText for Multi-Sense Word Embeddings",
+   "authors": [
+    "Ben Athiwaratkun",
+    "Andrew Gordon Wilson",
+    "Anima Anandkumar"
+   ],
+   "abstract": "We introduce Probabilistic FastText, a new model for word embeddings that can capture multiple word senses, sub-word structure, and uncertainty information. In particular, we represent each word with a Gaussian mixture density, where the mean of a mixture component is given by the sum of n-grams. This representation allows the model to share statistical strength across sub-word structures (e.g. Latin roots), producing accurate representations of rare, misspelt, or even unseen words. Moreover, each component of the mixture can capture a different word sense. Probabilistic FastText outperforms both FastText, which has no probabilistic model, and dictionary-level probabilistic embeddings, which do not incorporate subword structures, on several word-similarity benchmarks, including English RareWord and foreign language datasets. We also achieve state-of-art performance on benchmarks that measure ability to discern different meanings. Thus, the proposed model is the first to achieve multi-sense representations while having enriched semantics on rare words.",
+   "year": 2018,
+   "cited": false,
+   "paper_id": null
+  }
+ ]
+}

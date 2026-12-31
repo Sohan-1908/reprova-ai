@@ -28,7 +28,7 @@ watched, and that a stopped run can go on.
 | The report says that the run was continued | If the code does not save everything, such as the state of the random numbers, the result can differ |
 
 **Limit:** fastText with 10 million bins has far more than 24 MB of weights, so the demo experiment cannot be
-continued.
+continued. Without the bins, a table of all bigrams of AG News is also too large.
 
 ## Watching a run
 

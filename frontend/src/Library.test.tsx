@@ -174,7 +174,7 @@ test("a goal shows the agents at work, and then what came of it", async () => {
       plan: { id: "x", paper_title: "A Ready Paper", goal: "AG accuracy", status: "choosing" },
       review: { run_id: "r1", name: "ours on AG", status: "done", verdict: "not_reproduced" },
       analysis: { paper: { id: "p1", title: "A Ready Paper" }, status: "running" },
-      comparison: { id: "c1", title: "One and Two", status: "done" },
+      comparison: { id: "c1", title: "One and Two", status: "failed" },
     },
   ];
   await screen.findByText("It was 0.25.", undefined, { timeout: 3000 });
@@ -185,6 +185,7 @@ test("a goal shows the agents at work, and then what came of it", async () => {
   screen.getByText("Second · Page 4"); // which of the papers the quote is from
   screen.getByText("The analyst is reading the paper.");
   expect(screen.getByRole("link", { name: "Open the comparison: One and Two" }).getAttribute("href")).toBe("/comparisons/c1");
+  screen.getByText("It stopped before it was finished. Open it to see why.");
   screen.getByText("2 steps by the supervisor and the research agent");
 });
 

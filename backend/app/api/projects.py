@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agents import coder
 from app.agents import service as agents
+from app.api.access import SignedIn, find, may_use
 from app.api.agents import NeedsAi
 from app.api.plans import FoundPlan, attempt
 from app.core.config import get_settings
@@ -26,6 +27,7 @@ from app.db.models import (
     RunMetric,
     RunReport,
     RunStatus,
+    Workspace,
 )
 from app.db.session import get_db
 from app.experiments import checklist, projects, report, service
@@ -52,18 +54,12 @@ Db = Annotated[Session, Depends(get_db)]
 LOG_BLOCK = 256 * 1024
 
 
-def find_project(project_id: uuid.UUID, db: Db) -> GeneratedProject:
-    project = db.get(GeneratedProject, project_id)
-    if project is None:
-        raise HTTPException(404, "Code not found")
-    return project
+def find_project(project_id: uuid.UUID, user: SignedIn, db: Db) -> GeneratedProject:
+    return find(db, user, GeneratedProject, project_id, "Code not found")
 
 
-def find_run(run_id: uuid.UUID, db: Db) -> ExperimentRun:
-    run = db.get(ExperimentRun, run_id)
-    if run is None:
-        raise HTTPException(404, "Run not found")
-    return run
+def find_run(run_id: uuid.UUID, user: SignedIn, db: Db) -> ExperimentRun:
+    return find(db, user, ExperimentRun, run_id, "Run not found")
 
 
 FoundProject = Annotated[GeneratedProject, Depends(find_project)]
@@ -142,7 +138,9 @@ def read(db: Session, project: GeneratedProject) -> ProjectRead:
 
 
 @router.post("/plans/{plan_id}/generate-project", status_code=201, dependencies=[NeedsAi])
-def create_project(plan: FoundPlan, body: ProjectCreate, db: Db) -> ProjectRead:
+def create_project(plan: FoundPlan, body: ProjectCreate, user: SignedIn, db: Db) -> ProjectRead:
+    if not db.scalar(select(Dataset.id).where(Dataset.id == body.dataset_id, may_use(user))):
+        raise HTTPException(404, "Dataset not found")
     return read(db, attempt(projects.create, db, plan, body.dataset_id))
 
 
@@ -186,13 +184,15 @@ def approve_run(project: FoundProject, body: RunApproval, db: Db) -> RunSummary:
 
 
 @router.get("/runs")
-def list_recent_runs(db: Db) -> list[RecentRun]:
+def list_recent_runs(user: SignedIn, db: Db) -> list[RecentRun]:
     query = (
         select(ExperimentRun, RunReport, Paper.title)
         .outerjoin(RunReport)
         .join(GeneratedProject, ExperimentRun.project_id == GeneratedProject.id)
         .join(ExperimentPlan)
         .join(Paper)
+        .join(Workspace)
+        .where(Workspace.owner_id == user.id)
         .order_by(ExperimentRun.created_at.desc())
         .limit(10)
     )

@@ -4,6 +4,7 @@ The LLM only writes data.py, model.py and tests.py. Settings come from the plan 
 files that run the experiment and write the metric are fixed templates.
 """
 
+import ast
 import json
 import re
 from typing import Any, Literal
@@ -28,11 +29,12 @@ MIN_ANSWER_TOKENS = 1500
 COMFORTABLE_ANSWER_TOKENS = 2000  # for a fix, before files are left out
 MAX_WAIT = 150  # seconds; Groq's free plan allows one request of this size per minute
 PROBLEM_CHARS = 1500
+MIN_REPEATED = 15  # characters; a shorter piece of text, such as a bracket, says too little
 
 CONTRACT = """The project has these files:
 - data.py: `load(data_dir: pathlib.Path, config: dict)` returns `(train, test)`, two sized
   collections of examples. Raise ValueError when a row does not have the expected form.
-- model.py: `train(train, config)` returns the trained model. `evaluate(model, test, config)`
+- model.py: `train(examples, config)` returns the trained model. `evaluate(model, test, config)`
   returns the target metric as a float, in the unit of the config. Percent means 0 to 100.
 - tests.py: unittest tests.
 - progress.py (fixed): `report(epoch=1, loss=0.5)` draws curves for the user, `save(state)` keeps
@@ -70,8 +72,9 @@ Rules:
 - In `choices`, list only decisions that the plan leaves open and that can change the result, such
   as how weights start, one short sentence each. Do not repeat the plan. Say so if some part of the
   method cannot be done exactly.
-- In `steps`, name for each numbered step of the plan the function that does it, as `load` or
-  `Class.method`. Leave out a step that the code does not do.
+- In `steps`, go through the numbered steps of the plan. For each one, copy its first words and name
+  the function that does it, as `load` or `Class.method`. One function can do several steps: give
+  each step its own entry. Leave out a step that the code does not do.
 
 {DATA_NOTE}"""
 
@@ -97,7 +100,8 @@ FIX_RULES = f"""You fix a small machine-learning project that failed its check.
 {CONTRACT}
 
 Find the cause of the problem and correct it with as few edits as possible. Each edit replaces
-`find`, a piece of text copied exactly from one file that occurs there only once, with `replace`.
+`find`, a piece of text copied exactly from one file, with `replace`. If a line with the mistake
+occurs several times, copy the whole line once, and it is corrected everywhere.
 Fix the code when the code is wrong and the test when the test is wrong. Never remove a test, make
 it pass trivially, or replace the method by another one. Settings still come from config.
 
@@ -123,7 +127,8 @@ class CoderError(Exception):
 
 
 class StepLink(BaseModel):
-    step: int = Field(description="Number of the step in the plan")
+    # Asked for its number, the model numbers its own functions instead.
+    starts: str = Field(description="First eight words of the step, copied from the plan")
     file: Literal["data.py", "model.py"]
     function: str
 
@@ -239,13 +244,30 @@ def unwrap(code: str) -> str:
     return rest if names_the_file and rest.strip() else code
 
 
+def tidy(code: str) -> str:
+    """The file without the quotes around it, or the stray `}` at its end, from some answers."""
+    code = unwrap(code)
+    if _parses(code):
+        return code
+    shorter = re.sub(r"\n[\s{}\[\]()\"'`,]*$", "\n", code)
+    return shorter if _parses(shorter) else code
+
+
+def _parses(code: str) -> bool:
+    try:
+        ast.parse(code)
+    except (SyntaxError, ValueError):
+        return False
+    return True
+
+
 def write_code(spec: ExperimentSpec, preview: str, rows: int) -> Code:
     user = (
         f"{_plan(spec)}\n\n<data>\nFiles in data_dir:\n{preview}\n</data>\n\n"
         f"{_limits(spec, rows)}\nWrite data.py and model.py."
     )
     written = _ask(WRITE_RULES, user, Code)
-    written.data_py, written.model_py = unwrap(written.data_py), unwrap(written.model_py)
+    written.data_py, written.model_py = tidy(written.data_py), tidy(written.model_py)
     return written
 
 
@@ -255,14 +277,15 @@ def write_tests(spec: ExperimentSpec, preview: str, files: dict[str, str]) -> st
         f"<plan>\nconfig.json:\n{settings}\n</plan>\n\n<data>\n{preview}\n</data>\n\n"
         f"{_code(files, 'data.py', 'model.py')}\n\nWrite tests.py."
     )
-    return unwrap(_ask(TEST_RULES, user, Tests).tests_py)
+    return tidy(_ask(TEST_RULES, user, Tests).tests_py)
 
 
 def fix(
     spec: ExperimentSpec, files: dict[str, str], problem: str, rows: int
 ) -> tuple[dict[str, str], str]:
-    """The corrected files, and what the cause was. Edits that do not fit are left out."""
-    return _edit(FIX_RULES, spec, files, f"<problem>\n{problem}\n</problem>", rows)
+    """The corrected files, and the cause with the edits that did not fit and were left out."""
+    task = f"<problem>\n{problem}\n</problem>"
+    return _edit(FIX_RULES, spec, files, task, rows, everywhere=True)
 
 
 def revise(
@@ -281,8 +304,15 @@ def revise(
 
 
 def _edit(
-    rules: str, spec: ExperimentSpec, files: dict[str, str], task: str, rows: int
+    rules: str,
+    spec: ExperimentSpec,
+    files: dict[str, str],
+    task: str,
+    rows: int,
+    *,
+    everywhere: bool = False,
 ) -> tuple[dict[str, str], str]:
+    """`everywhere` lets an edit change every copy of a line, for repairs that are checked next."""
     # Those that the task names come first, the last one before the others: in the log of a failed
     # check, that is where the error was. The rest is left out if the request would be too long.
     shown = sorted(("model.py", "tests.py", "data.py"), key=task.rfind, reverse=True)
@@ -297,12 +327,17 @@ def _edit(
         shown.pop()
     fixed = {name: files[name] for name in WRITTEN}
     reply = _ask(rules, user, Fix)
+    note = reply.cause
     for edit in reply.edits:
-        if fixed[edit.file].count(edit.find) == 1:
+        times = fixed[edit.file].count(edit.find)
+        if times == 1 or (everywhere and times and len(edit.find.strip()) >= MIN_REPEATED):
             fixed[edit.file] = fixed[edit.file].replace(edit.find, edit.replace)
+        else:
+            found = " ".join(edit.find.split())[:60]
+            note += f" Edit not made: `{found}` is in {edit.file} {times} times."
     if any(not text.strip() or len(text) > MAX_FILE_CHARS for text in fixed.values()):
         raise LlmError("The AI returned an unusable fix. Try again.")
-    return fixed, reply.cause
+    return fixed, note
 
 
 def readme(spec: ExperimentSpec, evidence: list[Evidence], choices: list[str]) -> str:

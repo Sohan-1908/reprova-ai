@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.access import SignedIn, find
 from app.api.papers import remove_paper
 from app.db.models import Paper, Workspace
 from app.db.session import get_db
@@ -15,18 +16,19 @@ Db = Annotated[Session, Depends(get_db)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=WorkspaceRead)
-def create_workspace(body: WorkspaceCreate, db: Db) -> Workspace:
-    workspace = Workspace(name=body.name)
+def create_workspace(body: WorkspaceCreate, user: SignedIn, db: Db) -> Workspace:
+    workspace = Workspace(name=body.name, owner_id=user.id)
     db.add(workspace)
     db.commit()
     return workspace
 
 
 @router.get("")
-def list_workspaces(db: Db) -> list[WorkspaceSummary]:
+def list_workspaces(user: SignedIn, db: Db) -> list[WorkspaceSummary]:
     query = (
         select(Workspace, func.count(Paper.id))
         .outerjoin(Paper)
+        .where(Workspace.owner_id == user.id)
         .group_by(Workspace.id)
         .order_by(Workspace.created_at.desc())
     )
@@ -36,11 +38,8 @@ def list_workspaces(db: Db) -> list[WorkspaceSummary]:
     ]
 
 
-def find_workspace(workspace_id: uuid.UUID, db: Db) -> Workspace:
-    workspace = db.get(Workspace, workspace_id)
-    if workspace is None:
-        raise HTTPException(404, "Workspace not found")
-    return workspace
+def find_workspace(workspace_id: uuid.UUID, user: SignedIn, db: Db) -> Workspace:
+    return find(db, user, Workspace, workspace_id, "Workspace not found")
 
 
 FoundWorkspace = Annotated[Workspace, Depends(find_workspace)]

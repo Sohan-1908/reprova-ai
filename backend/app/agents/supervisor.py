@@ -16,6 +16,7 @@ from app.agents.loop import Agent, Refused, Step, Tool, Watcher, short
 from app.agents.tools import READING_RULES
 from app.core import llm
 from app.core.config import get_settings
+from app.retrieval.quotes import fold
 from app.schemas.profile import MAX_COMPARED
 
 MAX_QUESTIONS = 3
@@ -132,6 +133,9 @@ plan_reproduction.
 - A question about a run, such as why its result differs, or a wish to improve it goes to \
 review_run and nowhere else. The critic compares the run with the paper itself. A paper knows \
 nothing about the researcher's own runs.
+- You see only the titles of the papers. They hold much more than that, so never tell the user \
+that no paper covers something. Use what you know to choose the paper that a goal is about, even \
+if its title does not say so. If you are not sure which one, have it looked up with ask_library.
 - Choose the paper or run that the goal means. If the goal could mean several and does not say \
 which, finish and ask in the note. If nothing fits, or the goal is something else, finish and say \
 what this workspace can do.
@@ -153,6 +157,7 @@ and do not add a comparison or an overview to it.
         super().__init__(on_step, max_wait)
         self.goal, self.papers, self.runs, self.hands = goal, papers, runs, hands
         self.questions = 0
+        self.asked: set[tuple[int | None, str]] = set()  # by paper, or None for all of them
         self.asked_all = False
         self.trail: list[Step] = []  # its own steps, with those of the agents it asked
         self.note = ""
@@ -208,7 +213,7 @@ and do not add a comparison or an overview to it.
             return self._hand_over(step, self.hands.review(call.run - 1))
         if isinstance(call, AskLibrary):
             self.asked_all = True
-            return self._question(step, call.question, self.hands.ask_all)
+            return self._question(step, None, call.question, self.hands.ask_all)
         if isinstance(call, ComparePapers):
             numbers = list(dict.fromkeys(call.papers))
             if not 2 <= len(numbers) <= MAX_COMPARED:
@@ -228,16 +233,24 @@ and do not add a comparison or an overview to it.
                 raise Refused("say which result")
             return self._hand_over(step, self.hands.plan(call.paper - 1, call.result.strip()[:500]))
         return self._question(
-            step, call.question, lambda text, watch: self.hands.ask(call.paper - 1, text, watch)
+            step,
+            call.paper,
+            call.question,
+            lambda text, watch: self.hands.ask(call.paper - 1, text, watch),
         )
 
     def _ready(self, number: int) -> None:
         if not self._pick(self.papers, number, "paper").ready:
             raise Refused("this paper is still being processed")
 
-    def _question(self, step: Step, question: str, ask: Callable[[str, Watcher], str]) -> str:
+    def _question(
+        self, step: Step, paper: int | None, question: str, ask: Callable[[str, Watcher], str]
+    ) -> str:
         if len(question.strip()) < 3:
             raise Refused("the question is empty")
+        if (paper, fold(question)) in self.asked:
+            raise Refused("this was asked and answered already; finish")
+        self.asked.add((paper, fold(question)))
         self.questions += 1
         self.trail.append(step)
         theirs: list[Step] = []

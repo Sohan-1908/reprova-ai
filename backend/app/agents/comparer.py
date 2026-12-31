@@ -5,6 +5,7 @@ the papers have in common and where they differ, in one call, and each point nam
 rests on.
 """
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -18,6 +19,7 @@ from app.schemas.profile import ComparedPaper, EntryRef, Point
 
 MAX_POINTS = 8
 ANSWER_TOKENS = 2200
+EXCLUSIVE = re.compile(r"(?<!not )\b(?:only|solely|exclusively)\b", re.IGNORECASE)
 
 
 class Finding(BaseModel):
@@ -45,7 +47,7 @@ first, {MAX_POINTS} at most.
 instead of naming a better one.
 - If papers contradict each other, say what each one reports. Do not decide who is right.
 - That a paper has no note on something does not mean it did not do it. Do not call that a \
-difference.
+difference, and do not write that a paper does "only" what its notes say.
 - Name papers by a short form of their title, not by number, and do not mention notes in the text.
 - Write plain text, without Markdown."""
 
@@ -83,6 +85,9 @@ def compare(
             + [paper.title for paper, _ in used]
         )
         if not_stated(item.text, source):
+            continue
+        # The notes hold what the analyst found, which is not all that the paper does.
+        if EXCLUSIVE.search(item.text) and not EXCLUSIVE.search(source):
             continue
         points.append(
             Point(

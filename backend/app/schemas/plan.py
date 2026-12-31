@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.agents.loop import Step
 from app.db.models import Decision, PlanStatus
+from app.planning.mentions import Mention
 from app.schemas.experiment import ExperimentSpec
 
 
@@ -74,6 +75,7 @@ class PlanRead(PlanSummary):
     spec: ExperimentSpec | None
     content_hash: str | None
     suggestions: dict[str, dict[str, Any]]
+    mentions: dict[str, list[Mention]]  # where the paper gives another value, by setting
     blockers: list[str]
     steps: list[Step]  # what the planning agent did
     approvals: list[ApprovalRead]

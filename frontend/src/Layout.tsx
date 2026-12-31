@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NavLink, Link, Outlet } from "react-router";
 
+import { AccountLink } from "./Account";
 import { DEMO, getHealth } from "./api";
+import { Logo } from "./ui";
 
 function SystemStatus() {
   const health = useQuery({ queryKey: ["health"], queryFn: getHealth, refetchInterval: 10_000 });
@@ -47,10 +49,7 @@ export function Layout() {
         <div className="flex h-full items-center justify-between gap-3 px-4 sm:px-6">
           <nav className="flex items-center gap-4 sm:gap-6">
             <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <svg viewBox="0 0 34 24" aria-hidden className="h-5">
-                <circle cx="12" cy="12" r="10" strokeWidth="3" className="fill-none stroke-mark-paper" />
-                <circle cx="22" cy="12" r="10" strokeWidth="3" className="fill-none stroke-mark-run" />
-              </svg>
+              <Logo className="h-5" />
               Reprova AI
             </Link>
             <NavLink
@@ -64,6 +63,7 @@ export function Layout() {
           </nav>
           <div className="flex items-center gap-3 sm:gap-4">
             {!DEMO && <SystemStatus />}
+            <AccountLink />
             <ThemeSwitch />
           </div>
         </div>

@@ -56,7 +56,8 @@ def attempt(goal: dict) -> dict:
         started.append({"tool": tool, **on})
         return outcome
 
-    answered = told(["The papers give three values, each with its setting."])
+    # It has to fit every question: an answer about something else makes the supervisor ask again.
+    answered = told(["(two statements with quotes, which answer the whole question)"])
     hands = Hands(
         ask=lambda i, text, watch: begin("ask_paper", answered, papers=[i + 1]),
         ask_all=lambda text, watch: begin("ask_library", answered),

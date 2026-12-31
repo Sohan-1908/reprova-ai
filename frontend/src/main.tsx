@@ -3,6 +3,8 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
+import { AccountGate, AccountPage } from "./Account";
+import { DEMO } from "./api";
 import { ComparisonPage } from "./ComparisonPage";
 import { Dashboard } from "./Dashboard";
 import { EvaluationPage } from "./EvaluationPage";
@@ -19,7 +21,11 @@ const PaperPage = lazy(() => import("./PaperPage"));
 
 const routes = [
   {
-    element: <Layout />,
+    element: (
+      <AccountGate>
+        <Layout />
+      </AccountGate>
+    ),
     children: [
       { path: "/", element: <Dashboard /> },
       { path: "/workspaces/:workspaceId", element: <Library /> },
@@ -37,6 +43,7 @@ const routes = [
       { path: "/runs/:runId", element: <RunPage /> },
       { path: "/runs/:runId/report", element: <ReportPage /> },
       { path: "/evaluation", element: <EvaluationPage /> },
+      ...(DEMO ? [] : [{ path: "/account", element: <AccountPage /> }]),
       { path: "*", element: <p className="p-6">This page does not exist.</p> },
     ],
   },
