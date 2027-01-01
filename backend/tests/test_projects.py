@@ -383,15 +383,25 @@ def test_a_fix_sees_the_files_that_matter_when_not_all_fit(
     assert "# fixed" in found["files"]["tests.py"]
 
 
-def test_an_ignored_setting_is_only_fixed_when_asked(
-    client, sessions, approved, dataset, fake_llm, box
-):
-    fake_llm.answers = [{**CODE, "model_py": MODEL.replace("batch_size", "size")}, WRITTEN[1]]
+def test_an_ignored_setting_is_corrected(client, sessions, approved, dataset, fake_llm, box):
+    ignoring = [{**CODE, "model_py": MODEL.replace("batch_size", "size")}, WRITTEN[1]]
+    edits = [{"file": "model.py", "find": '"size"', "replace": '"size", training["batch_size"]'}]
+    fake_llm.answers = [*ignoring, {"cause": "Not read", "edits": edits}]
     found = generate(client, sessions, approved, dataset)
-    assert found["status"] == "review"  # it works, so the user may decide
+    assert (found["status"], found["check"]["problem"]) == ("review", None)
+    assert "Naming a setting without using it is not a correction" in fake_llm.prompts[-1]
+
+    # It gives up with a repair to spare. The code works, so the user may decide.
+    fake_llm.answers = [*ignoring, *[{"cause": "?", "edits": []}] * (projects.MAX_REPAIRS - 1)]
+    found = generate(client, sessions, approved, dataset)
+    assert (found["status"], found["repairs_left"]) == ("review", 1)
     assert "never read these settings: batch_size" in found["check"]["problem"]
 
-    edits = [{"file": "model.py", "find": '"size"', "replace": '"size", training["batch_size"]'}]
+    # Nor does a limit take working code away.
+    fake_llm.answers = [*ignoring, LlmError("Limit reached")]
+    found = generate(client, sessions, approved, dataset)
+    assert (found["status"], found["error"], found["repairs_left"]) == ("review", None, 3)
+
     fake_llm.answers = [{"cause": "Not read", "edits": edits}]
     path = f"/api/projects/{found['id']}/retry"
     assert client.post(path).json()["status"] == "writing"

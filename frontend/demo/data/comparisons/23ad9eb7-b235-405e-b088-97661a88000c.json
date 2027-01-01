@@ -1,0 +1,394 @@
+{
+ "id": "23ad9eb7-b235-405e-b088-97661a88000c",
+ "title": "Bag of Tricks for Efficient Text Classification and BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+ "focus": null,
+ "status": "done",
+ "created_at": "2027-01-01T12:46:11.211097Z",
+ "workspace_id": "8102d7f1-45d5-458a-8fd6-d01a157a7c42",
+ "papers": [
+  {
+   "id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+   "title": "Bag of Tricks for Efficient Text Classification",
+   "year": 2016,
+   "entries": [
+    {
+     "text": "State-of-the-art neural text classifiers are accurate but slow to train and test, which hinders their application to very large datasets.",
+     "citations": [
+      {
+       "chunk_id": "57bf6c6d-4286-4163-8b44-d0bfb473649a",
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "While these models achieve very good performance in practice, they tend to be relatively slow both at train and test time, limiting their use on very large datasets.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "problem"
+    },
+    {
+     "text": "The authors introduce fastText, a simple linear model with a rank constraint and fast loss approximation that matches deep‑learning accuracy while being orders of magnitude faster to train and evaluate.",
+     "citations": [
+      {
+       "chunk_id": "61ab296b-668a-4dfb-9746-e10882180391",
+       "page": 1,
+       "section": "Abstract",
+       "quote": "Our experiments show that our fast text classifier fastText is often on par with deep learning classifiers in terms of accuracy, and many orders of magnitude faster for training and evaluation.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "57bf6c6d-4286-4163-8b44-d0bfb473649a",
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "we show that linear models with a rank constraint and a fast loss approximation can train on a billion words within ten minutes, while achieving performance on par with the state-of-the-art.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "contributions"
+    },
+    {
+     "text": "fastText represents a sentence as the average of word (or n‑gram) embeddings from a lookup matrix A, projects this hidden vector through a low‑rank matrix B, and applies a softmax; training uses asynchronous SGD with a linearly decaying learning rate on CPUs.",
+     "citations": [
+      {
+       "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+       "page": 1,
+       "section": "2 Model architecture",
+       "quote": "Figure 1 shows a simple linear model with rank constraint. The first weight matrix A is a look‑up table over the words. The word representations are then averaged into a text representation, which is in turn fed to a linear classifier.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+       "page": 2,
+       "section": "2 Model architecture",
+       "quote": "We use the softmax function f to compute the probability distribution over the predefined classes... This model is trained asynchronously on multiple CPUs using stochastic gradient descent and a linearly decaying learning rate.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "method"
+    },
+    {
+     "text": "The sentiment analysis experiments use eight benchmark datasets originally introduced by Zhang et al. (2015).",
+     "citations": [
+      {
+       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+       "page": 2,
+       "section": "3.1 Sentiment analysis",
+       "quote": "We employ the same 8 datasets and evaluation protocol of Zhang et al. (2015).",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "datasets"
+    },
+    {
+     "text": "fastText is compared against bag‑of‑words, n‑gram, TF‑IDF, char‑CNN, char‑CRNN, VDCNN, and recurrent‑network baselines (Conv‑GRNN, LSTM‑GRNN) from prior work.",
+     "citations": [
+      {
+       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+       "page": 2,
+       "section": "3.1 Sentiment analysis",
+       "quote": "We report the n‑grams and TFIDF baselines from Zhang et al. (2015), as well as the character level convolutional model (char‑CNN) of Zhang and LeCun (2015), the character based convolution recurrent network (char‑CRNN) of (Xiao and Cho, 2016) and the very deep convolutional network (VDCNN) of Conneau et al. (2016).",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "We report their main baselines as well as their two approaches based on recurrent networks (Conv‑GRNN and LSTM‑GRNN).",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "baselines"
+    },
+    {
+     "text": "Performance is measured using classification accuracy (percentage of correctly predicted labels) on each sentiment dataset.",
+     "citations": [
+      {
+       "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "Test accuracy [%] on sentiment datasets.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "metrics"
+    },
+    {
+     "text": "fastText is trained with 10 hidden units for 5 epochs, learning rate tuned on validation, using asynchronous SGD on a 20‑thread CPU; training time per epoch is under a minute for the sentiment benchmarks.",
+     "citations": [
+      {
+       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "We use 10 hidden units and run fastText for 5 epochs with a learning rate selected on a validation set from {0.05, 0.1, 0.25, 0.5}.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "84024ff3-78da-4760-be59-c0f02538b259",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "Our models are trained on a CPU using 20 threads.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "84024ff3-78da-4760-be59-c0f02538b259",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "fastText takes less than a minute to train on these datasets.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "training"
+    },
+    {
+     "text": "fastText achieves accuracy comparable to deep models (e.g., 92.5% on AG, 96.8% on Sogou) while training in seconds per epoch, yielding speedups of up to 15,000× over convolutional or recurrent baselines.",
+     "citations": [
+      {
+       "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "fastText, h = 10 | 91.5 | 93.9 | 98.1 | 93.8 | 60.4 | 72.0 | 55.8 | 91.2",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "fastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      },
+      {
+       "chunk_id": "84024ff3-78da-4760-be59-c0f02538b259",
+       "page": 3,
+       "section": "3.1 Sentiment analysis",
+       "quote": "Our speedup compared to neural network based methods increases with the size of the dataset, going up to at least a 15,000× speed‑up.",
+       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+      }
+     ],
+     "aspect": "results"
+    }
+   ]
+  },
+  {
+   "id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265",
+   "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+   "year": 2018,
+   "entries": [
+    {
+     "text": "Standard pre-trained language models are unidirectional, which limits the architectures usable during pre-training and is harmful for token-level tasks like question answering that need context from both directions.",
+     "citations": [
+      {
+       "chunk_id": "2f98946e-582c-4a7c-b41e-d02df1d44c9d",
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "The major limitation is that standard language models are unidirectional, and this limits the choice of architectures that can be used during pre-training.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "2f98946e-582c-4a7c-b41e-d02df1d44c9d",
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "Such restrictions are sub-optimal for sentence-level tasks, and could be very harmful when applying finetuning based approaches to token-level tasks such as question answering, where it is crucial to incorporate context from both directions.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "problem"
+    },
+    {
+     "text": "The authors claim three contributions: demonstrating the importance of bidirectional pre-training via a masked language model, showing that pre-trained representations reduce the need for heavily-engineered task-specific architectures, and advancing the state of the art on eleven NLP tasks.",
+     "citations": [
+      {
+       "chunk_id": "6956696e-e7f2-4c36-a239-3e7ea8b40900",
+       "page": 2,
+       "section": "1 Introduction",
+       "quote": "Unlike Radford et al. (2018), which uses unidirectional language models for pre-training, BERT uses masked language models to enable pretrained deep bidirectional representations.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "6956696e-e7f2-4c36-a239-3e7ea8b40900",
+       "page": 2,
+       "section": "1 Introduction",
+       "quote": "BERT is the first finetuning based representation model that achieves state-of-the-art performance on a large suite of sentence-level and token-level tasks, outperforming many task-specific architectures.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "6956696e-e7f2-4c36-a239-3e7ea8b40900",
+       "page": 2,
+       "section": "1 Introduction",
+       "quote": "BERT advances the state of the art for eleven NLP tasks.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "contributions"
+    },
+    {
+     "text": "BERT pre-trains a deep bidirectional Transformer using two objectives: a masked language model that randomly masks tokens and predicts their original vocabulary ids from context, and a next sentence prediction task that jointly pretrains text-pair representations.",
+     "citations": [
+      {
+       "chunk_id": "2f98946e-582c-4a7c-b41e-d02df1d44c9d",
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "BERT alleviates the previously mentioned unidirectionality constraint by using a “masked language model” (MLM) pre-training objective, inspired by the Cloze task (Taylor, 1953).",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "2f98946e-582c-4a7c-b41e-d02df1d44c9d",
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "The masked language model randomly masks some of the tokens from the input, and the objective is to predict the original vocabulary id of the masked word based only on its context.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "2f98946e-582c-4a7c-b41e-d02df1d44c9d",
+       "page": 2,
+       "section": "1 Introduction",
+       "quote": "In addition to the masked language model, we also use a “next sentence prediction” task that jointly pretrains text-pair representations.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "method"
+    },
+    {
+     "text": "On GLUE, BERT is compared against the pre-OpenAI state of the art, BiLSTM+ELMo+Attn, and OpenAI GPT.",
+     "citations": [
+      {
+       "chunk_id": "dad37c06-e848-4a45-8d2f-a6a09705d927",
+       "page": 6,
+       "section": "4.1 GLUE",
+       "quote": "Pre-OpenAI SOTA | 80.6/80.1 | 66.1 | 82.3 | 93.2 | 35.0 | 81.0 | 86.0 | 61.7 | 74.0",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "dad37c06-e848-4a45-8d2f-a6a09705d927",
+       "page": 6,
+       "section": "4.1 GLUE",
+       "quote": "OpenAI GPT | 82.1/81.4 | 70.3 | 87.4 | 91.3 | 45.4 | 80.0 | 82.3 | 56.0 | 75.1",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "dad37c06-e848-4a45-8d2f-a6a09705d927",
+       "page": 6,
+       "section": "4.1 GLUE",
+       "quote": "BiLSTM+ELMo+Attn | 76.4/76.1 | 64.8 | 79.8 | 90.4 | 36.0 | 73.3 | 84.9 | 56.8 | 71.0",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "baselines"
+    },
+    {
+     "text": "GLUE results use F1 for QQP and MRPC, Spearman correlation for STS-B, and accuracy for the other tasks; SQuAD results use F1.",
+     "citations": [
+      {
+       "chunk_id": "dad37c06-e848-4a45-8d2f-a6a09705d927",
+       "page": 6,
+       "section": "4.1 GLUE",
+       "quote": "F1 scores are reported for QQP and MRPC, Spearman correlations are reported for STS-B, and accuracy scores are reported for the other tasks.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "metrics"
+    },
+    {
+     "text": "GLUE fine-tuning uses a batch size of 32 for 3 epochs, with the learning rate chosen among 5e-5, 4e-5, 3e-5 and 2e-5 on the Dev set; the SQuAD model can be trained in about 30 minutes on a single Cloud TPU.",
+     "citations": [
+      {
+       "chunk_id": "bb709f65-5f45-43c4-83b8-0809e4072327",
+       "page": 6,
+       "section": "4.1 GLUE",
+       "quote": "We use a batch size of 32 and fine-tune for 3 epochs over the data for all GLUE tasks. For each task, we selected the best fine-tuning learning rate (among 5e-5, 4e-5, 3e-5, and 2e-5) on the Dev set.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      },
+      {
+       "chunk_id": "bb709f65-5f45-43c4-83b8-0809e4072327",
+       "page": 5,
+       "section": "4.1 GLUE",
+       "quote": "the BERT SQuAD model can be trained in around 30 minutes on a single Cloud TPU to achieve a Dev F1 score of 91.0%.",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "training"
+    },
+    {
+     "text": "BERT obtains new state-of-the-art results on eleven NLP tasks, including GLUE score 80.5% (7.7 point absolute improvement), MultiNLI accuracy 86.7% (4.6 point absolute improvement), SQuAD v1.1 Test F1 93.2 (1.5 point absolute improvement) and SQuAD v2.0 Test F1 83.1 (5.1 point absolute improvement).",
+     "citations": [
+      {
+       "chunk_id": "46b4c570-b079-4ed8-8f4b-4c9728b78d99",
+       "page": 1,
+       "section": "Abstract",
+       "quote": "It obtains new state-of-the-art results on eleven natural language processing tasks, including pushing the GLUE score to 80.5% (7.7% point absolute improvement), MultiNLI accuracy to 86.7% (4.6% absolute improvement), SQuAD v1.1 question answering Test F1 to 93.2 (1.5 point absolute improvement) and SQuAD v2.0 Test F1 to 83.1 (5.1 point absolute improvement).",
+       "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265"
+      }
+     ],
+     "aspect": "results"
+    }
+   ]
+  }
+ ],
+ "points": [
+  {
+   "kind": "differ",
+   "text": "The papers address different core problems: fastText targets the high computational cost of training and testing neural classifiers on large datasets, while BERT addresses the limitation of unidirectional pre-training for tasks requiring bidirectional context.",
+   "entries": [
+    {
+     "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+     "entry": 0
+    },
+    {
+     "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265",
+     "entry": 0
+    }
+   ]
+  },
+  {
+   "kind": "differ",
+   "text": "The performance metrics used are not directly comparable; fastText reports classification accuracy, while BERT reports a mix of F1, Spearman correlation, and accuracy depending on the specific task.",
+   "entries": [
+    {
+     "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+     "entry": 5
+    },
+    {
+     "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265",
+     "entry": 4
+    }
+   ]
+  },
+  {
+   "kind": "differ",
+   "text": "The reported results focus on different trade-offs; fastText emphasizes speedups of up to 15,000x over deep baselines while maintaining comparable accuracy, while BERT emphasizes absolute improvements in state-of-the-art scores across multiple benchmarks.",
+   "entries": [
+    {
+     "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+     "entry": 7
+    },
+    {
+     "paper_id": "0d7a2ca4-c4b9-4e72-9237-efd3299bd265",
+     "entry": 6
+    }
+   ]
+  }
+ ],
+ "removed": 4,
+ "model": "qwen/qwen3.8-27b",
+ "work": {
+  "id": "3234c8e1-6344-4612-a969-731ac6c385a3",
+  "agent": "comparer",
+  "goal": "Bag of Tricks for Efficient Text Classification and BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+  "status": "done",
+  "steps": [
+   {
+    "agent": "comparer",
+    "tool": "find_differences",
+    "why": null,
+    "input": {},
+    "outcome": "3 points; 4 left out"
+   }
+  ],
+  "result": {},
+  "error": null,
+  "paper_id": null,
+  "run_id": null,
+  "conversation_id": null,
+  "comparison_id": "23ad9eb7-b235-405e-b088-97661a88000c",
+  "tokens": 6391,
+  "created_at": "2027-01-01T12:46:11.211097Z",
+  "finished_at": "2027-01-01T12:47:25.369109Z"
+ }
+}

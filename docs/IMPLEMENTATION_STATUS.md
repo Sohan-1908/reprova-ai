@@ -2,7 +2,7 @@
 
 | Milestone | State | Done when |
 |---|---|---|
-| 0 Foundation | Done; CI not yet run | One command starts everything; tests pass |
+| 0 Foundation | Done; all tests pass on GitHub | One command starts everything; tests pass |
 | 1 Sandbox proof | Done | Metrics saved; network, timeout and memory limits proven by tests |
 | 2 Ingestion | Done | Every chunk opens at its correct page |
 | 3 RAG | Done; labels await human review | Scores recorded for dense, hybrid and reranked search |
@@ -10,9 +10,9 @@
 | 5 Generate and run | Done | An approved plan runs end to end |
 | 6 Report and polish | Done | Full demo works without mocked steps |
 | 7 Agents | Built, tested and seen with a live AI; gain over the earlier version not measured. The critic's one accepted change did not improve the result | Agents choose their own steps, and one run is improved by the critic without help |
-| 8 Library | Built, tested and seen with a live AI on two papers. Comparisons are not reliable: 2 of 5 points were wrong | Papers have a profile, and can be asked and compared with a source for everything |
+| 8 Library | Built, tested and seen with a live AI on two papers. A comparison can still contain a wrong point | Papers have a profile, and can be asked and compared with a source for everything |
 | 9 Rest of the blueprint | Built, tested and seen with a live AI, except continuing a run from a checkpoint | Related papers, fair comparison, live charts, continued runs, checklist, more RAG scores |
-| 10 Missing parts | Done; the live comparison ran, but made wrong points | Accounts keep people apart, plans show other values in the paper, missing scores are measured |
+| 10 Missing parts | Done. The wrong points of the first live comparisons led to a second check, see below | Accounts keep people apart, plans show other values in the paper, missing scores are measured |
 
 After the MVP: MLflow, GPU workers, knowledge graph, reading equations and figures, more data
 sources.
@@ -70,8 +70,6 @@ sources.
 
 ## Known gaps
 
-- The CI workflow has not been run: there is no GitHub remote yet. The backend tests do pass on Windows
-  against the same Postgres image
 - "The code never reads this setting" is a search for the setting's name. It can be wrong both ways
 - The report covers one run with one seed. Nothing repeats a run with other seeds
 - Deleting a run also removes it, and the tolerance it had, from the comparison with later runs
@@ -100,8 +98,8 @@ sources.
 - A profile covers what the analyst read in at most 8 steps, so "not found" does not mean that the paper
   does not say it. A comparison only knows what is in the profiles
 - **Not measured: profiles, comparisons and library questions.** They were only tried on two papers
-- **Check every point of a comparison against the papers.** Code checks that a point names notes of two papers and that its
-  numbers are in them, not that it follows from them. A mistake in a profile is carried on into the comparison
+- **Check every point of a comparison against the papers.** Code checks that a point names notes of two papers, that its
+  numbers are in them, and that quoted words back each claim. Whether those words really say so is judged by an AI
 - The supervisor sometimes does more than was asked, or nothing for a reproduction: 24 of 27 test goals were right
 - The list of other values on the plan page knows three settings in their usual forms. It misses tables that have
   the settings as columns, and it cannot say which value is right
@@ -122,6 +120,40 @@ sources.
 - Some headings are missed (see below); their text is then filed under the section before
 - Runs of the handwritten sample are never deleted from `storage/runs`. Other runs are deleted by the
   user, or with their code, plan or paper
+
+## Better results for the online demo, 2027-01-01
+
+Every AI statement in the demo was read against the papers by Claude, in the user's place. What was wrong, and what
+changed:
+
+| Found | Change |
+|---|---|
+| Points of a comparison that trust a note more than its quote, or say "sole" or "single" where no quote does | A second request splits each point into claims and copies the words of the quotes that back each one. Code looks those words up. A point with a claim that is not backed is left out |
+| A correct note with "5e‑5" was refused, because the special hyphen made it "5" and "5" | Such signs are read like the usual ones, in every check of numbers |
+| Code that works but ignores a setting was left to the user | It goes back to the AI, with one repair kept in reserve. If that stops at a limit, the working code stays usable |
+| An answer named "passage 13", which the user cannot see | Code removes these numbers |
+| Links to inner pages of the demo opened with an error status | Each page has a file of its own |
+| The demo's Ask tab was empty, with a question box that cannot work there | It opens on a recorded answer |
+
+**The check of comparisons** was tried on ten points from four live comparisons, which Claude had judged first: it
+dropped all four wrong ones and kept five of the six right ones. The rules were written with these points in view, so
+this is not an independent test, and a wrong point can still get through. With `qwen3.8-27b` as the judge, two of the four
+wrong ones got past it. Both said "only" or "sole", which code refuses before that.
+
+**The comparison in the demo** has three points, and all are right. Four others were left out. It and the notes on BERT
+were written by `qwen3.8-27b`, because the daily limit of the main model was used up. Earlier comparisons of the same papers were deleted,
+because they had wrong points.
+
+**The newest run: 92.45%, reproduced.** The plan's wrong remark that the paper gives no embedding size was removed, and the
+plan was approved again. The AI's code passed after three repairs and reads every setting. It lowered the learning
+rate once per epoch, so that it never reached the plan's 0. Claude corrected this from reading the code, before the first run,
+and approved one run. It is the fourth run in the demo on the same test data, with one seed, so it is not an independent confirmation.
+
+**Profiles:** fastText has notes on eight of nine aspects, and BERT on seven. The data that BERT uses was not noted, although
+the paper gives it: the AI did not copy the sentence exactly.
+
+**Questions in the demo:** four about fastText. All four answers are right, including "not given" for the batch size. The first
+was answered by `gpt-oss-120b`, the other three by `qwen3.8-27b`, because the daily limit of the first was used up.
 
 ## Milestone 10, 2026-12-31
 
@@ -161,11 +193,9 @@ not one clean pass:
 Faults found this way: a stray `}` at the end of a file, repairs that were dropped without a word, wrong links from
 steps to code, an analyst with no step left to correct its notes, and a stopped comparison shown as ready.
 After the first comparison, code also leaves out a point that says "only" if none of its notes or quotes do, and the
-analyst got a clearer rule for limitations. That rule has not been seen with a live AI: a new reading of BERT stopped at the
-daily limit.
+analyst got a clearer rule for limitations.
 
-The online demo shows this pass without the comparison, because its wrong points should not be published as
-statements about real papers.
+The next section tells what was done about this.
 
 ## Milestone 9, 2026-12-30
 

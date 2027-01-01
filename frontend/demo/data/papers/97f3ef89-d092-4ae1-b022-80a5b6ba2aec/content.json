@@ -73,6 +73,24 @@
  ],
  "chunks": [
   {
+   "id": "61ab296b-668a-4dfb-9746-e10882180391",
+   "section_id": "60b8ec70-adbd-4f79-94e9-495f65e131df",
+   "content_type": "abstract",
+   "text": "This paper explores a simple and efficient baseline for text classification. Our experiments show that our fast text classifier fastText is often on par with deep learning classifiers in terms of accuracy, and many orders of magnitude faster for training and evaluation. We can train fastText on more than one billion words in less than ten minutes using a standard multicore CPU, and classify half a million sentences among 312K classes in less than a minute.",
+   "page_start": 1,
+   "page_end": 1,
+   "regions": [
+    {
+     "page": 1,
+     "x0": 0.15333,
+     "y0": 0.34994,
+     "x1": 0.45293,
+     "y1": 0.51763,
+     "start": 0
+    }
+   ]
+  },
+  {
    "id": "57bf6c6d-4286-4163-8b44-d0bfb473649a",
    "section_id": "bd40d6e9-4695-4f9d-9241-72a76994322a",
    "content_type": "paragraph",
@@ -287,20 +305,28 @@
    ]
   },
   {
-   "id": "b7727f0f-a662-498a-847e-9fbc856092cd",
-   "section_id": "509f6aca-c5e7-408e-85a2-a909df0bb869",
+   "id": "02d9e5ae-72b1-4757-94b9-646118c3c8d4",
+   "section_id": "c15fd3dd-e306-4d5a-a515-b5289eb594e1",
    "content_type": "paragraph",
-   "text": "We evaluate fastText on two different tasks. First, we compare it to existing text classifers on the problem of sentiment analysis. Then, we evaluate its capacity to scale to large output space on a tag prediction dataset. Note that our model could be implemented with the Vowpal Wabbit library,2 but we observe in practice, that our tailored implementation is at least 2-5× faster.",
+   "text": "Bag of words is invariant to word order but taking explicitly this order into account is often computationally very expensive. Instead, we use a bag of n-grams as additional features to capture some partial information about the local word order. This is very efficient in practice while achieving comparable results to methods that explicitly use the order (Wang and Manning, 2012).\n\nWe maintain a fast and memory efficient mapping of the n-grams by using the hashing trick (Weinberger et al., 2009) with the same hashing function as in Mikolov et al. (2011) and 10M bins if we only used bigrams, and 100M otherwise.",
    "page_start": 2,
    "page_end": 2,
    "regions": [
     {
      "page": 2,
      "x0": 0.51176,
-     "y0": 0.54323,
-     "x1": 0.88242,
-     "y1": 0.6813,
+     "y0": 0.27929,
+     "x1": 0.88223,
+     "y1": 0.41736,
      "start": 0
+    },
+    {
+     "page": 2,
+     "x0": 0.51176,
+     "y0": 0.41641,
+     "x1": 0.88212,
+     "y1": 0.50327,
+     "start": 385
     }
    ]
   },

@@ -123,6 +123,16 @@ def point(kind, text, *numbers):
     return {"kind": kind, "text": text, "notes": list(numbers)}
 
 
+def checks(*marks):
+    """The second look at the points: the words that back each one. None leaves one without any."""
+    return {
+        "checks": [
+            {"point": number, "claims": [{"claim": "", "words": [words], "backed": backed}]}
+            for number, (backed, words) in enumerate(marks, start=1)
+        ]
+    }
+
+
 def compare(client, sessions, workspace, *papers, **body):
     url = f"/api/workspaces/{workspace}/comparisons"
     response = client.post(url, json={"paper_ids": papers, **body})
@@ -145,18 +155,27 @@ def test_papers_side_by_side(client, sessions, fake_llm, workspace, paper_id, se
                 point("differ", "One reaches 99.9%.", 1, 3),  # in none of the notes
                 point("agree", "Both exist.", 7, 8),
                 point("differ", "One only trains a model, the other is fast.", 2, 3),
+                point("differ", "It is the sole learning rate of one.", 2, 3),
+                point("differ", "One costs more to train.", 2, 3),
+                point("agree", "Both are trained for days.", 2, 3),  # no quote has these words
+                point("agree", "Both are trained.", 2, 3),  # not judged
             ]
         },
+        checks((True, "for five epochs"), (False, "for five epochs"), (True, "trained for days")),
+        {"checks": []},
     ]
     found = compare(client, sessions, workspace, paper_id, second, focus="learning rates")
-    assert (found["status"], found["removed"]) == ("done", 4)
+    assert (found["status"], found["removed"]) == ("done", 8)
     assert [len(paper["entries"]) for paper in found["papers"]] == [2, 1]
     [kept] = found["points"]
     assert kept["entries"] == [
         {"paper_id": paper_id, "entry": 1},
         {"paper_id": second, "entry": 0},
     ]
-    assert "wants to know about: learning rates" in fake_llm.prompts[-1]
+    assert "wants to know about: learning rates" in fake_llm.prompts[-3]
+    # The second look sees the quotes, and not the notes that were drawn from them.
+    assert f": {QUOTE}\nQuote from Another Paper On Speed: {FAST}" in fake_llm.prompts[-2]
+    assert "It trains for five epochs" not in fake_llm.prompts[-2]
     # Only the second paper had to be read, and its steps are shown.
     steps = [(s["agent"], s["tool"]) for s in found["work"]["steps"]]
     assert steps == [
@@ -165,7 +184,7 @@ def test_papers_side_by_side(client, sessions, fake_llm, workspace, paper_id, se
         ("analyst", "take_notes"),
         ("comparer", "find_differences"),
     ]
-    assert found["work"]["steps"][-1]["outcome"] == "1 points; 4 left out"
+    assert found["work"]["steps"][-1]["outcome"] == "1 points; 8 left out"
     assert client.get(f"/api/papers/{second}/analysis").json()["profile"]
     [listed] = client.get(f"/api/workspaces/{workspace}/comparisons").json()
     assert (listed["id"], "papers" in listed) == (found["id"], False)

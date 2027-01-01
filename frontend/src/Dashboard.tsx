@@ -131,7 +131,7 @@ function Latest({ run }: { run: RecentRun | undefined }) {
           <RingValues
             reported={`${round(comparison.reported_value)} ${comparison.unit}`}
             measured={`${round(measured)} ${comparison.unit}`}
-            runLabel="Your run"
+            runLabel={DEMO ? "This run" : "Your run"}
           />
         ) : (
           <p className="mt-4 text-sm text-band-muted">
@@ -192,6 +192,14 @@ export function Dashboard() {
               Pick one number from a machine-learning paper. Reprova finds how it was made, writes the
               code, runs it after you approve, and puts your number next to theirs.
             </p>
+            {DEMO && workspaces.data?.[0] && (
+              <Link
+                to={`/workspaces/${workspaces.data[0].id}`}
+                className="mt-7 inline-block rounded-lg bg-band-paper px-5 py-2.5 font-semibold text-band transition-colors hover:bg-band-ink"
+              >
+                See the recorded work
+              </Link>
+            )}
             {!DEMO && (
               <form onSubmit={submit} className="mt-7 flex gap-2">
                 <input

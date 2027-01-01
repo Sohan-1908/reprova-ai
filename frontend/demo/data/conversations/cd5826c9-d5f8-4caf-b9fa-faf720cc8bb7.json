@@ -1,0 +1,114 @@
+[
+ {
+  "id": "8f6e3a70-c885-411c-bc90-8a6ab4dc6209",
+  "conversation_id": "cd5826c9-d5f8-4caf-b9fa-faf720cc8bb7",
+  "question": "How does fastText capture word order if it averages word vectors?",
+  "search_query": "How does fastText capture word order if it averages word vectors?",
+  "statements": [
+   {
+    "text": "fastText captures word order by adding bag‑of‑n‑gram features, which provide partial local order information while the model still averages word vectors.",
+    "citations": [
+     {
+      "chunk_id": "02d9e5ae-72b1-4757-94b9-646118c3c8d4",
+      "page": 2,
+      "section": "2.2 N-gram features",
+      "quote": "Instead, we use a bag of n-grams as additional features to capture some partial information about the local word order.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "removed": 0,
+  "passages": [
+   "02d9e5ae-72b1-4757-94b9-646118c3c8d4"
+  ],
+  "model": "openai/gpt-oss-120b",
+  "steps": [
+   {
+    "agent": "research",
+    "tool": "read_section",
+    "why": "To find how fastText captures word order despite averaging vectors",
+    "input": {
+     "heading": "2.2 N-gram features"
+    },
+    "outcome": "passage 1 (2.2 N-gram features)"
+   },
+   {
+    "agent": "research",
+    "tool": "answer",
+    "why": "The passage directly explains how fastText incorporates word order despite using averaged word vectors.",
+    "input": {},
+    "outcome": "1 statement with confirmed quotes"
+   }
+  ],
+  "created_at": "2027-01-01T12:32:58.846504Z"
+ },
+ {
+  "id": "fd170ba5-390f-459f-b36d-0705d1b158b0",
+  "conversation_id": "cd5826c9-d5f8-4caf-b9fa-faf720cc8bb7",
+  "question": "How do they keep that fast and small in memory?",
+  "search_query": "hierarchical softmax efficient training memory n-gram features",
+  "statements": [
+   {
+    "text": "fastText keeps n-gram features fast and small in memory by using the hashing trick to map n-grams into a fixed-size table: 10M bins when only bigrams are used, and 100M bins otherwise.",
+    "citations": [
+     {
+      "chunk_id": "02d9e5ae-72b1-4757-94b9-646118c3c8d4",
+      "page": 2,
+      "section": "2.2 N-gram features",
+      "quote": "We maintain a fast and memory efficient mapping of the n-grams by using the hashing trick (Weinberger et al., 2009) with the same hashing function as in Mikolov et al. (2011) and 10M bins if we only used bigrams, and 100M otherwise.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     }
+    ]
+   },
+   {
+    "text": "The classifier itself is kept fast by a hierarchical softmax based on a Huffman coding tree, which reduces the computational complexity from O(kh) to O(h log2(k)) during training and at test time.",
+    "citations": [
+     {
+      "chunk_id": "b4912dd2-65af-4c11-8af1-58302862b307",
+      "page": 2,
+      "section": "2.1 Hierarchical softmax",
+      "quote": "In order to improve our running time, we use a hierarchical softmax (Goodman, 2001) based on the Huffman coding tree (Mikolov et al., 2013). During training, the computational complexity drops to O(h log2(k)).",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     },
+     {
+      "chunk_id": "b4912dd2-65af-4c11-8af1-58302862b307",
+      "page": 2,
+      "section": "2.1 Hierarchical softmax",
+      "quote": "In practice, we observe a reduction of the complexity to O(h log2(k)) at test time.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     }
+    ]
+   }
+  ],
+  "missing": null,
+  "removed": 0,
+  "passages": [
+   "02d9e5ae-72b1-4757-94b9-646118c3c8d4",
+   "b4912dd2-65af-4c11-8af1-58302862b307",
+   "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
+   "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006"
+  ],
+  "model": "qwen/qwen3.8-27b",
+  "steps": [
+   {
+    "agent": "research",
+    "tool": "search_paper",
+    "why": "The question asks how the model stays fast and small in memory, which likely involves hierarchical softmax and n-gram feature details.",
+    "input": {
+     "query": "hierarchical softmax efficient training memory n-gram features"
+    },
+    "outcome": "passages 1 (2.2 N-gram features), 2 (2.1 Hierarchical softmax), 3 (2 Model architecture), 4 (3.1 Sentiment analysis)"
+   },
+   {
+    "agent": "research",
+    "tool": "answer",
+    "why": "The passages already state the hashing trick with fixed bin counts for n-grams and the hierarchical softmax reducing complexity, which together explain how fastText keeps n-gram features fast and memory efficient.",
+    "input": {},
+    "outcome": "2 statements with confirmed quotes"
+   }
+  ],
+  "created_at": "2027-01-01T12:34:23.269771Z"
+ }
+]

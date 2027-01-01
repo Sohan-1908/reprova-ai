@@ -1,0 +1,4 @@
+{
+ "text": "120000 training and 7600 test examples\n[progress] epoch=1 loss=0.401356\nThe checkpoint is too large, so this run cannot be continued if it stops.\n[progress] epoch=2 loss=0.165086\n[progress] epoch=3 loss=0.090404\n[progress] epoch=4 loss=0.051327\n[progress] epoch=5 loss=0.033883\ntrained after 44.9 seconds\nTest accuracy: 92.4474 percent, after 45.5 seconds\n",
+ "offset": 356
+}

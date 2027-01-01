@@ -85,6 +85,7 @@ Proposed next change: Fix learning‑rate decay to reach zero
 | --- | --- | --- |
 | d5ec75d2-dc20-4df2-b8c5-527a51a56fe4 | 91.8553 percent | Not reproduced |
 | 5c716982-7a22-4ab2-9aad-b1df31835701 | 92.3553 percent | Partially reproduced |
+| 8818fd04-9dcc-4f5c-983d-2396ad553f24 | 92.4474 percent | Reproduced under the stated conditions |
 
 ## Record
 

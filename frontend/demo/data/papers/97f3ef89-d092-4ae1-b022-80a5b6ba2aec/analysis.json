@@ -2,48 +2,61 @@
  "profile": {
   "entries": [
    {
-    "text": "The paper addresses the need for fast, scalable text classification because existing neural models are accurate but slow to train and test on large datasets.",
+    "text": "State-of-the-art neural text classifiers are accurate but slow to train and test, which hinders their application to very large datasets.",
     "citations": [
      {
       "chunk_id": "57bf6c6d-4286-4163-8b44-d0bfb473649a",
       "page": 1,
       "section": "1 Introduction",
-      "quote": "Text classification is an important task in Natural Language Processing with many applications, such as web search, information retrieval, ranking and document classification (Deerwester et al., 1990; Pang and Lee, 2008). Recently, models based on neural networks have become increasingly popular (Kim, 2014; Zhang and LeCun, 2015; Conneau et al., 2016). While these models achieve very good performance in practice, they tend to be relatively slow both at train and test time, limiting their use on very large datasets.",
+      "quote": "While these models achieve very good performance in practice, they tend to be relatively slow both at train and test time, limiting their use on very large datasets.",
       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
      }
     ],
     "aspect": "problem"
    },
    {
-    "text": "fastText represents a sentence as the average of word embeddings (lookup matrix A), then applies a low‑rank linear classifier (matrix B) with hierarchical softmax to reduce computation for large label sets.",
+    "text": "The authors introduce fastText, a simple linear model with a rank constraint and fast loss approximation that matches deep‑learning accuracy while being orders of magnitude faster to train and evaluate.",
+    "citations": [
+     {
+      "chunk_id": "61ab296b-668a-4dfb-9746-e10882180391",
+      "page": 1,
+      "section": "Abstract",
+      "quote": "Our experiments show that our fast text classifier fastText is often on par with deep learning classifiers in terms of accuracy, and many orders of magnitude faster for training and evaluation.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     },
+     {
+      "chunk_id": "57bf6c6d-4286-4163-8b44-d0bfb473649a",
+      "page": 1,
+      "section": "1 Introduction",
+      "quote": "we show that linear models with a rank constraint and a fast loss approximation can train on a billion words within ten minutes, while achieving performance on par with the state-of-the-art.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     }
+    ],
+    "aspect": "contributions"
+   },
+   {
+    "text": "fastText represents a sentence as the average of word (or n‑gram) embeddings from a lookup matrix A, projects this hidden vector through a low‑rank matrix B, and applies a softmax; training uses asynchronous SGD with a linearly decaying learning rate on CPUs.",
     "citations": [
      {
       "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
       "page": 1,
       "section": "2 Model architecture",
-      "quote": "Figure 1 shows a simple linear model with rank constraint. The first weight matrix A is a look-up table over the words. The word representations are then averaged into a text representation, which is in turn fed to a linear classifier.",
+      "quote": "Figure 1 shows a simple linear model with rank constraint. The first weight matrix A is a look‑up table over the words. The word representations are then averaged into a text representation, which is in turn fed to a linear classifier.",
       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
      },
      {
-      "chunk_id": "b4912dd2-65af-4c11-8af1-58302862b307",
+      "chunk_id": "46e4c623-ab8f-4fc2-b3f3-72679954af4a",
       "page": 2,
-      "section": "2.1 Hierarchical softmax",
-      "quote": "When the number of classes is large, computing the linear classifier is computationally expensive. ... we use a hierarchical softmax (Goodman, 2001) based on the Huffman coding tree (Mikolov et al., 2013). During training, the computational complexity drops to O(h log2(k)).",
+      "section": "2 Model architecture",
+      "quote": "We use the softmax function f to compute the probability distribution over the predefined classes... This model is trained asynchronously on multiple CPUs using stochastic gradient descent and a linearly decaying learning rate.",
       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
      }
     ],
     "aspect": "method"
    },
    {
-    "text": "Experiments use eight sentiment analysis datasets (same as Zhang et al. 2015) and a large‑scale tag prediction dataset with hundreds of thousands of classes.",
+    "text": "The sentiment analysis experiments use eight benchmark datasets originally introduced by Zhang et al. (2015).",
     "citations": [
-     {
-      "chunk_id": "b7727f0f-a662-498a-847e-9fbc856092cd",
-      "page": 2,
-      "section": "3 Experiments",
-      "quote": "We evaluate fastText on two different tasks. First, we compare it to existing text classifers on the problem of sentiment analysis. Then, we evaluate its capacity to scale to large output space on a tag prediction dataset.",
-      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
-     },
      {
       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
       "page": 2,
@@ -55,20 +68,27 @@
     "aspect": "datasets"
    },
    {
-    "text": "Baseline methods include BoW, n‑gram TFIDF, char‑CNN, char‑CRNN, VDCNN, Conv‑GRNN and LSTM‑GRNN.",
+    "text": "fastText is compared against bag‑of‑words, n‑gram, TF‑IDF, char‑CNN, char‑CRNN, VDCNN, and recurrent‑network baselines (Conv‑GRNN, LSTM‑GRNN) from prior work.",
     "citations": [
      {
       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
       "page": 2,
       "section": "3.1 Sentiment analysis",
-      "quote": "We report the n-grams and TFIDF baselines from Zhang et al. (2015), as well as the character level convolutional model (char-CNN) of Zhang and LeCun (2015), the character based convolution recurrent network (char-CRNN) of (Xiao and Cho, 2016) and the very deep convolutional network (VDCNN) of Conneau et al. (2016). We also compare ... their two approaches based on recurrent networks (Conv-GRNN and LSTM-GRNN).",
+      "quote": "We report the n‑grams and TFIDF baselines from Zhang et al. (2015), as well as the character level convolutional model (char‑CNN) of Zhang and LeCun (2015), the character based convolution recurrent network (char‑CRNN) of (Xiao and Cho, 2016) and the very deep convolutional network (VDCNN) of Conneau et al. (2016).",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     },
+     {
+      "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "We report their main baselines as well as their two approaches based on recurrent networks (Conv‑GRNN and LSTM‑GRNN).",
       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
      }
     ],
     "aspect": "baselines"
    },
    {
-    "text": "Performance is measured by classification accuracy (percentage of correct predictions) on each sentiment dataset.",
+    "text": "Performance is measured using classification accuracy (percentage of correctly predicted labels) on each sentiment dataset.",
     "citations": [
      {
       "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
@@ -81,7 +101,7 @@
     "aspect": "metrics"
    },
    {
-    "text": "fastText is trained with stochastic gradient descent, 10‑dimensional hidden layer, 5 epochs, learning rate tuned from {0.05,0.1,0.25,0.5}, on a multicore CPU (20 threads).",
+    "text": "fastText is trained with 10 hidden units for 5 epochs, learning rate tuned on validation, using asynchronous SGD on a 20‑thread CPU; training time per epoch is under a minute for the sentiment benchmarks.",
     "citations": [
      {
       "chunk_id": "d0cd2dfc-ab05-4b66-a6fe-8b00760d9006",
@@ -94,18 +114,52 @@
       "chunk_id": "84024ff3-78da-4760-be59-c0f02538b259",
       "page": 3,
       "section": "3.1 Sentiment analysis",
-      "quote": "Both char-CNN and VDCNN are trained on a NVIDIA Tesla K40 GPU, while our models are trained on a CPU using 20 threads.",
+      "quote": "Our models are trained on a CPU using 20 threads.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     },
+     {
+      "chunk_id": "84024ff3-78da-4760-be59-c0f02538b259",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "fastText takes less than a minute to train on these datasets.",
       "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
      }
     ],
     "aspect": "training"
+   },
+   {
+    "text": "fastText achieves accuracy comparable to deep models (e.g., 92.5% on AG, 96.8% on Sogou) while training in seconds per epoch, yielding speedups of up to 15,000× over convolutional or recurrent baselines.",
+    "citations": [
+     {
+      "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "fastText, h = 10 | 91.5 | 93.9 | 98.1 | 93.8 | 60.4 | 72.0 | 55.8 | 91.2",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     },
+     {
+      "chunk_id": "62948644-210e-4d4f-8a53-bd9c06d29042",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "fastText, h = 10, bigram | 92.5 | 96.8 | 98.6 | 95.7 | 63.9 | 72.3 | 60.2 | 94.6",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     },
+     {
+      "chunk_id": "84024ff3-78da-4760-be59-c0f02538b259",
+      "page": 3,
+      "section": "3.1 Sentiment analysis",
+      "quote": "Our speedup compared to neural network based methods increases with the size of the dataset, going up to at least a 15,000× speed‑up.",
+      "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec"
+     }
+    ],
+    "aspect": "results"
    }
   ],
   "steps": [
    {
     "agent": "analyst",
     "tool": "read_section",
-    "why": "Need details on the method (architecture) of fastText",
+    "why": "To get details about the method and any contributions described in the architecture",
     "input": {
      "heading": "2 Model architecture"
     },
@@ -114,42 +168,85 @@
    {
     "agent": "analyst",
     "tool": "read_section",
-    "why": "Need details on method (hierarchical softmax) for training efficiency",
-    "input": {
-     "heading": "2.1 Hierarchical softmax"
-    },
-    "outcome": "passage 5 (2.1 Hierarchical softmax)"
-   },
-   {
-    "agent": "analyst",
-    "tool": "read_section",
-    "why": "To find details on datasets, baselines, metrics, training settings, results, and any limitations discussed.",
+    "why": "To get information about datasets, baselines, metrics, training details, results, and any limitations discussed.",
     "input": {
      "heading": "3 Experiments"
     },
-    "outcome": "passage 6 (3 Experiments)"
+    "outcome": "passage 5 (3 Experiments)"
    },
    {
     "agent": "analyst",
     "tool": "read_section",
-    "why": "Need dataset, baselines, metrics, results for sentiment analysis",
+    "why": "Need details on datasets, baselines, metrics, training, results for sentiment analysis",
     "input": {
      "heading": "3.1 Sentiment analysis"
     },
-    "outcome": "passages 7 (3.1 Sentiment analysis), 8 (3.1 Sentiment analysis), 9 (3.1 Sentiment analysis), 10 (3.1 Sentiment analysis)"
+    "outcome": "passages 6 (3.1 Sentiment analysis), 7 (3.1 Sentiment analysis), 8 (3.1 Sentiment analysis), 9 (3.1 Sentiment analysis)"
    },
    {
     "agent": "analyst",
     "tool": "take_notes",
-    "why": "All required aspects have been noted from the available passages; limitations are not mentioned in the provided text.",
+    "why": "All required aspects have been addressed with notes extracted from the available passages.",
     "input": {
-     "complete": false
+     "complete": true
     },
-    "outcome": "noted problem, method, datasets, baselines, metrics, training; left out 2 (contributions: 1 is not in its quote; results: 91.3% is not in its quote)"
+    "outcome": "noted problem, contributions, method, datasets, baselines, metrics, training, results"
    }
   ],
   "model": "openai/gpt-oss-120b",
-  "created_at": "2026-12-31T12:45:37.066975Z"
+  "created_at": "2027-01-01T12:12:20.597207Z"
  },
- "work": null
+ "work": {
+  "id": "36e057df-2880-4439-9b3d-9e99e1c831c8",
+  "agent": "analyst",
+  "goal": "Bag of Tricks for Efficient Text Classification",
+  "status": "done",
+  "steps": [
+   {
+    "agent": "analyst",
+    "tool": "read_section",
+    "why": "To get details about the method and any contributions described in the architecture",
+    "input": {
+     "heading": "2 Model architecture"
+    },
+    "outcome": "passages 3 (2 Model architecture), 4 (2 Model architecture)"
+   },
+   {
+    "agent": "analyst",
+    "tool": "read_section",
+    "why": "To get information about datasets, baselines, metrics, training details, results, and any limitations discussed.",
+    "input": {
+     "heading": "3 Experiments"
+    },
+    "outcome": "passage 5 (3 Experiments)"
+   },
+   {
+    "agent": "analyst",
+    "tool": "read_section",
+    "why": "Need details on datasets, baselines, metrics, training, results for sentiment analysis",
+    "input": {
+     "heading": "3.1 Sentiment analysis"
+    },
+    "outcome": "passages 6 (3.1 Sentiment analysis), 7 (3.1 Sentiment analysis), 8 (3.1 Sentiment analysis), 9 (3.1 Sentiment analysis)"
+   },
+   {
+    "agent": "analyst",
+    "tool": "take_notes",
+    "why": "All required aspects have been addressed with notes extracted from the available passages.",
+    "input": {
+     "complete": true
+    },
+    "outcome": "noted problem, contributions, method, datasets, baselines, metrics, training, results"
+   }
+  ],
+  "result": {},
+  "error": null,
+  "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
+  "run_id": null,
+  "conversation_id": null,
+  "comparison_id": null,
+  "tokens": 11669,
+  "created_at": "2027-01-01T12:11:54.453772Z",
+  "finished_at": "2027-01-01T12:12:20.609171Z"
+ }
 }

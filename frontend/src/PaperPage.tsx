@@ -150,7 +150,12 @@ export default function PaperPage() {
   };
 
   return (
-    <main className="grid flex-1 grid-cols-1 lg:h-[calc(100vh-3.5rem)] lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_26rem]">
+    <main
+      className={`grid flex-1 grid-cols-1 lg:flex-none lg:grid-cols-[15rem_minmax(0,1fr)_26rem] ${
+        // The online demo has a notice under the header, 37 pixels high.
+        DEMO ? "lg:h-[calc(100vh-3.5rem-37px)]" : "lg:h-[calc(100vh-3.5rem)]"
+      }`}
+    >
       <nav
         aria-label="Sections"
         className="max-h-60 overflow-auto border-r border-line bg-surface p-3 text-sm lg:max-h-none"

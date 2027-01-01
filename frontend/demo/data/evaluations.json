@@ -39,14 +39,18 @@
     [
      "Second pass: code edited by Claude to follow the plan",
      "92.36%, partially reproduced"
+    ],
+    [
+     "New code after the fixes of 2027-01-01, one fault corrected by Claude",
+     "92.45%, reproduced"
     ]
    ],
    "notes": [
-    "One experiment, four versions of the code, one seed each. No other paper has been tried.",
+    "One experiment, six versions of the code, one seed each. No other paper has been tried. Trying several versions on the same test data makes a close result more likely, so the last row is not an independent confirmation.",
     "Settings that the paper leaves open were chosen by us: learning rate 0.25, batch size 1 and the preprocessing.",
     "In the live pass, the AI's plan had 100 dimensions and embeddings that are not trained, which is not what the paper does. Claude, the AI assistant that helps to build this project, corrected this and approved the plan in the user's place.",
     "The verdict of the earlier code is \"Partially reproduced\", because it never reads two settings of its plan: the batch size and how the learning rate was selected. The later plan does not list that selection.",
-    "In the second pass, the code lowered the learning rate once per epoch and kept punctuation attached to words, unlike the approved plan. No independent person has reviewed any of these runs."
+    "In the second pass, the code lowered the learning rate once per epoch and kept punctuation attached to words, unlike the approved plan. The newest code also lowered it once per epoch. Claude corrected that from reading the code, before its first run. No independent person has reviewed any of these runs."
    ]
   },
   {

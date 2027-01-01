@@ -374,9 +374,11 @@ def _advance(project_id: uuid.UUID) -> bool:
     values: dict[str, Any]
     if project.status is ProjectStatus.CHECKING:
         result = _check(project, dataset, spec)
-        # Fixes are costly, so smaller problems wait until the user asks.
         too_slow = (result["estimated_seconds"] or 0) > spec.limits.timeout_seconds
         fix = (too_slow or not result["passed"]) and project.repairs_left > 0
+        # Code that works may ignore a setting. The last repair is kept, in case this breaks it.
+        ignores = bool(coder.unused_settings(spec, project.files))
+        fix = fix or (ignores and project.repairs_left > 1)
         done = ProjectStatus.REVIEW if result["passed"] else ProjectStatus.FAILED
         values = {
             "check_result": result,
@@ -419,13 +421,19 @@ def _advance(project_id: uuid.UUID) -> bool:
         problem = (project.check_result or {}).get("problem") or "Unknown problem"
         if tried := _tried(project.steps):
             problem += "\n\nThis was tried already, and did not solve it:\n" + "\n".join(tried)
-        fixed, cause = coder.fix(spec, project.files, problem, rows)
-        values = {
-            "files": project.files | fixed,
-            "check_result": None,
-            "repairs_left": project.repairs_left - 1,
-            "status": ProjectStatus.CHECKING,
-        }
+        try:
+            fixed, cause = coder.fix(spec, project.files, problem, rows)
+            values = {
+                "files": project.files | fixed,
+                "check_result": None,
+                "repairs_left": project.repairs_left - 1,
+                "status": ProjectStatus.CHECKING,
+            }
+        except (coder.CoderError, LlmError) as exc:
+            if not (project.check_result or {}).get("passed"):
+                raise
+            # The code works. The page shows what is left, and the user can ask for another try.
+            values, cause = {"status": ProjectStatus.REVIEW}, f"Not done: {exc}"
         step = _step("repair_code", cause)
 
     with get_sessionmaker()() as db:
@@ -497,7 +505,12 @@ def _check(project: GeneratedProject, dataset: Dataset, spec: ExperimentSpec) ->
             f"limit is {spec.limits.timeout_seconds}. Make the slowest part much faster."
         )
     if unused := coder.unused_settings(spec, project.files):
-        problems.append(f"data.py and model.py never read these settings: {', '.join(unused)}")
+        problems.append(
+            f"data.py and model.py never read these settings: {', '.join(unused)}. Read each one "
+            "and let it decide what the code does, so that another value would change the result. "
+            "Raise a ValueError for values that the method cannot follow. Naming a setting without "
+            "using it is not a correction."
+        )
     return {
         "passed": passed,
         "problem": "\n\n".join(problems) or None,

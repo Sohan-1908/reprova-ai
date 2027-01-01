@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   askQuestion,
   deleteConversation,
+  DEMO,
   getChatSettings,
   getConversation,
   listConversations,
@@ -25,7 +26,7 @@ export function Chat({
   onOpen: (chunkId: string, page: number) => void;
 }) {
   const client = useQueryClient();
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [chosenId, setConversationId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
 
@@ -34,6 +35,8 @@ export function Chat({
     queryKey: ["conversations", paperId],
     queryFn: () => listConversations(paperId),
   });
+  // Nobody can ask in the online demo, so it opens on a recorded answer.
+  const conversationId = chosenId ?? (DEMO ? (conversations.data?.at(-1)?.id ?? null) : null);
   const history = useQuery({
     queryKey: ["conversation", conversationId],
     queryFn: () => getConversation(conversationId!),
@@ -112,14 +115,14 @@ export function Chat({
             }}
             className="min-w-0 flex-1 rounded border border-line px-2 py-1"
           >
-            <option value="">New conversation</option>
+            {!DEMO && <option value="">New conversation</option>}
             {conversations.data.map((conversation) => (
               <option key={conversation.id} value={conversation.id}>
                 {conversation.title}
               </option>
             ))}
           </select>
-          {conversationId && (
+          {conversationId && !DEMO && (
             <button
               type="button"
               disabled={pending || remove.isPending}
@@ -166,46 +169,52 @@ export function Chat({
         <div ref={end} />
       </div>
 
-      <form
-        className="border-t border-line p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-      >
-        <textarea
-          aria-label="Question"
-          rows={2}
-          maxLength={1000}
-          value={draft}
-          disabled={pending}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              send();
-            }
+      {DEMO ? (
+        <p className="border-t border-line p-3 text-sm text-muted">
+          These are recorded answers. Run Reprova on your computer to ask your own questions.
+        </p>
+      ) : (
+        <form
+          className="border-t border-line p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
           }}
-          placeholder="Which learning rate was used?"
-          className="w-full resize-none rounded-md border border-line px-3 py-2 text-sm"
-        />
-        <div className="mt-1 flex items-start justify-between gap-3">
-          <p className="text-xs text-muted">
-            {settings.isError && "The chat settings could not be loaded."}
-            {settings.data &&
-              (settings.data.ready
-                ? `Your question and matching passages are sent to ${settings.data.provider}.`
-                : "Add REPROVA_GROQ_API_KEY to the .env file and restart to ask questions.")}
-          </p>
-          <button
-            type="submit"
-            disabled={!settings.data?.ready || draft.trim().length < 3 || pending}
-            className={`${primary} text-sm`}
-          >
-            Ask
-          </button>
-        </div>
-      </form>
+        >
+          <textarea
+            aria-label="Question"
+            rows={2}
+            maxLength={1000}
+            value={draft}
+            disabled={pending}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                send();
+              }
+            }}
+            placeholder="Which learning rate was used?"
+            className="w-full resize-none rounded-md border border-line px-3 py-2 text-sm"
+          />
+          <div className="mt-1 flex items-start justify-between gap-3">
+            <p className="text-xs text-muted">
+              {settings.isError && "The chat settings could not be loaded."}
+              {settings.data &&
+                (settings.data.ready
+                  ? `Your question and matching passages are sent to ${settings.data.provider}.`
+                  : "Add REPROVA_GROQ_API_KEY to the .env file and restart to ask questions.")}
+            </p>
+            <button
+              type="submit"
+              disabled={!settings.data?.ready || draft.trim().length < 3 || pending}
+              className={`${primary} text-sm`}
+            >
+              Ask
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

@@ -11,14 +11,34 @@
    "tokens": 3653.5
   },
   {
-   "agent": "analyst",
-   "runs": 1,
-   "done": 0,
-   "failed": 1,
-   "steps": 6.0,
+   "agent": "research",
+   "runs": 5,
+   "done": 5,
+   "failed": 0,
+   "steps": 3.6,
    "refused": 0.0,
-   "seconds": 189.274439,
-   "tokens": 24690.0
+   "seconds": 5.522159,
+   "tokens": 11081.2
+  },
+  {
+   "agent": "analyst",
+   "runs": 5,
+   "done": 4,
+   "failed": 1,
+   "steps": 7.0,
+   "refused": 0.058823529411764705,
+   "seconds": 279.77225500000003,
+   "tokens": 29151.0
+  },
+  {
+   "agent": "comparer",
+   "runs": 1,
+   "done": 1,
+   "failed": 0,
+   "steps": 1.0,
+   "refused": 0.0,
+   "seconds": 74.158012,
+   "tokens": 6391.0
   },
   {
    "agent": "critic",
@@ -32,9 +52,9 @@
   }
  ],
  "decisions": {
-  "plans_approved": 3,
+  "plans_approved": 4,
   "plans_rejected": 0,
-  "runs_approved": 3,
+  "runs_approved": 4,
   "changes_approved": 1
  }
 }

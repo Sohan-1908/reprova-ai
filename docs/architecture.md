@@ -176,8 +176,10 @@ kept, unless there is already a full profile.
 
 **Comparison** (`comparer.py`): a paper without a profile is read first. The table is the notes side by
 side and needs no LLM. One request then looks for what the papers share and where they differ. Each point
-must name notes from at least two papers and may only use numbers found in them; the page says how many
-points were left out. An empty cell says "Not found", because the paper may still say it. A comparison
+must name notes from at least two papers and may only use numbers found in them. Code also refuses a point
+that says "only" or "sole" if its notes and quotes do not. A second request then gets each point with only the
+quotes of its notes, and a point that they do not fully support is left out. So a mistake in a note is less likely
+to be carried on. The page says how many points were left out. An empty cell says "Not found", because the paper may still say it. A comparison
 is a snapshot: a new profile does not change it.
 
 [Decision 0003](decisions/0003-comparing-papers.md) gives the reasons.
@@ -261,7 +263,8 @@ appears in the code.
 of each file. If it fails, or its time suggests that the full run would pass the time limit, the LLM
 gets the end of the log and returns small text replacements, up to 3 times. It is told which repairs did not help
 and which replacements did not fit the file. A stray bracket after the end of a file is removed by code. Settings the code never
-reads are shown, and fixed only when the user asks, because every fix costs tokens. Passing shows that
+reads go back to the AI as well, which must let them decide what the code does. One repair is kept for the case that this
+breaks something. If a setting is still not read, the page shows it, and the user can ask for another try. Passing shows that
 the code runs, not that it implements the method.
 
 **From the plan to the code** (`checklist.py`): while writing, the LLM copies the first words of each step of the

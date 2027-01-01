@@ -179,7 +179,23 @@ def _run(agent: Researcher) -> Findings:
     agent.run()
     agent.findings.query = agent.findings.query or agent.question
     agent.findings.passages = agent.notebook.passages
+    for statement in agent.findings.statements:
+        statement.text = without_passages(statement.text)
+    agent.findings.missing = agent.findings.missing and without_passages(agent.findings.missing)
     return agent.findings
+
+
+def without_passages(text: str) -> str:
+    """The user does not see the numbers of passages either. "(passage 3: 'x')" becomes "('x')"."""
+    some = r"passages?\s\d{1,2}(?:(?:,\s|\sand\s|,\sand\s|-)\d{1,2})*"
+    text = re.sub(rf"\s?[(\[]{some}[)\]]", "", text, flags=re.IGNORECASE)
+    text = re.sub(rf"(?<=[(\[]){some}[:,]\s", "", text, flags=re.IGNORECASE)
+    return re.sub(rf"\b(?:in\s)?{some}\b", _in_the_paper, text, flags=re.IGNORECASE)
+
+
+def _in_the_paper(match: re.Match) -> str:
+    words = "in the paper" if match[0].lower().startswith("in ") else "the paper"
+    return words[0].upper() + words[1:] if match[0][0].isupper() else words
 
 
 def with_titles(text: str, titles: Sequence[str]) -> str:

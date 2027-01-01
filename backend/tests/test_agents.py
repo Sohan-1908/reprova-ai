@@ -10,7 +10,7 @@ from app.agents import service
 from app.agents.analyst import Analyst
 from app.agents.critic import Critic
 from app.agents.loop import Agent, Refused, Tool
-from app.agents.research import Librarian, Researcher
+from app.agents.research import Librarian, Researcher, without_passages
 from app.agents.supervisor import PaperItem, Supervisor
 from app.agents.tools import Notebook, ReadSection, ReadTable, SearchPaper
 from app.core import llm
@@ -303,3 +303,17 @@ def test_work_of_a_dead_worker_is_closed_and_not_repeated(client, sessions, fake
     assert (found["status"], "stopped unexpectedly" in found["error"]) == ("failed", True)
     with sessions() as db:
         assert db.query(AgentRun).one().finished_at is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("It uses SGD (passage 13: 'trained with SGD').", "It uses SGD ('trained with SGD')."),
+        ("It uses SGD (passages 3 and 13), not Adam.", "It uses SGD, not Adam."),
+        ("In passage 4, the rate is 0.1.", "In the paper, the rate is 0.1."),
+        ("Passage 2 gives no batch size.", "The paper gives no batch size."),
+        ("SQuAD has 100k passages and 2 versions.", "SQuAD has 100k passages and 2 versions."),
+    ],
+)
+def test_answers_do_not_name_passage_numbers(text, shown):
+    assert without_passages(text) == shown

@@ -221,7 +221,8 @@ def test_a_problem_with_the_report_does_not_touch_the_run(
 def test_ignored_settings_and_leaked_results_count(
     client, sessions, approved, dataset, fake_llm, box
 ):
-    fake_llm.answers = [{**CODE, "model_py": MODEL.replace("batch_size", "size")}, WRITTEN[1]]
+    ignoring = {**CODE, "model_py": MODEL.replace("batch_size", "size")}
+    fake_llm.answers = [ignoring, WRITTEN[1], *[{"cause": "?", "edits": []}] * 2]
     found = generate(client, sessions, approved, dataset)
     first = read(client, run(client, sessions, box, found, measured(91)))["report"]
     assert first["verdict"] == "partially_reproduced"

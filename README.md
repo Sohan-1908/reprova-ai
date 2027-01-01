@@ -8,7 +8,7 @@ result with the paper.
 **[Open the online demo](https://sohan-1908.github.io/reprova-ai/)**: a recorded run on two papers, read-only and
 without an account.
 
-![A reproducibility report: 92.355 percent measured against 92.5 percent in the paper, partially reproduced](docs/images/report.png)
+![A reproducibility report: 92.447 percent measured against 92.5 percent in the paper, reproduced](docs/images/report.png)
 
 The start page, in the dark theme:
 
@@ -34,7 +34,7 @@ The start page, in the dark theme:
 
 | What was measured | Result |
 |---|---|
-| fastText on AG News, code written by an AI | 92.11% accuracy, *reproduced*; a second pass gave 92.36%, *partially reproduced*. The paper reports 92.5% |
+| fastText on AG News, code written by an AI | 92.11% accuracy; 92.45% with newer code that Claude corrected. Both *reproduced*. The paper reports 92.5% |
 | Planning: settings in the paper are right | 11 of 14; the 3 wrong ones are from one paper |
 | Planning: settings that are not in the paper are left empty | 15 of 15 |
 | The supervisor gives a goal to the right agent | 24 of 27; 23 in an earlier run |
@@ -49,11 +49,13 @@ calls it *reproduced*: the difference is within the tolerance of 0.5 set before 
 the AI assistant that helps to build this project, corrected the plan and approved it in the user's place. Earlier code gave 92.41% but only *partially reproduced*,
 because it never reads two settings of its plan. A second pass with new code gave 91.87%, *not reproduced*. A change
 that the critic proposed did not help. After Claude edited the code to follow the plan, it gave 92.36%, *partially
-reproduced*. The online demo and the pictures above show this second pass. No independent person has reviewed these runs. The three answer scores belong to the earlier version,
+reproduced*, because it still ignored one setting. The coding agent now has to follow every setting. New code from it gave
+92.45%, *reproduced*, after Claude corrected how it lowers the learning rate. The online demo and the pictures above show
+this last run, and list the earlier ones. All use the same test data, and no independent person has reviewed them. The three answer scores belong to the earlier version,
 which searched once and answered in one request. **Whether the research agent does better has not been
 measured yet.** Profiles, comparisons and library questions have not been measured either. They were tried with a live AI on two
-papers: the library answer was right, but **2 of the 5 points in two comparisons were wrong**, so check each one against its
-quotes. The test sets are small and were written by an AI without human review, and only this
+papers. The library answer was right, but 4 of the first 10 points in comparisons were wrong. A second check now drops those
+four, and the three points in the demo are right. It was not tested on other papers, so **check each point against its quotes**. The test sets are small and were written by an AI without human review, and only this
 one experiment has been reproduced. The Evaluation page of the
 app and [evals/results.json](evals/results.json) give the method and limits of each number.
 

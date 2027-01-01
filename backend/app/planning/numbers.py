@@ -23,13 +23,19 @@ NUMBER = re.compile(
 )
 
 
+def plain(text: str) -> str:
+    """Numbers as they are typed on a keyboard: 5e-5, 10^-4 and 15000, whatever signs were used."""
+    text = re.sub("(?<=[0-9])(?=[\u2070\u00b9\u00b2\u00b3\u2074-\u207b])", "^", text)
+    # Special spaces between groups of three digits. A usual space also separates two numbers.
+    text = re.sub("(?<=[0-9])[\u00a0\u2009\u202f](?=[0-9]{3}(?![0-9]))", "", text)
+    text = unicodedata.normalize("NFKC", text).lower()
+    return re.sub("[\u2010-\u2015\u2212]", "-", text)
+
+
 def numbers_in(text: str) -> list[float]:
     """Every number written in digits. "10M" is read both as 10 and as 10,000,000."""
-    text = re.sub("(?<=[0-9])(?=[\u2070\u00b9\u00b2\u00b3\u2074-\u207b])", "^", text)
-    text = unicodedata.normalize("NFKC", text).lower()
-    text = re.sub("[\u2010-\u2015\u2212]", "-", text)
     found = []
-    for match in NUMBER.finditer(text):
+    for match in NUMBER.finditer(plain(text)):
         base = float(match["base"].replace(",", ""))
         power = match["power"] or match["exponent"]
         try:
@@ -57,6 +63,7 @@ def not_stated(text: str, source: str) -> list[str]:
     """Numbers in the text that the source does not have. Digits in a name such as word2vec
     are not counted."""
     missing = []
+    text = plain(text)
     for match in NUMBER.finditer(text):
         if match.start() and text[match.start() - 1].isalpha():
             continue

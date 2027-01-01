@@ -3,7 +3,7 @@
  "plan_id": "032f742e-07a1-4055-b0a3-bbce5b39f96e",
  "status": "review",
  "error": null,
- "outdated": false,
+ "outdated": true,
  "created_at": "2026-12-31T12:36:26.696361Z",
  "name": "fastText, h = 10, bigram on AG",
  "paper_id": "97f3ef89-d092-4ae1-b022-80a5b6ba2aec",
@@ -47,7 +47,7 @@
     ]
    },
    {
-    "text": "Preprocess the text by lowercasing and tokenizing on whitespace, optionally keeping punctuation as separate tokens.",
+    "text": "Preprocess the text by lowercasing and splitting it into words and single punctuation marks, which are tokens of their own.",
     "value": null,
     "assumed": false,
     "places": [

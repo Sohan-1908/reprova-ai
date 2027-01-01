@@ -11,7 +11,7 @@ from app.db.models import Evidence, ExperimentPlan, Job, JobStatus, PaperChunk, 
 from app.jobs import queue
 from app.jobs.worker import run_one
 from app.planning import extract, service
-from app.planning.numbers import column_of, numbers_in, states
+from app.planning.numbers import column_of, not_stated, numbers_in, states
 from app.retrieval.quotes import contains
 from app.schemas.experiment import restates_result
 from tests.pdfs import make_paper
@@ -173,6 +173,14 @@ def test_a_quote_states_a_number(quote, value, expected):
 
 def test_absurd_powers_do_not_crash():
     assert numbers_in("0 ^ -1 and 9e99999 and 7") == [7]
+
+
+def test_numbers_count_as_stated_whatever_signs_were_typed():
+    quote = "We chose among 5e-5 and 10^-4 on 15,000 pairs, with five epochs."
+    # A hyphen that does not break, a minus, raised digits and a narrow space, as AI models write.
+    for typed in ("5e\u20115", "5e\u22125", "10\u207b\u2074", "15\u202f000 pairs", "5 epochs"):
+        assert not_stated(typed, quote) == []
+    assert not_stated("6e\u20115 on 16\u202f000 pairs", quote) == ["6e-5", "16000"]
 
 
 def test_column_is_read_from_the_header():
