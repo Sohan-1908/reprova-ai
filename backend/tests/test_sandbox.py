@@ -85,14 +85,16 @@ def test_privileges_filesystem_and_environment_are_locked_down(run, monkeypatch)
                 return True
             except OSError:
                 return False
-        status = dict(
-            line.rstrip().split(":\\t", 1) for line in open("/proc/self/status") if ":\\t" in line
-        )
+        # Some kernels have lines without a value.
+        status = {
+            name: value.strip()
+            for name, _, value in (line.partition(":") for line in open("/proc/self/status"))
+        }
         json.dump({
             "uid": os.getuid(),
             "capabilities": int(status["CapEff"], 16) | int(status["CapBnd"], 16),
-            "no_new_privs": status["NoNewPrivs"].strip(),
-            "seccomp": status["Seccomp"].strip(),
+            "no_new_privs": status["NoNewPrivs"],
+            "seccomp": status["Seccomp"],
             "writable": [p for p in ("/", "/workspace", "/opt", "/etc", "/usr", "/var/tmp")
                          if writable(p)],
             "docker_socket": os.path.exists("/var/run/docker.sock"),
